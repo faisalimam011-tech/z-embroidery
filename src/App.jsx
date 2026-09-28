@@ -1,0 +1,1636 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Navbar from './components/Navbar';
+import StatCards from './components/StatCards';
+import WorkSection from './components/WorkSection';
+import WorkModal from './components/WorkModal';
+import PaymentModal from './components/PaymentModal';
+import LabourSection from './components/LabourSection';
+import LabourTracker from './components/LabourTracker';
+import LabourWorkerModal from './components/LabourWorkerModal';
+import StitchModal from './components/StitchModal';
+import StitchHistoryPage from './components/StitchHistoryPage';
+import { useLabourWorkers } from './utils/useLabourWorkers';
+import LabourModal from './components/LabourModal';
+import GoogleSheetSyncModal from './components/GoogleSheetSyncModal';
+import BackupManagerModal from './components/BackupManagerModal';
+import ExpenseSection from './components/ExpenseSection';
+import ExpenseModal from './components/ExpenseModal';
+import DateFilterModal from './components/DateFilterModal';
+import MonthRecordBanner from './components/MonthRecordBanner';
+import { getMonthRange, getShiftedMonthRange, getMonthRangeFromParts, identifyMonthFromRange, formatRangeLabel } from './utils/dateHelper';
+import IPhoneInstallGuideModal from './components/IPhoneInstallGuideModal';
+import MobileBottomNav from './components/MobileBottomNav';
+import ClientSidebarDrawer from './components/ClientSidebarDrawer';
+import ClientModal from './components/ClientModal';
+import { version as appVersion } from '../package.json';
+import { ProcessingProvider as _PP, useProcessing } from './contexts/ProcessingContext';
+import GlobalProcessingOverlay from './components/GlobalProcessingOverlay';
+import AbsentModal from './components/AbsentModal';
+import DataCleanupModal from './components/DataCleanupModal';
+import InProgressBanner from './components/InProgressBanner';
+import SupabaseModal from './components/SupabaseModal';
+import NotificationPermissionPrompt from './components/NotificationPermissionPrompt';
+import ShiftNotificationToast from './components/ShiftNotificationToast';
+import { getNotificationPermission, requestNotificationPermission, subscribeToPush, triggerShiftPush, syncShiftConfig } from './utils/pushNotifications';
+import { getSupabaseClient } from './utils/supabaseClient';
+import { fetchAllFromSupabase, repository, toDbLabourSettlement, fromDbLabourSettlement } from './utils/supabaseHelper';
+import SettlementHistoryPage from './components/SettlementHistoryPage';
+import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
+
+import { 
+  getStoredWorkData, saveWorkData, 
+  getStoredLabourData, saveLabourData,
+  getStoredExpenseData, saveExpenseData,
+  getStoredPaymentData, savePaymentData,
+  getStoredClientList, saveClientList,
+  getStoredClientPhotos, saveClientPhotos,
+  getStoredClientMeta, saveClientMeta,
+  getSheetConfig, saveSheetConfig,
+  createBackupSnapshot
+} from './utils/storage';
+import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp } from 'lucide-react';
+
+const THEMES = [
+  { id: 'professional-blue', name: 'Professional Blue', desc: 'Clean & Corporate',  color: '#2563eb', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
+  { id: 'emerald',           name: 'Emerald',           desc: 'Fresh & Premium',    color: '#059669', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
+  { id: 'indigo',            name: 'Indigo',             desc: 'Modern & Tech',      color: '#4f46e5', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
+  { id: 'graphite',          name: 'Graphite',           desc: 'Minimal & Elegant',  color: '#374151', bgColor: '#f1f5f9', borderColor: '#d1d5db' },
+  { id: 'warm-sand',         name: 'Warm Sand',          desc: 'Soft & Professional',color: '#b45309', bgColor: '#fafaf9', borderColor: '#e7e5e4' },
+  { id: 'amber',             name: 'Amber',              desc: 'Warm & Golden',      color: '#d97706', bgColor: '#fdfcf5', borderColor: '#e9e2c8' },
+  { id: 'diamond',           name: 'Diamond',            desc: 'Icy & Premium',      color: '#0284c7', bgColor: '#f0f9ff', borderColor: '#bae6fd' },
+  { id: 'neon',              name: 'Neon',               desc: 'Electric Dark',      color: '#06b6d4', bgColor: '#111827', borderColor: '#1f2937' },
+  { id: 'night',             name: 'Night',              desc: 'Deep Navy',          color: '#60a5fa', bgColor: '#162033', borderColor: '#243654' },
+  { id: 'dark',              name: 'Dark',               desc: 'Neutral Dark Mode',  color: '#818cf8', bgColor: '#1c1c1c', borderColor: '#2e2e2e' },
+];
+import { DeleteModeContext } from './contexts/DeleteModeContext';
+
+// Biometric (Face ID / Touch ID) auth via WebAuthn platform authenticator
+const BIOMETRIC_CRED_KEY = 'zemb_bio_cred_v1';
+async function tryBiometricAuth() {
+  try {
+    if (!window.PublicKeyCredential) return true; // Not supported → allow through
+    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    if (!available) return true; // No face/fingerprint sensor → allow through
+
+    const stored = localStorage.getItem(BIOMETRIC_CRED_KEY);
+    if (!stored) {
+      // First time: register a platform credential (triggers Face ID / Touch ID setup)
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rp: { name: 'Z. Embroidery', id: window.location.hostname },
+          user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'admin', displayName: 'Admin' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+          timeout: 60000
+        }
+      });
+      localStorage.setItem(BIOMETRIC_CRED_KEY, btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
+      return true;
+    } else {
+      // Subsequent times: verify with Face ID / Touch ID
+      const credIdBytes = Uint8Array.from(atob(stored), c => c.charCodeAt(0));
+      await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rpId: window.location.hostname,
+          allowCredentials: [{ type: 'public-key', id: credIdBytes }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      return true;
+    }
+  } catch (_) {
+    return false; // User cancelled or auth failed
+  }
+}
+
+export default function App() {
+  // State
+  const [workData, setWorkData] = useState(() => getStoredWorkData());
+  const [labourData, setLabourData] = useState(() => getStoredLabourData());
+  const [expenseData, setExpenseData] = useState(() => getStoredExpenseData());
+  const [paymentData, setPaymentData] = useState(() => getStoredPaymentData());
+  const [clientList, setClientList] = useState(() => getStoredClientList());
+  const [clientPhotos, setClientPhotos] = useState(() => getStoredClientPhotos());
+  const [clientMeta, setClientMeta] = useState(() => getStoredClientMeta());
+  const [sheetConfig, setSheetConfigState] = useState(() => getSheetConfig());
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState(null);
+
+  // Supabase Database State
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
+
+  // Global processing overlay
+  const { showProcessing, showSuccess, showError } = useProcessing();
+
+  // Client Management & Cleanup Modals
+  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState(null);
+  const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
+
+  // Navigation & Filtering
+  const [activeMainTab, setActiveMainTab] = useState('work'); // 'work' | 'dilshad' | 'sahil' | 'labour-all' | 'expense'
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [activeClientTab, setActiveClientTab] = useState('All'); // 'All' | 'Munna Bhai' | 'Guddu Bhai' | 'Shanu Bhai' | 'Shera'
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // Scroll-to-order: {id, ts} triggers WorkSection to scroll+highlight that order
+  const [scrollToOrderId, setScrollToOrderId] = useState(null);
+  // Scroll-to-top button visibility
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // Push notifications
+  const [notifPermission, setNotifPermission] = useState(() => getNotificationPermission());
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState(
+    () => localStorage.getItem('ze_notif_prompt_dismissed') === '1'
+  );
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [notifUnread, setNotifUnread] = useState(0);
+  const [shiftToast, setShiftToast] = useState(null);
+  const lastShiftRef = useRef(null); // null | 'day' | 'night'
+
+  // Modals
+  const [isWorkModalOpen, setIsWorkModalOpen] = useState(false);
+  const [editingWorkItem, setEditingWorkItem] = useState(null);
+  const [defaultClientForModal, setDefaultClientForModal] = useState('Munna Bhai');
+
+  // Payment Modal
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [editingPaymentItem, setEditingPaymentItem] = useState(null);
+
+  const [isLabourModalOpen, setIsLabourModalOpen] = useState(false);
+  const [editingLabourItem, setEditingLabourItem] = useState(null);
+  const [defaultLabourForModal, setDefaultLabourForModal] = useState('Dilshad');
+
+  // Absent Modal (triggered from LabourSection or sidebar)
+  const [isAbsentModalOpen, setIsAbsentModalOpen] = useState(false);
+  const [absentTargetName, setAbsentTargetName] = useState('');
+
+  // Labour Workers Management
+  const { workers, activeWorkers, addWorker, updateWorker, toggleActive: toggleWorkerActive, removeWorker } = useLabourWorkers();
+  const [isLabourWorkerModalOpen, setIsLabourWorkerModalOpen] = useState(false);
+  const [editingWorker, setEditingWorker] = useState(null);
+
+  // Stitch Records
+  const [stitchData, setStitchData] = useState([]);
+  const [isStitchModalOpen, setIsStitchModalOpen] = useState(false);
+
+  // Settlement History
+  const [settlementData, setSettlementData] = useState([]);
+
+  // Delete Mode (triple-tap to reveal delete buttons)
+  const [deleteMode, setDeleteMode] = useState(false);
+  const [checkboxMode, setCheckboxMode] = useState(false);
+  // 'pick' | 'hide-delete' | 'hide-checkbox' | null
+  const [actionModalReason, setActionModalReason] = useState(null);
+  // Refs so the touchend event handler can read current mode without stale closure
+  const deleteModeRef = useRef(false);
+  const checkboxModeRef = useRef(false);
+  const [editingStitchItem, setEditingStitchItem] = useState(null);
+  const [defaultStitchWorker, setDefaultStitchWorker] = useState('');
+  const [stitchHistoryInitialWorker, setStitchHistoryInitialWorker] = useState('');
+
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [editingExpenseItem, setEditingExpenseItem] = useState(null);
+
+  // Global Date Filter State (Defaults to Current Month: 1st to 30th/31st)
+  const [isDateFilterModalOpen, setIsDateFilterModalOpen] = useState(false);
+  const [dateRange, setDateRange] = useState(() => {
+    const cur = getMonthRange();
+    return { startDate: cur.startDate, endDate: cur.endDate };
+  });
+  const isDateFilterActive = Boolean(dateRange.startDate || dateRange.endDate);
+
+  const isFilterChanging = false; // global overlay handles filter loading state
+  const filterPendingRef = useRef(false);
+
+  // Scroll-to-top button — show when scrolled more than 400px
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 400);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Show notification prompt automatically on first visit (not on dismissal/grant)
+  useEffect(() => {
+    if (notifPermission === 'default' && !notifPromptDismissed) {
+      const t = setTimeout(() => setShowNotifPrompt(true), 2000);
+      return () => clearTimeout(t);
+    }
+  }, []); // eslint-disable-line
+
+  // In-app shift change detection (every 30 seconds while app is open)
+  useEffect(() => {
+    const getShift = () => {
+      const h = new Date().getHours();
+      return h >= 9 && h < 21 ? 'day' : 'night';
+    };
+    lastShiftRef.current = getShift(); // initialize without notification
+
+    const check = () => {
+      const current = getShift();
+      if (lastShiftRef.current !== null && lastShiftRef.current !== current) {
+        lastShiftRef.current = current;
+        const isDay = current === 'day';
+        const activeWorkersList = activeWorkers.length > 0 ? activeWorkers : [{ name: 'Dilshad' }, { name: 'Sahil' }];
+        const dayWorkerName = (activeWorkersList[1] || activeWorkersList[0])?.name || 'Sahil';
+        const nightWorkerName = activeWorkersList[0]?.name || 'Dilshad';
+        const workerName = isDay ? dayWorkerName : nightWorkerName;
+        const shiftLabel = isDay ? 'Morning Shift' : 'Evening Shift';
+        const shiftEmoji = isDay ? '🌅' : '🌙';
+        const shiftGreeting = isDay ? 'Good morning!' : 'Good evening!';
+        setShiftToast({ title: `Shift Change — ${shiftLabel} Started! ${shiftEmoji}`, body: `${workerName} is now on shift. ${shiftGreeting}`, isDay, workerName });
+        setNotifUnread(n => n + 1);
+        triggerShiftPush({ workerName, isDay });
+      }
+    };
+
+    const interval = setInterval(check, 30000);
+    return () => clearInterval(interval);
+  }, [activeWorkers]); // eslint-disable-line
+
+  // Listen for push events relayed from service worker (app open when push arrives)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handler = (e) => {
+      if (e.data?.type === 'SHIFT_CHANGE') {
+        const { data } = e.data;
+        setShiftToast(data);
+        setNotifUnread(n => n + 1);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handler);
+    return () => navigator.serviceWorker.removeEventListener('message', handler);
+  }, []);
+
+  // Re-sync shift config when workers change and notifications are granted
+  useEffect(() => {
+    if (notifPermission !== 'granted' || activeWorkers.length === 0) return;
+    const dayWorkerName = (activeWorkers[1] || activeWorkers[0])?.name || 'Sahil';
+    const nightWorkerName = activeWorkers[0]?.name || 'Dilshad';
+    syncShiftConfig({ dayWorkerName, nightWorkerName });
+  }, [activeWorkers, notifPermission]); // eslint-disable-line
+
+  // Navigate from InProgressBanner to the matching order card in WorkSection
+  const handleNavigateToOrder = (orderId) => {
+    const order = workData.find(w => String(w.id) === String(orderId));
+    if (!order) return;
+
+    // Switch to work tab
+    if (activeMainTab !== 'work') setActiveMainTab('work');
+
+    // Always set In Progress — live orders are always In Progress
+    setStatusFilter('In Progress');
+
+    // If client tab filters out this order, reset to All
+    if (activeClientTab !== 'All' && activeClientTab !== order.clientName) {
+      setActiveClientTab('All');
+    }
+
+    // Tell WorkSection to scroll to this order (ts makes it re-trigger even for same id)
+    setScrollToOrderId({ id: orderId, ts: Date.now() });
+  };
+
+  const handleBellClick = () => {
+    setNotifUnread(0);
+    if (notifPermission === 'default') {
+      setShowNotifPrompt(prev => !prev);
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    const permission = await requestNotificationPermission();
+    setNotifPermission(permission);
+    if (permission === 'granted') {
+      try {
+        const activeWorkersList = activeWorkers.length > 0 ? activeWorkers : [{ name: 'Dilshad' }, { name: 'Sahil' }];
+        const dayWorkerName = (activeWorkersList[1] || activeWorkersList[0])?.name || 'Sahil';
+        const nightWorkerName = activeWorkersList[0]?.name || 'Dilshad';
+        await subscribeToPush({ dayWorkerName, nightWorkerName });
+      } catch (err) {
+        console.warn('[push] Subscribe failed:', err);
+      }
+    }
+    setShowNotifPrompt(false);
+    setNotifPromptDismissed(true);
+    localStorage.setItem('ze_notif_prompt_dismissed', '1');
+  };
+
+  const handleDismissNotifPrompt = () => {
+    setShowNotifPrompt(false);
+    setNotifPromptDismissed(true);
+    localStorage.setItem('ze_notif_prompt_dismissed', '1');
+  };
+
+  const applyFilter = async (newRange) => {
+    if (filterPendingRef.current) return;
+    filterPendingRef.current = true;
+    const isAllTime = !newRange.startDate && !newRange.endDate;
+    const monthInfo = identifyMonthFromRange(newRange.startDate, newRange.endDate);
+    const label = isAllTime
+      ? 'All Records'
+      : monthInfo
+        ? `${monthInfo.monthName} ${monthInfo.year}`
+        : formatRangeLabel(newRange.startDate, newRange.endDate);
+    showProcessing('Loading Records', label);
+    await new Promise(r => requestAnimationFrame(r));
+    setDateRange(newRange);
+    await new Promise(r => requestAnimationFrame(r));
+    showSuccess('Records Loaded', label);
+    setTimeout(() => { filterPendingRef.current = false; }, 700);
+  };
+
+  const handleShiftMonth = (offset) => {
+    const target = getShiftedMonthRange(dateRange.startDate, offset);
+    applyFilter({ startDate: target.startDate, endDate: target.endDate });
+  };
+
+  const handleSetCurrentMonth = () => {
+    const cur = getMonthRange();
+    applyFilter({ startDate: cur.startDate, endDate: cur.endDate });
+  };
+
+  const handleClearDateFilter = () => {
+    applyFilter({ startDate: '', endDate: '' });
+  };
+
+  const handleSelectPeriod = (monthIndex, year) => {
+    const range = getMonthRangeFromParts(monthIndex, year);
+    applyFilter({ startDate: range.startDate, endDate: range.endDate });
+  };
+
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [isIPhoneGuideOpen, setIsIPhoneGuideOpen] = useState(false);
+
+  // Theme
+  const [theme, setTheme] = useState(() => localStorage.getItem('zemb-theme') || 'professional-blue');
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('zemb-theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  // Filtered Data Sets based on Date Range
+  const filteredWorkData = useMemo(() => {
+    if (!dateRange.startDate && !dateRange.endDate) return workData;
+    return workData.filter(item => {
+      if (!item.date) return false;
+      if (dateRange.startDate && item.date < dateRange.startDate) return false;
+      if (dateRange.endDate && item.date > dateRange.endDate) return false;
+      return true;
+    });
+  }, [workData, dateRange]);
+
+  const filteredLabourData = useMemo(() => {
+    if (!dateRange.startDate && !dateRange.endDate) return labourData;
+    return labourData.filter(item => {
+      if (!item.date) return false;
+      if (dateRange.startDate && item.date < dateRange.startDate) return false;
+      if (dateRange.endDate && item.date > dateRange.endDate) return false;
+      return true;
+    });
+  }, [labourData, dateRange]);
+
+  const filteredStitchData = useMemo(() => {
+    if (!dateRange.startDate && !dateRange.endDate) return stitchData;
+    return stitchData.filter(item => {
+      if (!item.date) return false;
+      if (dateRange.startDate && item.date < dateRange.startDate) return false;
+      if (dateRange.endDate && item.date > dateRange.endDate) return false;
+      return true;
+    });
+  }, [stitchData, dateRange]);
+
+  const filteredExpenseData = useMemo(() => {
+    if (!dateRange.startDate && !dateRange.endDate) return expenseData;
+    return expenseData.filter(item => {
+      if (!item.date) return false;
+      if (dateRange.startDate && item.date < dateRange.startDate) return false;
+      if (dateRange.endDate && item.date > dateRange.endDate) return false;
+      return true;
+    });
+  }, [expenseData, dateRange]);
+
+  const filteredPaymentData = useMemo(() => {
+    if (!dateRange.startDate && !dateRange.endDate) return paymentData;
+    return paymentData.filter(item => {
+      if (!item.date) return false;
+      if (dateRange.startDate && item.date < dateRange.startDate) return false;
+      if (dateRange.endDate && item.date > dateRange.endDate) return false;
+      return true;
+    });
+  }, [paymentData, dateRange]);
+
+  // Toast notifications
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  };
+
+  const [syncError, setSyncError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [databaseRevision, setDatabaseRevision] = useState(0);
+  const busy = useRef(false);
+  const loaded = useRef(false);
+  const readGate = useRef(createReadGate());
+  const refreshRef = useRef(null);
+
+  // Keep refs in sync with state so the touchend handler reads current values
+  useEffect(() => { deleteModeRef.current = deleteMode; }, [deleteMode]);
+  useEffect(() => { checkboxModeRef.current = checkboxMode; }, [checkboxMode]);
+
+  const fetchSettlements = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const { data } = await supabase
+        .from('labour_settlements')
+        .select('*')
+        .order('settled_date', { ascending: false });
+      if (data) setSettlementData(data.map(fromDbLabourSettlement));
+    } catch (_) {}
+  };
+
+  const applySnapshot = result => {
+    setWorkData(result.workData);
+    setLabourData(result.labourData);
+    setExpenseData(result.expenseData);
+    setPaymentData(result.paymentData);
+    setStitchData(result.stitchData || []);
+    setClientList(result.clientList);
+    setClientPhotos(result.clientPhotos || {});
+    saveWorkData(result.workData);
+    saveLabourData(result.labourData);
+    saveExpenseData(result.expenseData);
+    savePaymentData(result.paymentData);
+    saveClientList(result.clientList);
+    saveClientPhotos(result.clientPhotos || {});
+    loaded.current = true;
+    setHasLoaded(true);
+    setIsSupabaseConnected(true);
+    setSyncError('');
+    setLastSyncTime(new Date().toLocaleTimeString());
+  };
+
+  const refresh = async () => {
+    if (busy.current) return false;
+    const token = readGate.current.begin();
+    setIsCloudSyncing(true);
+    try {
+      const result = await fetchAllFromSupabase();
+      if (!readGate.current.current(token)) return false;
+      applySnapshot(result);
+      fetchSettlements();
+      return true;
+    } catch (error) {
+      if (readGate.current.current(token)) {
+        setSyncError('Cloud read failed. Showing the last saved data. ' + error.message);
+        setIsSupabaseConnected(false);
+      }
+      return false;
+    } finally {
+      if (readGate.current.current(token)) setIsCloudSyncing(false);
+    }
+  };
+  refreshRef.current = refresh;
+
+  useEffect(() => {
+    // Preserve each device's old cache for recovery before the first cloud read.
+    createBackupSnapshot(getStoredWorkData(), getStoredLabourData(), 'Device cache before verified cloud load', {}, getStoredExpenseData(), getStoredPaymentData());
+    const onConfigChange = () => {
+      readGate.current.invalidate();
+      loaded.current = false;
+      setHasLoaded(false);
+      setDatabaseRevision(v => v + 1);
+    };
+    window.addEventListener('database-config-changed', onConfigChange);
+    return () => window.removeEventListener('database-config-changed', onConfigChange);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const pull = () => { if (active && document.visibilityState === 'visible') refreshRef.current(); };
+    const supabase = getSupabaseClient();
+    const channel = supabase?.channel('ledger-' + crypto.randomUUID())
+      .on('postgres_changes', { event: '*', schema: 'public' }, pull)
+      .subscribe(status => { if (status === 'SUBSCRIBED') pull(); });
+    pull();
+    const timer = setInterval(pull, 15000); // WebSocket failure must not leave devices stale forever.
+    document.addEventListener('visibilitychange', pull);
+    window.addEventListener('focus', pull);
+    window.addEventListener('online', pull);
+    return () => {
+      active = false;
+      readGate.current.invalidate();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', pull);
+      window.removeEventListener('focus', pull);
+      window.removeEventListener('online', pull);
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [databaseRevision]);
+
+  // Triple-tap anywhere → action picker (biometric required to turn ON, not to hide)
+  useEffect(() => {
+    const times = [];
+    const onTouchEnd = () => {
+      const now = Date.now();
+      times.push(now);
+      if (times.length > 3) times.shift();
+      if (times.length === 3 && now - times[0] < 700) {
+        times.length = 0;
+        if (deleteModeRef.current) {
+          setActionModalReason('hide-delete');
+        } else if (checkboxModeRef.current) {
+          setActionModalReason('hide-checkbox');
+        } else {
+          tryBiometricAuth().then(ok => { if (ok) setActionModalReason('pick'); });
+        }
+      }
+    };
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => document.removeEventListener('touchend', onTouchEnd);
+  }, []);
+
+  const runMutation = async (operation, successMessage, loadingTitle = 'Processing') => {
+    if (busy.current) return false;
+    if (!loaded.current) { showToast('Load cloud data first — tap Sync Now.'); return false; }
+    busy.current = true;
+    readGate.current.invalidate();
+    showProcessing(loadingTitle, 'Please wait...');
+    setIsCloudSyncing(true);
+    let committed = false;
+    try {
+      createBackupSnapshot(workData, labourData, 'Before ' + successMessage, {}, expenseData, paymentData);
+      await operation(repository());
+      // A failed refresh does not mean a confirmed insert should be retried.
+      try { applySnapshot(await fetchAllFromSupabase()); fetchSettlements(); }
+      catch (error) {
+        setSyncError('Changes saved, but refresh failed. Use Sync Now. ' + error.message);
+        setIsSupabaseConnected(false);
+      }
+      committed = true;
+      showSuccess(successMessage.replace(/\.$/, ''));
+    } catch (error) {
+      // Also reconcile a timeout/partial bulk action without silently retrying writes.
+      try { applySnapshot(await fetchAllFromSupabase()); } catch { setIsSupabaseConnected(false); }
+      const message = 'Action not completed: ' + error.message + ' Review cloud data before retrying.';
+      setSyncError(message);
+      showToast(message);
+      showError('Action Failed', 'Please try again');
+    } finally {
+      busy.current = false;
+      setIsCloudSyncing(false);
+    }
+    return committed;
+  };
+  const handleHardRefresh = async () => {
+    showProcessing('Refreshing Data', 'Syncing with cloud...');
+    const ok = await refresh();
+    if (ok) {
+      showSuccess('Data Refreshed', 'All records up to date');
+    } else {
+      showError('Refresh Failed', 'Check your connection');
+    }
+  };
+  const handleOpenAddWork = clientName => {
+    setEditingWorkItem(null);
+    setDefaultClientForModal(clientName && clientName !== 'All' ? clientName : activeClientTab !== 'All' ? activeClientTab : clientList[0] || '');
+    setIsWorkModalOpen(true);
+  };
+  const handleOpenEditWork = item => { setEditingWorkItem(item); setIsWorkModalOpen(true); };
+  const handleSaveWork = item => runMutation(db => db.save('work', item, editingWorkItem), 'Work order saved.', editingWorkItem ? 'Updating Work' : 'Adding Work');
+  const handleDeleteWork = id => runMutation(db => db.remove('work', workData.find(w => w.id === id)), 'Work order deleted.', 'Deleting Work');
+  const handleQuickStatusChange = (id, status) => {
+    const item = workData.find(w => w.id === id);
+    return runMutation(db => db.save('work', { ...item, status }, item), 'Work status saved.', 'Updating Status');
+  };
+  const handleSettle = item => {
+    if (!canOrderBeSettled(item)) {
+      showToast('Price ₹0 par order settle nahi ho sakta. Pehle edit karke price enter karein.');
+      return;
+    }
+    const today = new Date().toISOString().split('T')[0];
+    return runMutation(db => db.setSettlement([item], true, today), 'Order marked as Settled.', 'Settling Order');
+  };
+  const handleUnsettle = item => {
+    return runMutation(db => db.setSettlement([item], false, null), 'Order moved to Unsettled.', 'Moving to Unsettled');
+  };
+  const handleOpenAddPayment = clientName => {
+    setEditingPaymentItem(null);
+    setDefaultClientForModal(clientName && clientName !== 'All' ? clientName : activeClientTab !== 'All' ? activeClientTab : clientList[0] || '');
+    setIsPaymentModalOpen(true);
+  };
+  const handleSavePayment = item => runMutation(db => db.save('payment', item, editingPaymentItem), 'Payment saved.', editingPaymentItem ? 'Updating Payment' : 'Recording Payment');
+  const handleDeletePayment = id => runMutation(db => db.remove('payment', paymentData.find(p => p.id === id)), 'Payment deleted.', 'Deleting Payment');
+  const handleOpenAddLabour = (name = 'Dilshad') => { setEditingLabourItem(null); setDefaultLabourForModal(name); setIsLabourModalOpen(true); };
+  const handleOpenEditLabour = item => { setEditingLabourItem(item); setDefaultLabourForModal(item.labourName); setIsLabourModalOpen(true); };
+  const handleSaveLabour = item => runMutation(db => db.save('labour', item, editingLabourItem), 'Labour entry saved.', editingLabourItem ? 'Updating Labour' : 'Adding Kharcha');
+  const handleDeleteLabour = id => runMutation(db => db.remove('labour', labourData.find(w => w.id === id)), 'Labour entry deleted.', 'Deleting Labour');
+  const handleAddAbsent = ({ labourName, date, reason, dayType = 'FULL' }) => {
+    const item = {
+      id: `${labourName.toLowerCase()}-absent-${crypto.randomUUID()}`,
+      labourName,
+      date,
+      kharcha: 0,
+      details: `[ABSENT:${dayType}]${reason ? ' ' + reason : ''}`,
+      settled: false,
+      settledDate: null
+    };
+    const label = dayType === 'HALF' ? 'half day' : 'full day';
+    return runMutation(db => db.save('labour', item, null), `${labourName} marked absent (${label}) on ${date}.`, 'Recording Absence');
+  };
+  const handleOpenAddStitch = (workerName) => {
+    setEditingStitchItem(null);
+    setDefaultStitchWorker(workerName || activeWorkers[0]?.name || '');
+    setIsStitchModalOpen(true);
+  };
+  const handleSaveStitch = (item, previous) => runMutation(
+    db => db.save('stitch', item, previous),
+    'Stitch entry saved.',
+    previous ? 'Updating Stitch' : 'Adding Stitch'
+  );
+  const handleDeleteStitch = (id) => runMutation(
+    db => db.remove('stitch', stitchData.find(s => s.id === id)),
+    'Stitch deleted.',
+    'Deleting Stitch'
+  );
+
+  const handleSettleLabourDue = (labourName, pendingItems, totals = {}) => {
+    if (!pendingItems || !pendingItems.length) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    const workerObj = activeWorkers.find(w => w.name === labourName);
+    const salary = Number(totals.salary ?? workerObj?.salary ?? 0);
+    const totalKharcha = Number(totals.kharcha ?? 0);
+    const absentDeduction = Math.round(Number(totals.absentDeduction ?? 0));
+    const netPaid = Math.round(salary - totalKharcha - absentDeduction);
+    return runMutation(async db => {
+      for (const item of pendingItems) {
+        // Absent entries encode their day-type inside `details` ([ABSENT:FULL/HALF]) —
+        // re-add that tag since `item.details` here is already the cleaned reason text.
+        const details = item.isAbsent
+          ? `[ABSENT:${item.isHalfDay ? 'HALF' : 'FULL'}]${item.absenceReason ? ' ' + item.absenceReason : ''}`
+          : item.details;
+        await db.save('labour', { ...item, details, settled: true, settledDate: today }, item);
+      }
+      // Save settlement history record (non-critical — if table missing, settle still works)
+      try {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          await supabase.from('labour_settlements').insert(toDbLabourSettlement({
+
+            id: `settle-${labourName.toLowerCase()}-${Date.now()}`,
+            labourName,
+            settledDate: today,
+            salary,
+            totalKharcha,
+            absentDeduction,
+            netPaid,
+            kharchaEntries: pendingItems
+              .filter(i => !i.isAbsent)
+              .map(i => ({ date: i.date, amount: i.kharcha, details: i.details || '' })),
+            absentEntries: pendingItems
+              .filter(i => i.isAbsent)
+              .map(i => ({
+                date: i.date,
+                type: i.isHalfDay ? 'HALF' : 'FULL',
+                deduction: Math.round((salary / 30) * (i.isHalfDay ? 0.5 : 1))
+              }))
+          }));
+        }
+      } catch (_) {}
+    }, `${labourName}'s dues settled.`, 'Settling Dues');
+  };
+  const handleBulkSettle = (items) => {
+    if (!items || !items.length) return false;
+    const today = new Date().toISOString().split('T')[0];
+    const clientName = items[0].clientName;
+    return runMutation(
+      db => db.setSettlement(items, true, today),
+      `${items.length} order${items.length > 1 ? 's' : ''} settled for ${clientName}.`,
+      'Bulk Settlement'
+    );
+  };
+  const handleOpenAddExpense = () => { setEditingExpenseItem(null); setIsExpenseModalOpen(true); };
+  const handleOpenEditExpense = item => { setEditingExpenseItem(item); setIsExpenseModalOpen(true); };
+  const handleSaveExpense = item => runMutation(db => db.save('expense', item, editingExpenseItem), 'Expense saved.', editingExpenseItem ? 'Updating Expense' : 'Adding Expense');
+  const handleDeleteExpense = id => runMutation(db => db.remove('expense', expenseData.find(w => w.id === id)), 'Expense deleted.', 'Deleting Expense');
+  const handleAddClient = async (input) => {
+    const data = typeof input === 'string' ? { name: input } : (input || {});
+    const name = (data.name || '').trim();
+    if (!name) return false;
+    const ok = await runMutation(async db => {
+      await db.addClient(name, data.photo || '');
+      setActiveMainTab('work');
+      setActiveClientTab(name);
+    }, 'Client saved.', 'Adding Client');
+    if (ok) {
+      setClientMeta(prev => {
+        const next = { ...prev, [name]: { phone: (data.phone || '').trim(), notes: (data.notes || '').trim() } };
+        saveClientMeta(next);
+        return next;
+      });
+    }
+    return ok;
+  };
+  const handleDeleteClient = name => {
+    if (workData.some(w => w.clientName === name) || paymentData.some(p => p.clientName === name)) {
+      showToast('This client has work or payments. Remove or reassign those records first.');
+      return false;
+    }
+    if (!window.confirm(`Delete client "${name}"?`)) return false;
+    return runMutation(async db => { await db.deleteClient(name); setActiveClientTab('All'); }, 'Client deleted.', 'Deleting Client').then(ok => {
+      if (ok) {
+        setClientMeta(prev => {
+          if (!(name in prev)) return prev;
+          const next = { ...prev };
+          delete next[name];
+          saveClientMeta(next);
+          return next;
+        });
+      }
+      return ok;
+    });
+  };
+  const handleUpdateClient = (oldName, data) => {
+    const trimmed = (data.name || '').trim();
+    if (!trimmed) return false;
+    const renaming = trimmed !== oldName;
+    if (renaming && clientList.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+      showToast(`Client "${trimmed}" is already registered.`);
+      return false;
+    }
+    const meta = { phone: (data.phone || '').trim(), notes: (data.notes || '').trim() };
+
+    // Photo lives in Supabase now, so even a same-name edit needs a cloud round-trip.
+    return runMutation(async db => {
+      await db.addClient(trimmed, data.photo || '');
+      if (renaming) {
+        await db.deleteClient(oldName);
+        setWorkData(prev => prev.map(w => w.clientName === oldName ? { ...w, clientName: trimmed } : w));
+        setPaymentData(prev => prev.map(p => p.clientName === oldName ? { ...p, clientName: trimmed } : p));
+        setClientList(prev => {
+          const next = prev.map(c => c === oldName ? trimmed : c);
+          saveClientList(next);
+          return next;
+        });
+        if (activeClientTab === oldName) setActiveClientTab(trimmed);
+      }
+      setClientMeta(prev => {
+        const next = { ...prev };
+        if (renaming) delete next[oldName];
+        next[trimmed] = meta;
+        saveClientMeta(next);
+        return next;
+      });
+    }, renaming ? `Client "${oldName}" renamed to "${trimmed}".` : 'Client updated.', renaming ? 'Renaming Client' : 'Updating Client');
+  };
+  const handleDateRangeDelete = ({ startDate, endDate, isAllData }) => runMutation(async db => {
+    if (!isAllData && !startDate && !endDate) throw new Error('Select a date range.');
+    // Delete only the exact rows the user reviewed. Never sweep in new remote records.
+    const groups = { work: workData, labour: labourData, expense: expenseData, payment: paymentData };
+    for (const [kind, items] of Object.entries(groups)) {
+      for (const item of items) {
+        if (isAllData || (item.date && (!startDate || item.date >= startDate) && (!endDate || item.date <= endDate))) await db.remove(kind, item);
+      }
+    }
+  }, 'Selected records deleted. Safety backup saved.', 'Deleting Records');
+  const handleRestoreTargeted = (mode, snapshot, targetName) => runMutation(async db => {
+    // Recovery adds missing IDs only. Restoring a stale browser snapshot must never
+    // overwrite another device's newer edits, settlements, or payments.
+    let data = {};
+    if (mode === 'single' && snapshot.deletedItem) {
+      const kind = snapshot.targetType === 'client' ? 'work' : snapshot.targetType;
+      data[kind + 'Data'] = [snapshot.deletedItem];
+    } else if (mode === 'client_only') data.workData = (snapshot.workData || []).filter(w => w.clientName === targetName);
+    else if (mode === 'labour_only') data.labourData = (snapshot.labourData || []).filter(w => w.labourName === targetName);
+    else if (mode === 'expense_only') data.expenseData = snapshot.expenseData || [];
+    else data = snapshot;
+    await db.importMissing(data);
+  }, 'Missing records restored. Existing cloud records left unchanged.', 'Restoring Records');
+  const handleSaveSheetConfig = config => { setSheetConfigState(config); saveSheetConfig(config); };
+  const handleUpdateAllData = () => showToast('Google Sheets cannot overwrite the live database. Use a reviewed backup to recover missing records.');
+  const inProgressCount = workData.filter(item => item.status === 'In Progress').length;
+
+  return (
+    <DeleteModeContext.Provider value={deleteMode}>
+    <div className="min-h-screen bg-app-bg text-t-primary flex flex-col" data-theme={theme}>
+      {/* Global Processing Overlay — portals to document.body, above all UI */}
+      <GlobalProcessingOverlay />
+
+      {/* Info Toast */}
+      {toastMessage && (
+        <div className="fixed top-4 right-4 z-[500] animate-in fade-in slide-in-from-top-4 duration-200">
+          <div className="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 max-w-xs">
+            <span className="shrink-0">✨</span>
+            <span>{toastMessage}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Header / Navbar */}
+      <Navbar
+        activeMainTab={activeMainTab}
+        setActiveMainTab={setActiveMainTab}
+        onOpenWorkModal={handleOpenAddWork}
+        onOpenClientModal={() => setIsClientModalOpen(true)}
+        onOpenLabourModal={() => handleOpenAddLabour('Dilshad')}
+        onOpenExpenseModal={handleOpenAddExpense}
+        onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+        isSupabaseConnected={isSupabaseConnected}
+        onOpenBackupModal={() => setIsBackupModalOpen(true)}
+        onOpenCleanupModal={() => setIsCleanupModalOpen(true)}
+        onOpenDateFilterModal={() => setIsDateFilterModalOpen(true)}
+        isDateFilterActive={isDateFilterActive}
+        onHardRefresh={handleHardRefresh}
+        inProgressCount={inProgressCount}
+        onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
+        activeClientTab={activeClientTab}
+        notifUnread={notifUnread}
+        onBellClick={handleBellClick}
+        notifPermission={notifPermission}
+      />
+
+      {/* Notification permission prompt */}
+      {showNotifPrompt && notifPermission === 'default' && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+          <NotificationPermissionPrompt
+            onEnable={handleEnableNotifications}
+            onDismiss={handleDismissNotifPrompt}
+          />
+        </div>
+      )}
+
+      {/* Client Sidebar Drawer (Opened by clicking Logo) */}
+      <ClientSidebarDrawer
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        activeClientTab={activeClientTab}
+        setActiveClientTab={(client) => {
+          setActiveMainTab('work');
+          setActiveClientTab(client);
+        }}
+        clientList={clientList}
+        onOpenClientModal={() => {
+          setIsSidebarOpen(false);
+          setEditingClient(null);
+          setIsClientModalOpen(true);
+        }}
+        onDeleteClient={handleDeleteClient}
+        onEditClient={(name) => {
+          setIsSidebarOpen(false);
+          const meta = clientMeta[name] || {};
+          setEditingClient({ name, phone: meta.phone || '', notes: meta.notes || '', photo: clientPhotos[name] || '' });
+          setIsClientModalOpen(true);
+        }}
+        workData={workData}
+        paymentData={paymentData}
+        workers={workers}
+        onAddWorker={() => { setIsSidebarOpen(false); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
+        onAddStitch={() => { setIsSidebarOpen(false); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
+        onToggleWorker={toggleWorkerActive}
+        onEditWorker={(worker) => { setIsSidebarOpen(false); setEditingWorker(worker); setIsLabourWorkerModalOpen(true); }}
+        onDeleteWorker={(id) => {
+          removeWorker(id);
+          showToast('Worker deleted & safety backup stored.');
+        }}
+        clientPhotos={clientPhotos}
+      />
+
+      {/* Main Container */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-10">
+        {/* Real-time Cloud Sync Live Connected Banner */}
+        <div className="mb-4 px-3.5 py-2.5 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 border border-emerald-200/90 rounded-2xl flex items-center justify-between text-xs text-emerald-950 shadow-xs">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span className="font-black text-slate-800 tracking-tight text-xs sm:text-sm">
+              Cloud Sync Live Connected
+            </span>
+            {lastSyncTime && (
+              <span className="text-emerald-700 text-[11px] hidden sm:inline font-semibold opacity-90">
+                (Auto-synced: {lastSyncTime})
+              </span>
+            )}
+          </div>
+
+          <button
+            onClick={handleHardRefresh}
+            disabled={isCloudSyncing}
+            className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 font-bold rounded-xl border border-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-2xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+            <span>{isCloudSyncing ? 'Syncing...' : 'Sync Now'}</span>
+          </button>
+        </div>
+
+        {/* Top In-Progress Live Banner (Maal chal raha hai item status) */}
+        <InProgressBanner
+          workData={workData}
+          onNavigateToOrder={handleNavigateToOrder}
+        />
+
+        {/* Labour Shift Tracker — just below Live Orders In Progress */}
+        <LabourTracker labourData={labourData} workers={activeWorkers} />
+
+        {/* Month Record Top Heading & Quick Navigation */}
+        <MonthRecordBanner
+          dateRange={dateRange}
+          onShiftMonth={handleShiftMonth}
+          onSetCurrentMonth={handleSetCurrentMonth}
+          onClearFilter={handleClearDateFilter}
+          onSelectPeriod={handleSelectPeriod}
+          workCount={filteredWorkData.length}
+          labourCount={filteredLabourData.length}
+          expenseCount={filteredExpenseData.length}
+          isLoading={isFilterChanging}
+        />
+
+        {/* Executive Stats Cards */}
+        <StatCards
+          workData={filteredWorkData}
+          labourData={filteredLabourData}
+          expenseData={filteredExpenseData}
+          paymentData={filteredPaymentData}
+          activeClientTab={activeClientTab}
+          onStatusFilterClick={(status) => {
+            setActiveMainTab('work');
+            setStatusFilter(status);
+          }}
+          onExpenseCardClick={() => setActiveMainTab('expense')}
+        />
+
+        {/* Dynamic Section based on selected Tab */}
+        {activeMainTab === 'work' && (
+          <WorkSection
+            workData={filteredWorkData}
+            paymentData={filteredPaymentData}
+            clientList={clientList}
+            onAddWork={handleOpenAddWork}
+            onEditWork={handleOpenEditWork}
+            onSettle={handleSettle}
+            onUnsettle={handleUnsettle}
+            onDeleteWork={handleDeleteWork}
+            onQuickStatusChange={handleQuickStatusChange}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            activeClientTab={activeClientTab}
+            setActiveClientTab={setActiveClientTab}
+            onOpenPaymentModal={handleOpenAddPayment}
+            onDeletePayment={handleDeletePayment}
+            onDeleteClient={handleDeleteClient}
+            clientPhotos={clientPhotos}
+            checkboxMode={checkboxMode}
+            onBulkSettle={handleBulkSettle}
+            onExitCheckboxMode={() => setCheckboxMode(false)}
+            scrollToOrderId={scrollToOrderId}
+          />
+        )}
+
+        {(activeMainTab === 'labour-all' || activeWorkers.some(w => w.name.toLowerCase() === activeMainTab)) && (
+          <LabourSection
+            labourData={filteredLabourData}
+            onAddLabour={handleOpenAddLabour}
+            onEditLabour={handleOpenEditLabour}
+            onDeleteLabour={handleDeleteLabour}
+            onAddAbsent={handleAddAbsent}
+            onOpenAbsent={(name) => { setAbsentTargetName(name || activeWorkers[0]?.name || 'Dilshad'); setIsAbsentModalOpen(true); }}
+            onViewStitch={(name) => { setStitchHistoryInitialWorker(name || activeWorkers[0]?.name || ''); setActiveMainTab('stitch-history'); }}
+            onViewSettlement={() => setActiveMainTab('settlement-history')}
+            onSettleLabour={handleSettleLabourDue}
+            activeLabourTab={
+              activeMainTab === 'labour-all'
+                ? 'All'
+                : activeWorkers.find(w => w.name.toLowerCase() === activeMainTab)?.name || 'All'
+            }
+            setActiveLabourTab={(tab) => {
+              if (tab === 'All') setActiveMainTab('labour-all');
+              else setActiveMainTab(tab.toLowerCase());
+            }}
+            workers={activeWorkers}
+          />
+        )}
+
+        {activeMainTab === 'expense' && (
+          <ExpenseSection
+            expenseData={filteredExpenseData}
+            onAddExpense={handleOpenAddExpense}
+            onEditExpense={handleOpenEditExpense}
+            onDeleteExpense={handleDeleteExpense}
+          />
+        )}
+
+        {activeMainTab === 'settlement-history' && (
+          <SettlementHistoryPage
+            settlementData={settlementData}
+            workers={workers}
+            labourData={filteredLabourData}
+            dateRange={dateRange}
+            onShiftMonth={handleShiftMonth}
+            onSetCurrentMonth={handleSetCurrentMonth}
+            onSelectPeriod={handleSelectPeriod}
+            onClearFilter={handleClearDateFilter}
+            isLoading={isFilterChanging}
+            onBack={() => setActiveMainTab('labour-all')}
+          />
+        )}
+
+        {activeMainTab === 'stitch-history' && (
+          <StitchHistoryPage
+            stitchData={filteredStitchData}
+            workers={activeWorkers}
+            dateRange={dateRange}
+            onShiftMonth={handleShiftMonth}
+            onSetCurrentMonth={handleSetCurrentMonth}
+            onSelectPeriod={handleSelectPeriod}
+            onClearFilter={handleClearDateFilter}
+            isLoading={isFilterChanging}
+            onBack={() => setActiveMainTab('labour-all')}
+            onEdit={(entry) => { setEditingStitchItem(entry); setDefaultStitchWorker(entry.labourName || ''); setIsStitchModalOpen(true); }}
+            onDelete={handleDeleteStitch}
+            defaultWorkerName={stitchHistoryInitialWorker}
+          />
+        )}
+      </main>
+
+      {/* Modals */}
+      <WorkModal
+        isOpen={isWorkModalOpen}
+        onClose={() => setIsWorkModalOpen(false)}
+        onSave={handleSaveWork}
+        editingItem={editingWorkItem}
+        defaultClient={defaultClientForModal}
+        clientList={clientList}
+      />
+
+      <PaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        onSave={handleSavePayment}
+        editingItem={editingPaymentItem}
+        defaultClient={defaultClientForModal}
+        clientList={clientList}
+      />
+
+      <LabourModal
+        isOpen={isLabourModalOpen}
+        onClose={() => setIsLabourModalOpen(false)}
+        onSave={handleSaveLabour}
+        editingItem={editingLabourItem}
+        defaultLabour={defaultLabourForModal}
+      />
+
+      <ExpenseModal
+        isOpen={isExpenseModalOpen}
+        onClose={() => setIsExpenseModalOpen(false)}
+        onSave={handleSaveExpense}
+        editingItem={editingExpenseItem}
+      />
+
+      <DateFilterModal
+        isOpen={isDateFilterModalOpen}
+        onClose={() => setIsDateFilterModalOpen(false)}
+        dateRange={dateRange}
+        onApplyFilter={(newRange) => {
+          setDateRange(newRange);
+          if (newRange.startDate || newRange.endDate) {
+            showToast(`Filter applied: ${newRange.startDate || 'Start'} to ${newRange.endDate || 'Till Now'}`);
+          } else {
+            showToast('Date filter cleared (All Time data)');
+          }
+        }}
+        onClearFilter={() => {
+          setDateRange({ startDate: '', endDate: '' });
+          showToast('Date filter cleared!');
+        }}
+      />
+
+      <GoogleSheetSyncModal
+        isOpen={isSyncModalOpen}
+        onClose={() => setIsSyncModalOpen(false)}
+        config={sheetConfig}
+        onSaveConfig={handleSaveSheetConfig}
+        workData={workData}
+        labourData={labourData}
+        expenseData={expenseData}
+        paymentData={paymentData}
+        clientList={clientList}
+        onUpdateAllData={(newWork, newLabour, newExpense, newPayment) => {
+          handleUpdateAllData(newWork, newLabour, newExpense, newPayment);
+        }}
+        onOpenBackupModal={() => setIsBackupModalOpen(true)}
+      />
+
+      <BackupManagerModal
+        isOpen={isBackupModalOpen}
+        onClose={() => setIsBackupModalOpen(false)}
+        workData={workData}
+        labourData={labourData}
+        expenseData={expenseData}
+        paymentData={paymentData}
+        onRestoreTargeted={handleRestoreTargeted}
+        onShowToast={showToast}
+      />
+
+      <IPhoneInstallGuideModal
+        isOpen={isIPhoneGuideOpen}
+        onClose={() => setIsIPhoneGuideOpen(false)}
+      />
+
+      <ClientModal
+        isOpen={isClientModalOpen}
+        onClose={() => { setIsClientModalOpen(false); setEditingClient(null); }}
+        onAdd={handleAddClient}
+        onUpdate={handleUpdateClient}
+        onDeleteClient={handleDeleteClient}
+        existingClients={clientList}
+        editClient={editingClient}
+      />
+
+      <DataCleanupModal
+        isOpen={isCleanupModalOpen}
+        onClose={() => setIsCleanupModalOpen(false)}
+        onConfirmDelete={handleDateRangeDelete}
+        workData={workData}
+        labourData={labourData}
+        expenseData={expenseData}
+        paymentData={paymentData}
+      />
+
+      <SupabaseModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+        workData={workData}
+        labourData={labourData}
+        expenseData={expenseData}
+        paymentData={paymentData}
+        clientList={clientList}
+        onDataMigrated={() => refreshRef.current()}
+      />
+
+      {/* App Footer */}
+      <footer
+        className="border-t border-app-border bg-app-surface md:pb-6"
+        style={{ paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div className="max-w-7xl mx-auto px-5 py-5 md:py-6">
+
+          {/* Brand + version row */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-accent flex items-center justify-center text-base shrink-0">
+                🧵
+              </div>
+              <div>
+                <p className="text-[14px] font-semibold text-t-primary leading-tight">Z. Embroidery</p>
+                <p className="text-[11px] text-t-secondary font-medium mt-0.5">Pro Management System</p>
+              </div>
+            </div>
+            <span className="text-[10px] font-medium text-t-muted bg-app-bg border border-app-border px-2 py-1 rounded-lg shrink-0">
+              v{appVersion}
+            </span>
+          </div>
+
+          {/* Tagline */}
+          <p className="mt-3 text-[10px] text-t-muted tracking-wide">
+            Work · Labour · Expense Management
+          </p>
+
+          {/* Divider + copyright */}
+          <div className="mt-4 pt-3 border-t border-app-border">
+            <p className="text-[10px] text-t-muted">
+              © {new Date().getFullYear()} Z. Embroidery · All rights reserved
+            </p>
+          </div>
+
+        </div>
+      </footer>
+
+      {/* In-app shift change toast */}
+      <ShiftNotificationToast
+        notification={shiftToast}
+        onDismiss={() => setShiftToast(null)}
+      />
+
+      {/* Scroll-to-Top floating button */}
+      <button
+        aria-label="Scroll to top"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        style={{
+          position: 'fixed',
+          right: 16,
+          bottom: 'calc(72px + env(safe-area-inset-bottom, 0px) + 12px)',
+          width: 42,
+          height: 42,
+          borderRadius: '50%',
+          background: 'var(--accent)',
+          color: 'var(--accent-text)',
+          border: 'none',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+          zIndex: 38,
+          opacity: showScrollTop ? 1 : 0,
+          transform: showScrollTop ? 'scale(1) translateY(0)' : 'scale(0.75) translateY(8px)',
+          pointerEvents: showScrollTop ? 'auto' : 'none',
+          transition: 'opacity 0.18s ease, transform 0.18s ease',
+        }}
+      >
+        <ArrowUp style={{ width: 18, height: 18 }} />
+      </button>
+
+      {/* Mobile Bottom Navigation for iPhone */}
+      <MobileBottomNav
+        activeMainTab={activeMainTab}
+        setActiveMainTab={setActiveMainTab}
+        onOpenWorkModal={handleOpenAddWork}
+        onOpenLabourModal={() => handleOpenAddLabour(activeWorkers[0]?.name || 'Dilshad')}
+        onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+        inProgressCount={inProgressCount}
+        activeWorkers={activeWorkers}
+      />
+
+      {/* Add Labour Worker Modal */}
+      <LabourWorkerModal
+        isOpen={isLabourWorkerModalOpen}
+        onClose={() => { setIsLabourWorkerModalOpen(false); setEditingWorker(null); }}
+        onAdd={addWorker}
+        onUpdate={updateWorker}
+        editWorker={editingWorker}
+      />
+
+      {/* Stitch Modal (Add / Edit) */}
+      <StitchModal
+        isOpen={isStitchModalOpen}
+        onClose={() => { setIsStitchModalOpen(false); setEditingStitchItem(null); }}
+        onSave={handleSaveStitch}
+        editStitch={editingStitchItem}
+        workers={activeWorkers}
+        defaultWorkerName={defaultStitchWorker}
+      />
+
+
+{/* Absent Modal (triggered from LabourSection) */}
+      <AbsentModal
+        isOpen={isAbsentModalOpen}
+        onClose={() => setIsAbsentModalOpen(false)}
+        labourName={absentTargetName || activeWorkers[0]?.name || 'Dilshad'}
+        workers={activeWorkers}
+        onSave={handleAddAbsent}
+      />
+
+      {/* Floating mode indicators */}
+      {deleteMode && (
+        <div className="fixed bottom-20 right-4 z-[150] bg-rose-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
+          <Trash2 className="w-3 h-3" /> Delete Mode ON
+        </div>
+      )}
+      {checkboxMode && (
+        <div className="fixed bottom-20 right-4 z-[150] bg-indigo-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
+          <CheckSquare className="w-3 h-3" /> Settlement Mode ON
+        </div>
+      )}
+
+      {/* Admin Tools bottom sheet (triple-tap → biometric → here) */}
+      {actionModalReason === 'pick' && (
+        <div
+          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => setActionModalReason(null)}
+        >
+          <div
+            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl border border-app-border animate-bounce-in flex flex-col max-h-[82vh] sm:max-h-[80vh]"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Drag handle (mobile only) */}
+            <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0">
+              <div className="w-8 h-1 bg-slate-300 rounded-full" />
+            </div>
+
+            {/* Header — compact */}
+            <div className="px-4 py-3 flex items-center justify-between border-b border-app-border shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-semibold text-t-primary leading-tight">Admin Tools</h3>
+                  <p className="text-[11px] text-t-muted font-normal leading-tight">Administrative actions</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActionModalReason(null)}
+                className="p-1.5 rounded-lg hover:bg-app-bg transition-colors"
+              >
+                <X className="w-4 h-4 text-t-muted" />
+              </button>
+            </div>
+
+            {/* Scrollable sections */}
+            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4 min-h-0">
+
+              {/* CREATE */}
+              <div>
+                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Create</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => { setActionModalReason(null); setEditingClient(null); setIsClientModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <UserPlus className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Client</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <UserPlus className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Labour</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <Scissors className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Stitch</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* WORK MANAGEMENT */}
+              <div>
+                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Work Management</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      setCheckboxMode(true);
+                      setDeleteMode(false);
+                      setActionModalReason(null);
+                      if (activeMainTab !== 'work') setActiveMainTab('work');
+                    }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all active:scale-95 text-left ${
+                      checkboxMode
+                        ? 'bg-accent border-accent'
+                        : 'bg-app-surface border-app-border hover:bg-app-bg'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${checkboxMode ? 'bg-white/20' : 'bg-accent-soft'}`}>
+                      <ListChecks className={`w-4 h-4 ${checkboxMode ? 'text-white' : 'text-accent'}`} />
+                    </div>
+                    <span className={`text-[12px] font-medium leading-tight ${checkboxMode ? 'text-white' : 'text-t-primary'}`}>
+                      {checkboxMode ? 'Settlement ON' : 'Settle Work'}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => { setDeleteMode(true); setCheckboxMode(false); setActionModalReason(null); }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all active:scale-95 text-left ${
+                      deleteMode
+                        ? 'bg-rose-600 border-rose-500'
+                        : 'bg-app-surface border-app-border hover:bg-rose-50/50'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${deleteMode ? 'bg-white/20' : 'bg-rose-50'}`}>
+                      <Trash2 className={`w-4 h-4 ${deleteMode ? 'text-white' : 'text-rose-500'}`} />
+                    </div>
+                    <span className={`text-[12px] font-medium leading-tight ${deleteMode ? 'text-white' : 'text-t-primary'}`}>
+                      {deleteMode ? 'Delete Mode ON' : 'Delete Controls'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* LABOUR */}
+              <div>
+                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Labour</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => { setActionModalReason(null); setAbsentTargetName(activeWorkers[0]?.name || ''); setIsAbsentModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-amber-50/50 active:scale-95 transition-all text-center"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
+                      <CalendarX className="w-4 h-4 text-amber-600" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary leading-tight">Mark Absent</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); handleOpenAddLabour(activeWorkers[0]?.name || 'Dilshad'); }}
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-amber-50/50 active:scale-95 transition-all text-center"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
+                      <Wallet className="w-4 h-4 text-amber-600" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary leading-tight">Add Kharcha</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setActiveMainTab('labour-all'); }}
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-center"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <Settings2 className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary leading-tight">Manage Labour</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* APPEARANCE */}
+              <div>
+                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Appearance</p>
+                <button
+                  onClick={() => { setActionModalReason(null); setIsThemeOpen(true); }}
+                  className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                    <Palette className="w-4 h-4 text-accent" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-[12px] font-medium text-t-primary block leading-tight">Change Theme</span>
+                    <span className="text-[11px] text-t-muted block">{THEMES.find(t => t.id === theme)?.name || 'Professional Blue'}</span>
+                  </div>
+                  <div className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.color || '#2563eb' }} />
+                </button>
+              </div>
+
+              {/* SYSTEM */}
+              <div>
+                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">System</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => { setActionModalReason(null); setIsCleanupModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-rose-50/40 active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center shrink-0">
+                      <Eraser className="w-4 h-4 text-rose-500" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Cleanup</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setIsBackupModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <Archive className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Backup</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setIsSupabaseModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <Database className="w-4 h-4 text-accent" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Database</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+            {/* No bottom close button — use X in header or backdrop tap */}
+          </div>
+        </div>
+      )}
+
+      {/* Hide delete buttons confirmation */}
+      {actionModalReason === 'hide-delete' && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => setActionModalReason(null)}
+        >
+          <div
+            className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-bounce-in"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-7 h-7 text-rose-500" />
+            </div>
+            <h3 className="text-base font-black text-slate-800 text-center mb-1">Hide Delete Buttons?</h3>
+            <p className="text-xs text-slate-500 text-center mb-5">Delete buttons will be hidden again for safety.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setActionModalReason(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors border border-slate-200">
+                Cancel
+              </button>
+              <button
+                onClick={() => { setDeleteMode(false); setActionModalReason(null); }}
+                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-700 hover:bg-slate-800 transition-colors"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Theme Selector bottom sheet */}
+      {isThemeOpen && (
+        <div
+          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => setIsThemeOpen(false)}
+        >
+          <div
+            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl border border-app-border animate-bounce-in flex flex-col max-h-[82vh]"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Drag handle */}
+            <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0">
+              <div className="w-8 h-1 bg-slate-300 rounded-full" />
+            </div>
+
+            {/* Header */}
+            <div className="px-4 py-3 flex items-center justify-between border-b border-app-border shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shrink-0">
+                  <Palette className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-semibold text-t-primary leading-tight">Choose Theme</h3>
+                  <p className="text-[11px] text-t-muted font-normal leading-tight">Changes instantly</p>
+                </div>
+              </div>
+              <button onClick={() => setIsThemeOpen(false)} className="p-1.5 rounded-lg hover:bg-app-bg transition-colors">
+                <X className="w-4 h-4 text-t-muted" />
+              </button>
+            </div>
+
+            {/* Theme grid — 2 columns */}
+            <div className="flex-1 overflow-y-auto px-4 py-3.5 min-h-0">
+              <div className="grid grid-cols-2 gap-2">
+                {THEMES.map(t => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTheme(t.id)}
+                    className={`flex flex-col gap-2 p-3 rounded-xl border transition-all active:scale-[0.97] text-left ${
+                      theme === t.id
+                        ? 'border-accent bg-accent-soft'
+                        : 'border-app-border bg-app-surface hover:bg-app-bg'
+                    }`}
+                  >
+                    {/* Palette preview dots */}
+                    <div className="flex items-center gap-1">
+                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.color }} />
+                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.bgColor }} />
+                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.borderColor }} />
+                      {theme === t.id && <Check className="w-3 h-3 text-accent ml-auto" />}
+                    </div>
+                    <div>
+                      <p className={`text-[12px] font-medium leading-tight ${theme === t.id ? 'text-accent' : 'text-t-primary'}`}>{t.name}</p>
+                      <p className="text-[10px] text-t-muted mt-0.5">{t.desc}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Hide checkbox / settlement mode confirmation */}
+      {actionModalReason === 'hide-checkbox' && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => setActionModalReason(null)}
+        >
+          <div
+            className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-bounce-in"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto mb-4">
+              <CheckSquare className="w-7 h-7 text-indigo-500" />
+            </div>
+            <h3 className="text-base font-black text-slate-800 text-center mb-1">Exit Settlement Mode?</h3>
+            <p className="text-xs text-slate-500 text-center mb-5">Checkboxes will be hidden and selection will be cleared.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setActionModalReason(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors border border-slate-200">
+                Cancel
+              </button>
+              <button
+                onClick={() => { setCheckboxMode(false); setActionModalReason(null); }}
+                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+              >
+                Exit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+    </DeleteModeContext.Provider>
+  );
+}

@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Environment files — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Vercel deployment config (project IDs are fine locally, not needed in repo)
+.vercel/
+
+# OS / editor
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+*.swp
+*.swo
+.vscode/settings.json
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Coverage
+coverage/
+
+# Local tooling artifacts
+.repair-backup/
+.agents/
+
+# Scratch / test files
+test_regex*.js
+
+# Vite cache
+.vite/

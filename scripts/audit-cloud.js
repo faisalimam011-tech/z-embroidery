@@ -1,0 +1,10 @@
+import { writeFileSync } from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+import { DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY } from '../src/utils/supabaseClient.js';
+import { createRepository } from '../src/utils/repository.js';
+import { tableSpecs } from '../src/utils/supabaseHelper.js';
+const client = createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const data = await createRepository(client, tableSpecs).fetchAll();
+const filename = `.repair-backup/cloud-${new Date().toISOString().replaceAll(':', '-')}.json`;
+writeFileSync(filename, JSON.stringify(data, null, 2), { mode: 0o600 });
+console.log(JSON.stringify({ backup: filename, work: data.workData.length, settled: data.workData.filter(w => w.settled).length, settledWithoutDate: data.workData.filter(w => w.settled && !w.settledDate).length, labour: data.labourData.length, expenses: data.expenseData.length, payments: data.paymentData.length, clients: data.clientList.length, carryForward: data.workData.filter(w => String(w.id).startsWith('carry-')).length }, null, 2));
