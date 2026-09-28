@@ -794,19 +794,21 @@ export default function WorkSection({
                 <p className="text-xs mt-1">Click "Add Work" above to add an order</p>
               </div>
             ) : (
-              filteredItems.map(item => (
+              filteredItems.map((item, cardIdx) => (
                 <div
                   key={item.id}
                   data-order-id={item.id}
                   style={{ scrollMarginTop: 80 }}
-                  className={`bg-white rounded-2xl p-4 shadow-sm border transition-all duration-300 ${
+                  className={`rounded-2xl p-4 border transition-all duration-300 shadow-[0_2px_8px_rgba(15,23,42,0.05)] ${
                     highlightId === String(item.id)
-                      ? 'border-accent ring-2 ring-accent/30 shadow-lg shadow-accent/15'
+                      ? 'bg-app-surface border-accent ring-2 ring-accent/30 shadow-md shadow-accent/10'
                       : item.settled
-                        ? 'border-slate-200 bg-slate-50/40 opacity-85'
+                        ? 'bg-app-surface/60 border-app-border opacity-85'
                         : item.status === 'In Progress'
-                          ? 'border-amber-300 bg-amber-50/20'
-                          : 'border-slate-200/80'
+                          ? 'border-amber-300/80 bg-amber-50/20'
+                          : cardIdx % 2 === 0
+                            ? 'bg-app-surface border-app-border'
+                            : 'bg-app-bg border-app-border'
                   }`}
                 >
                   {/* Header: Client, Photo Thumbnail & Badges */}
@@ -883,47 +885,6 @@ export default function WorkSection({
                       </span>
                     </div>
                   </div>
-
-                  {/* Order Progress Bar */}
-                  {Number(item.pieces) > 0 && (() => {
-                    const prog = getProgress(item);
-                    if (!prog) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateProgress && onUpdateProgress(item)}
-                          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-400 hover:border-violet-300 hover:text-violet-600 hover:bg-violet-50/50 transition-colors cursor-pointer mb-2"
-                        >
-                          <TrendingUp className="w-3 h-3 shrink-0" />
-                          <span>Progress not tracked — tap to start</span>
-                        </button>
-                      );
-                    }
-                    return (
-                      <div
-                        className="mb-2 cursor-pointer group"
-                        onClick={() => onUpdateProgress && onUpdateProgress(item)}
-                        title="Tap to update progress"
-                      >
-                        <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
-                          <span className="text-slate-600">{prog.done.toLocaleString('en-IN')} / {prog.total.toLocaleString('en-IN')} pcs</span>
-                          <span className={`flex items-center gap-1 ${prog.pct === 100 ? 'text-emerald-600' : 'text-violet-600'}`}>
-                            <TrendingUp className="w-2.5 h-2.5 group-hover:scale-110 transition-transform" />
-                            {prog.pct}%
-                          </span>
-                        </div>
-                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-violet-500'}`}
-                            style={{ width: `${prog.pct}%` }}
-                          />
-                        </div>
-                        {prog.remaining > 0 && (
-                          <p className="text-[10px] text-slate-400 mt-0.5">{prog.remaining.toLocaleString('en-IN')} remaining</p>
-                        )}
-                      </div>
-                    );
-                  })()}
 
                   {/* Design Numbers, Adda Number & Notes */}
                   {(item.addaNumber || item.designNumber || item.compDesignNumber || item.notes) && (

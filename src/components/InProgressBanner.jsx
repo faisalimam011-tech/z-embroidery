@@ -1,8 +1,16 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { User, Calendar, X, Download, Camera, ChevronLeft, ChevronRight, ArrowDown } from 'lucide-react';
+import { User, Calendar, X, Download, Camera, ChevronLeft, ChevronRight, ArrowDown, TrendingUp } from 'lucide-react';
 import DesignThumbnail from './DesignThumbnail';
 
-export default function InProgressBanner({ workData = [], onNavigateToOrder }) {
+function getProgress(item) {
+  const total = Number(item.pieces) || 0;
+  if (total === 0 || item.completedPieces == null) return null;
+  const done = Number(item.completedPieces);
+  const pct = Math.min(Math.round((done / total) * 100), 100);
+  return { done, total, pct, remaining: Math.max(total - done, 0) };
+}
+
+export default function InProgressBanner({ workData = [], onNavigateToOrder, onUpdateProgress }) {
   const inProgressItems = workData.filter(item => item.status === 'In Progress');
 
   const [previewImage, setPreviewImage] = useState(null);
@@ -106,6 +114,51 @@ export default function InProgressBanner({ workData = [], onNavigateToOrder }) {
                     </div>
                   </div>
                 </div>
+
+                {/* Progress section — stopPropagation so card's jump-to-order is NOT triggered */}
+                {Number(item.pieces) > 0 && (
+                  <div
+                    onClick={(e) => { e.stopPropagation(); onUpdateProgress && onUpdateProgress(item); }}
+                    className="pt-1.5 border-t border-slate-100/80 cursor-pointer"
+                  >
+                    {(() => {
+                      const prog = getProgress(item);
+                      if (!prog) {
+                        return (
+                          <button
+                            type="button"
+                            className="w-full text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-1 rounded-lg hover:bg-amber-100 transition-colors flex items-center justify-center gap-1"
+                          >
+                            <TrendingUp className="w-3 h-3 shrink-0" />
+                            Start Progress
+                          </button>
+                        );
+                      }
+                      return (
+                        <>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[10px] font-semibold text-slate-600 flex items-center gap-1">
+                              <TrendingUp className="w-3 h-3 text-amber-500 shrink-0" />
+                              Production Progress
+                            </span>
+                            <span className={`text-[11px] font-black ${prog.pct === 100 ? 'text-emerald-600' : 'text-amber-700'}`}>
+                              {prog.pct}%
+                            </span>
+                          </div>
+                          <div className="h-2 bg-amber-100 rounded-full overflow-hidden mb-1">
+                            <div
+                              className={`h-full rounded-full transition-all ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                              style={{ width: `${prog.pct}%` }}
+                            />
+                          </div>
+                          <p className="text-[10px] text-slate-500">
+                            {prog.done.toLocaleString('en-IN')} completed · {prog.remaining.toLocaleString('en-IN')} remaining
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
 
                 {/* Bottom: design info + notes + jump indicator */}
                 <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-100/80 flex items-center gap-2 overflow-hidden">

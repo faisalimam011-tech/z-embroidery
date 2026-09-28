@@ -1015,6 +1015,7 @@ export default function App() {
         <InProgressBanner
           workData={workData}
           onNavigateToOrder={handleNavigateToOrder}
+          onUpdateProgress={(item) => { setProgressModalItem(item); setIsProgressModalOpen(true); }}
         />
 
         {/* Labour Shift Tracker — just below Live Orders In Progress */}
