@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Copy, Check,
 } from 'lucide-react';
 import { identifyMonthFromRange, formatRangeLabel, getMonthRange, getMonthRangeFromParts } from '../utils/dateHelper';
+import { billedAmount } from '../utils/dataIntegrity';
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -42,8 +43,9 @@ function buildWhatsAppText(clientName, entries, totalBilled, totalPaid, balance)
     const day = formatDay(e.date);
     if (e.type === 'order') {
       const status = e.data.settled ? '✅' : e.data.status === 'Completed' ? '✔️' : '🔄';
-      lines.push(`${status} ${day} | Order — ₹${Math.round(e.data.price || 0).toLocaleString('en-IN')}`);
-      if (e.data.pieces) lines.push(`   ${e.data.pieces} pcs${e.data.designNumber ? ` | Design: ${e.data.designNumber}` : ''}`);
+      const orderTotal = billedAmount(e.data);
+      lines.push(`${status} ${day} | Order — ₹${Math.round(orderTotal).toLocaleString('en-IN')}`);
+      if (e.data.pieces) lines.push(`   ${e.data.pieces} pcs × ₹${Math.round(e.data.price || 0).toLocaleString('en-IN')}${e.data.designNumber ? ` | Design: ${e.data.designNumber}` : ''}`);
     } else {
       lines.push(`💵 ${day} | Payment — ₹${Math.round(e.data.amount || 0).toLocaleString('en-IN')}`);
       if (e.data.paymentMode) lines.push(`   via ${e.data.paymentMode}`);
@@ -94,7 +96,7 @@ export default function ClientLedgerPage({
   [paymentData, selectedClient]);
 
   const totalBilled = useMemo(() =>
-    clientOrders.reduce((s, w) => s + (Number(w.price) || 0), 0),
+    clientOrders.reduce((s, w) => s + billedAmount(w), 0),
   [clientOrders]);
 
   const totalPaid = useMemo(() =>
@@ -352,13 +354,15 @@ export default function ClientLedgerPage({
                               Work Order — {formatDay(w.date)}
                             </p>
                             <span className={`text-[13px] font-bold shrink-0 ${isSettled ? 'text-emerald-600' : 'text-t-primary'}`}>
-                              {formatCurrency(w.price)}
+                              {formatCurrency(billedAmount(w))}
                             </span>
                           </div>
+                          {w.pieces > 0 && w.price > 0 && (
+                            <p className="text-[10px] text-t-muted mt-0.5">
+                              {w.pieces} pcs × ₹{Number(w.price).toLocaleString('en-IN')}
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-1.5 mt-1">
-                            {w.pieces && (
-                              <span className="text-[10px] bg-app-bg border border-app-border text-t-muted px-1.5 py-0.5 rounded-md">{w.pieces} pcs</span>
-                            )}
                             {w.designNumber && (
                               <span className="text-[10px] bg-app-bg border border-app-border text-t-muted px-1.5 py-0.5 rounded-md font-mono">{w.designNumber}</span>
                             )}
@@ -366,11 +370,15 @@ export default function ClientLedgerPage({
                               <span className="text-[10px] bg-app-bg border border-app-border text-t-muted px-1.5 py-0.5 rounded-md">Adda {w.addaNumber}</span>
                             )}
                             <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
-                              isSettled ? 'bg-emerald-50 text-emerald-700'
-                              : isCompleted ? 'bg-sky-50 text-sky-700'
+                              isCompleted ? 'bg-sky-50 text-sky-700'
                               : 'bg-amber-50 text-amber-700'
                             }`}>
-                              {isSettled ? 'Settled' : w.status}
+                              {w.status}
+                            </span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
+                              isSettled ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                            }`}>
+                              {isSettled ? 'Settled' : 'Due'}
                             </span>
                           </div>
                         </div>
