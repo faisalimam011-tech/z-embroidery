@@ -52,7 +52,8 @@ export const fromDbWorkOrder = (row) => {
     imageUrl,
     imageUrls,
     thumbnailIndex,
-    completedPieces: row.completed_pieces != null ? Number(row.completed_pieces) : null
+    completedPieces: row.completed_pieces != null ? Number(row.completed_pieces) : null,
+    deletedAt: row.deleted_at || null
   };
 };
 
@@ -95,7 +96,8 @@ export const fromDbLabour = (row) => {
     settledDate: row.settled_date || (isSettled ? row.date : null),
     isAbsent,
     isHalfDay,
-    absenceReason: isAbsent ? cleanDetails : ''
+    absenceReason: isAbsent ? cleanDetails : '',
+    deletedAt: row.deleted_at || null
   };
 };
 
@@ -118,7 +120,8 @@ export const fromDbExpense = (row) => ({
   quantity: row.quantity !== null ? Number(row.quantity) : '',
   price: row.price !== null ? Number(row.price) : '',
   total: Number(row.total) || 0,
-  category: row.category || null
+  category: row.category || null,
+  deletedAt: row.deleted_at || null
 });
 
 export const toDbPayment = (p) => ({
@@ -138,7 +141,8 @@ export const fromDbPayment = (row) => ({
   date: row.date || '',
   amount: Number(row.amount) || 0,
   paymentMode: row.payment_mode || 'Cash',
-  notes: row.notes || ''
+  notes: row.notes || '',
+  deletedAt: row.deleted_at || null
 });
 
 
@@ -187,11 +191,11 @@ export const fromDbLabourSettlement = (row) => ({
 });
 
 export const tableSpecs = {
-  work: ['work_orders', toDbWorkOrder, fromDbWorkOrder],
-  labour: ['labour_entries', toDbLabour, fromDbLabour],
-  expense: ['expenses', toDbExpense, fromDbExpense],
-  payment: ['payments', toDbPayment, fromDbPayment],
-  stitch: ['stitch_records', toDbStitch, fromDbStitch]
+  work:    ['work_orders',    toDbWorkOrder, fromDbWorkOrder, true],
+  labour:  ['labour_entries', toDbLabour,    fromDbLabour,    true],
+  expense: ['expenses',       toDbExpense,   fromDbExpense,   true],
+  payment: ['payments',       toDbPayment,   fromDbPayment,   true],
+  stitch:  ['stitch_records', toDbStitch,    fromDbStitch,    false],
 };
 export const repository = () => createRepository(getSupabaseClient(), tableSpecs);
 export const fetchAllFromSupabase = () => repository().fetchAll();

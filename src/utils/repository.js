@@ -3,11 +3,14 @@ const check = result => { if (result.error) throw new Error(result.error.message
 
 export function createRepository(client, specs) {
   if (!client) throw new Error('Database is not configured.');
-  async function readTable(table, key = 'id') {
+  // specs[kind] = [table, encode, decode, softDelete?]
+  async function readTable(table, key = 'id', softDelete = false) {
     const rows = [];
     // Use small pages even when the server has a lower-than-default row limit.
     for (let offset = 0; ; ) {
-      const page = check(await client.from(table).select('*').order(key).range(offset, offset + 199));
+      let q = client.from(table).select('*');
+      if (softDelete) q = q.is('deleted_at', null);
+      const page = check(await q.order(key).range(offset, offset + 199));
       if (!page.length) return rows;
       rows.push(...page);
       offset += page.length;
@@ -38,8 +41,39 @@ export function createRepository(client, specs) {
     return decode(rows[0]);
   }
   async function remove(kind, previous) {
-    const rows = check(await withVersion(client.from(specs[kind][0]).delete().eq('id', previous.id), previous).select('id'));
-    if (rows.length !== 1) throw conflict();
+    const softDelete = specs[kind]?.[3];
+    if (softDelete) {
+      // Soft delete: stamp deleted_at instead of issuing DELETE
+      const rows = check(await withVersion(
+        client.from(specs[kind][0])
+          .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+          .eq('id', previous.id),
+        previous
+      ).select('id'));
+      if (rows.length !== 1) throw conflict();
+    } else {
+      const rows = check(await withVersion(client.from(specs[kind][0]).delete().eq('id', previous.id), previous).select('id'));
+      if (rows.length !== 1) throw conflict();
+    }
+  }
+  async function restore(kind, id) {
+    check(await client.from(specs[kind][0])
+      .update({ deleted_at: null, updated_at: new Date().toISOString() })
+      .eq('id', id).select('id'));
+  }
+  async function permanentDelete(kind, id) {
+    check(await client.from(specs[kind][0]).delete().eq('id', id).select('id'));
+  }
+  async function fetchTrashed() {
+    const result = {};
+    for (const [kind, [table,, decode, softDelete]] of Object.entries(specs)) {
+      if (!softDelete) continue;
+      const rows = check(await client.from(table).select('*')
+        .not('deleted_at', 'is', null)
+        .order('deleted_at', { ascending: false }));
+      result[kind] = rows.map(decode);
+    }
+    return result;
   }
   async function setSettlement(orders, settled, date) {
     if (!orders.length || orders.some(w => w.clientName !== orders[0].clientName || !Object.hasOwn(w, 'updatedAt'))) throw conflict();
@@ -57,7 +91,7 @@ export function createRepository(client, specs) {
   async function fetchAll() {
     const entries = Object.entries(specs);
     const fetched = await Promise.all([
-      ...entries.map(([, [table,, decode]]) => readTable(table).then(rows => rows.map(decode))),
+      ...entries.map(([, [table,, decode, softDelete]]) => readTable(table, 'id', softDelete).then(rows => rows.map(decode))),
       readTable('clients', 'name')
     ]);
     const result = { success: true };
@@ -88,5 +122,5 @@ export function createRepository(client, specs) {
     result.clientCount = (data.clientList || []).length;
     return result;
   }
-  return { fetchAll, save, remove, setSettlement, addClient, deleteClient, importMissing };
+  return { fetchAll, save, remove, restore, permanentDelete, fetchTrashed, setSettlement, addClient, deleteClient, importMissing };
 }

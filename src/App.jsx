@@ -42,6 +42,7 @@ import AttendanceCalendarPage from './components/AttendanceCalendarPage';
 import DesignLibraryPage from './components/DesignLibraryPage';
 import InsightsPage from './components/InsightsPage';
 import ExpenseReportPage from './components/ExpenseReportPage';
+import TrashPage from './components/TrashPage';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 
 import { 
@@ -768,6 +769,11 @@ export default function App() {
   const handleOpenEditExpense = item => { setEditingExpenseItem(item); setIsExpenseModalOpen(true); };
   const handleSaveExpense = item => runMutation(db => db.save('expense', item, editingExpenseItem), 'Expense saved.', editingExpenseItem ? 'Updating Expense' : 'Adding Expense');
   const handleDeleteExpense = id => runMutation(db => db.remove('expense', expenseData.find(w => w.id === id)), 'Expense deleted.', 'Deleting Expense');
+
+  // Trash / Restore handlers
+  const handleFetchTrashed = () => repository().fetchTrashed();
+  const handleRestoreItem = (kind, id) => runMutation(db => db.restore(kind, id), 'Item restored.', 'Restoring');
+  const handlePermanentDelete = (kind, id) => runMutation(db => db.permanentDelete(kind, id), 'Permanently deleted.', 'Deleting Forever');
   const handleAddClient = async (input) => {
     const data = typeof input === 'string' ? { name: input } : (input || {});
     const name = (data.name || '').trim();
@@ -940,6 +946,7 @@ export default function App() {
         workData={workData}
         paymentData={paymentData}
         workers={workers}
+        onOpenTrash={() => { setIsSidebarOpen(false); setActiveMainTab('trash'); }}
         onAddWorker={() => { setIsSidebarOpen(false); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
         onAddStitch={() => { setIsSidebarOpen(false); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
         onToggleWorker={toggleWorkerActive}
@@ -1164,6 +1171,15 @@ export default function App() {
           <ExpenseReportPage
             expenseData={expenseData}
             onBack={() => setActiveMainTab('expense')}
+          />
+        )}
+
+        {activeMainTab === 'trash' && (
+          <TrashPage
+            onBack={() => setActiveMainTab('work')}
+            onFetchTrashed={handleFetchTrashed}
+            onRestore={handleRestoreItem}
+            onPermanentDelete={handlePermanentDelete}
           />
         )}
       </main>

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   X, Users, User, ChevronDown,
-  Pencil, Power, AlertCircle, Phone
+  Pencil, Power, AlertCircle, Phone, Trash2
 } from 'lucide-react';
 import { billedAmount } from '../utils/dataIntegrity';
 
@@ -17,6 +17,7 @@ export default function ClientSidebarDrawer({
   workData = [],
   paymentData = [],
   workers = [],
+  onOpenTrash,
   onAddWorker,
   onAddStitch,
   onToggleWorker,
@@ -170,6 +171,18 @@ export default function ClientSidebarDrawer({
             <p className="text-[10px] text-t-muted font-medium text-center py-1">
               Tap any client to filter orders
             </p>
+
+            {/* Trash quick link */}
+            {onOpenTrash && (
+              <button
+                type="button"
+                onClick={() => { onOpenTrash(); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-dashed border-rose-300 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                Recently Deleted
+              </button>
+            )}
 
             {/* Labour Workers accordion */}
             <div className={`rounded-xl border transition-all ${workersOpen ? 'border-amber-300 bg-amber-50/50' : 'border-app-border bg-app-surface'}`}>
