@@ -174,34 +174,32 @@ export default function LabourSection({
             </button>
           </div>
 
-          {/* Row 2: Action Buttons — equal-width View Settlement + View Stitch */}
-          <div className="flex gap-2.5 px-4 sm:px-5 pb-3">
+          {/* Row 2: Action Tiles — 3 equal columns, never distort on mobile */}
+          <div className="grid grid-cols-3 gap-2 px-4 sm:px-5 pb-3">
             <button
               type="button"
               onClick={() => onViewSettlement && onViewSettlement()}
-              className="flex-1 h-[42px] flex items-center justify-center gap-2 rounded-xl bg-app-bg border border-app-border text-[13px] font-medium text-t-secondary hover:border-accent hover:text-accent active:scale-95 transition-all"
+              className="flex flex-col items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-app-bg border border-app-border text-t-secondary hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
             >
-              <Receipt className="w-4 h-4 shrink-0" />
-              View Settlement
+              <Receipt className="w-5 h-5 shrink-0" />
+              <span className="text-[11px] font-medium leading-none">Settlement</span>
             </button>
             <button
               type="button"
               onClick={() => onViewStitch && onViewStitch(activeLabourTab !== 'All' ? activeLabourTab : workers[0]?.name || '')}
-              className="flex-1 h-[42px] flex items-center justify-center gap-2 rounded-xl bg-app-bg border border-app-border text-[13px] font-medium text-t-secondary hover:border-accent hover:text-accent active:scale-95 transition-all"
+              className="flex flex-col items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-app-bg border border-app-border text-t-secondary hover:border-accent hover:text-accent active:scale-95 transition-all cursor-pointer"
             >
-              <Scissors className="w-4 h-4 shrink-0" />
-              View Stitch
+              <Scissors className="w-5 h-5 shrink-0" />
+              <span className="text-[11px] font-medium leading-none">Stitch</span>
             </button>
-            {onViewAttendance && (
-              <button
-                type="button"
-                onClick={onViewAttendance}
-                className="flex-1 h-[42px] flex items-center justify-center gap-2 rounded-xl bg-app-bg border border-app-border text-[13px] font-medium text-t-secondary hover:border-violet-500 hover:text-violet-600 active:scale-95 transition-all"
-              >
-                <CalendarDays className="w-4 h-4 shrink-0" />
-                Attendance
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onViewAttendance && onViewAttendance()}
+              className="flex flex-col items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-app-bg border border-app-border text-t-secondary hover:border-violet-500 hover:text-violet-600 active:scale-95 transition-all cursor-pointer"
+            >
+              <CalendarDays className="w-5 h-5 shrink-0" />
+              <span className="text-[11px] font-medium leading-none">Attendance</span>
+            </button>
           </div>
 
           {/* Row 3: Worker Tabs */}

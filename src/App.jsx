@@ -710,6 +710,30 @@ export default function App() {
     'Deleting Stitch'
   );
 
+  const handleAnalyzeStitchSheet = async (imageBase64, mimeType, contextWorker) => {
+    showProcessing('Analyzing Stitch Sheet', 'Reading worker, date and stitch entries...');
+    try {
+      const resp = await fetch('/api/analyze-stitch-sheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64, mimeType, workers: activeWorkers.map(w => w.name), contextWorker }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Image analysis failed.');
+      showSuccess('Analysis Complete', `${data.entries?.length || 0} entries detected.`);
+      return data.entries || [];
+    } catch (err) {
+      showError('Analysis Failed', err.message || 'Please try again.');
+      throw err;
+    }
+  };
+
+  const handleBatchSaveStitch = (items) => runMutation(
+    async db => { for (const item of items) await db.save('stitch', item, null); },
+    `${items.length} stitch record${items.length !== 1 ? 's' : ''} added.`,
+    'Saving Stitch Records'
+  );
+
   const handleSettleLabourDue = (labourName, pendingItems, totals = {}) => {
     if (!pendingItems || !pendingItems.length) return false;
     const today = new Date().toISOString().slice(0, 10);
@@ -1417,9 +1441,12 @@ export default function App() {
         isOpen={isStitchModalOpen}
         onClose={() => { setIsStitchModalOpen(false); setEditingStitchItem(null); }}
         onSave={handleSaveStitch}
+        onBatchSave={handleBatchSaveStitch}
+        onAnalyzeImage={handleAnalyzeStitchSheet}
         editStitch={editingStitchItem}
         workers={activeWorkers}
         defaultWorkerName={defaultStitchWorker}
+        stitchData={stitchData}
       />
 
 

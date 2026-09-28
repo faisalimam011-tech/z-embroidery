@@ -2,5 +2,8 @@
   "crons": [
     { "path": "/api/push/cron", "schedule": "30 3 * * *" },
     { "path": "/api/push/cron", "schedule": "30 15 * * *" }
-  ]
+  ],
+  "functions": {
+    "api/analyze-stitch-sheet.js": { "maxDuration": 30 }
+  }
 }
