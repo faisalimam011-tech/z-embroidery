@@ -85,34 +85,22 @@ export default function ClientSidebarDrawer({
           {/* Scrollable content */}
           <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
 
-            {/* All Clients accordion */}
-            <div className={`rounded-xl border transition-all ${
-              activeClientTab === 'All' ? 'border-accent bg-accent-soft' : 'border-app-border bg-app-surface'
-            }`}>
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  onClick={() => setActiveClientTab('All')}
-                  className="flex-1 px-3 py-2.5 font-semibold text-xs flex items-center gap-2.5 text-left cursor-pointer min-w-0"
-                >
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                    activeClientTab === 'All' ? 'bg-accent text-white' : 'bg-app-bg text-t-secondary'
-                  }`}>
-                    <Users className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className={`block font-semibold truncate text-xs ${activeClientTab === 'All' ? 'text-accent' : 'text-t-primary'}`}>All Clients</span>
-                    <span className="text-[10px] block mt-0.5 text-t-muted">{workData.length} total orders</span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setClientsOpen(v => !v)}
-                  className="p-2 mr-2 rounded-lg hover:bg-app-bg transition-colors shrink-0 cursor-pointer"
-                >
-                  <ChevronDown className={`w-3.5 h-3.5 text-t-muted transition-transform duration-200 ${clientsOpen ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
+            {/* Client Directory accordion */}
+            <div className="rounded-xl border border-app-border bg-app-surface transition-all">
+              <button
+                type="button"
+                onClick={() => setClientsOpen(v => !v)}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left cursor-pointer min-h-[44px] hover:bg-app-bg rounded-xl transition-colors"
+              >
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-app-bg text-t-secondary">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="block font-semibold truncate text-xs text-t-primary">Client Directory</span>
+                  <span className="text-[10px] block mt-0.5 text-t-muted">{workData.length} total orders</span>
+                </div>
+                <ChevronDown className={`w-3.5 h-3.5 text-t-muted transition-transform duration-150 shrink-0 ${clientsOpen ? 'rotate-180' : ''}`} />
+              </button>
 
               {/* Collapsible client list */}
               <div className="grid transition-all duration-300 ease-in-out" style={{ gridTemplateRows: clientsOpen ? '1fr' : '0fr' }}>

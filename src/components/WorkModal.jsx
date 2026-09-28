@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Calculator, AlertCircle, Check, Camera, Image as ImageIcon, Trash2, Eye, Loader2, Clock, Plus } from 'lucide-react';
+import { X, Calculator, AlertCircle, Check, Camera, Image as ImageIcon, Trash2, Eye, Loader2, Clock, Plus, Star } from 'lucide-react';
 import { STATUS_OPTIONS } from './StatusBadge';
 import { CLIENT_LIST } from '../utils/sampleData';
 import { compressImage } from '../utils/imageHelper';
 
-export default function WorkModal({ 
-  isOpen, 
-  onClose, 
-  onSave, 
-  editingItem, 
+export default function WorkModal({
+  isOpen,
+  onClose,
+  onSave,
+  onSetThumbnail,
+  editingItem,
   defaultClient = 'Munna Bhai',
   clientList = CLIENT_LIST
 }) {
@@ -31,6 +32,7 @@ export default function WorkModal({
 
   // Multiple photos (up to 3 photos)
   const [imageUrls, setImageUrls] = useState([]);
+  const [thumbnailIndex, setThumbnailIndex] = useState(0);
   const [targetSlot, setTargetSlot] = useState(0);
   const [zoomImage, setZoomImage] = useState(null);
 
@@ -63,6 +65,7 @@ export default function WorkModal({
         initialImages.push(editingItem.imageUrl);
       }
       setImageUrls(initialImages.slice(0, 3));
+      setThumbnailIndex(Number(editingItem.thumbnailIndex) || 0);
 
       setFormData({
         clientName: editingItem.clientName || defaultClient || 'Munna Bhai',
@@ -82,6 +85,7 @@ export default function WorkModal({
       const initClient = defaultClient && defaultClient !== 'All' ? defaultClient : (clientList[0] || 'Munna Bhai');
       setIsCustomClient(!clientList.includes(initClient));
       setImageUrls([]);
+      setThumbnailIndex(0);
       setFormData({
         clientName: initClient,
         date: today,
@@ -127,7 +131,19 @@ export default function WorkModal({
 
   const handleRemoveImage = (indexToRemove) => {
     setImageUrls(prev => prev.filter((_, i) => i !== indexToRemove));
+    setThumbnailIndex(prev => {
+      if (prev === indexToRemove) return 0;
+      if (prev > indexToRemove) return prev - 1;
+      return prev;
+    });
     setImageError('');
+  };
+
+  const handleSetThumbnail = (idx) => {
+    setThumbnailIndex(idx);
+    if (editingItem && onSetThumbnail) {
+      onSetThumbnail(editingItem.id, idx, imageUrls);
+    }
   };
 
   const triggerUpload = (slotIndex, useCamera = false) => {
@@ -194,8 +210,9 @@ export default function WorkModal({
       totalPrice: totalPriceNum,
       settled: isSettled,
       settledDate: isSettled ? (editingItem?.settledDate || today) : null,
-      imageUrl: imageUrls[0] || '',
-      imageUrls: imageUrls
+      imageUrl: imageUrls[thumbnailIndex] || imageUrls[0] || '',
+      imageUrls: imageUrls,
+      thumbnailIndex: imageUrls.length > 1 ? thumbnailIndex : 0
     };
 
     try {
@@ -581,11 +598,20 @@ export default function WorkModal({
                       className="relative group cursor-pointer focus:outline-none shrink-0"
                       title="Click to view full photo"
                     >
-                      <img 
-                        src={img} 
-                        alt={`Photo ${idx + 1}`} 
-                        className="w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-xl border border-indigo-100 group-hover:scale-105 transition-transform"
+                      <img
+                        src={img}
+                        alt={`Photo ${idx + 1}`}
+                        className={`w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-xl group-hover:scale-105 transition-transform ${
+                          thumbnailIndex === idx && imageUrls.length > 1
+                            ? 'border-2 border-amber-400'
+                            : 'border border-indigo-100'
+                        }`}
                       />
+                      {thumbnailIndex === idx && imageUrls.length > 1 && (
+                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 rounded-full flex items-center justify-center shadow">
+                          <Star className="w-2.5 h-2.5 text-white fill-white" />
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-black/30 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                         <Eye className="w-4 h-4 text-white drop-shadow" />
                       </div>
@@ -601,6 +627,21 @@ export default function WorkModal({
 
                       {/* Change 9.3: flex-wrap so buttons break to next line if overflow */}
                       <div className="flex items-center gap-1.5 flex-wrap">
+                        {imageUrls.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetThumbnail(idx)}
+                            title={thumbnailIndex === idx ? 'Cover photo' : 'Set as cover photo'}
+                            className={`px-2.5 py-1 text-xs font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer border ${
+                              thumbnailIndex === idx
+                                ? 'bg-amber-50 text-amber-700 border-amber-300'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-transparent'
+                            }`}
+                          >
+                            <Star className={`w-3 h-3 ${thumbnailIndex === idx ? 'fill-amber-500 text-amber-500' : ''}`} />
+                            {thumbnailIndex === idx ? 'Cover ✓' : 'Set Cover'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => triggerUpload(idx, true)}

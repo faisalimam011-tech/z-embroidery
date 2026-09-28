@@ -70,6 +70,7 @@ export function compressImage(file, { maxWidth = 800, maxHeight = 800, quality =
  * Supports:
  *   Single image (legacy):  [IMG:url]
  *   Multiple images (new):  [IMG:url1][IMG2:url2][IMG3:url3]
+ *   Thumbnail index (new):  [THUMB_IDX:n]
  */
 export function unpackNotesWithImage(rawNotes = '', directImageUrl = '') {
   const notesStr = String(rawNotes || '');
@@ -94,19 +95,26 @@ export function unpackNotesWithImage(rawNotes = '', directImageUrl = '') {
   if (firstUrl) allUrls.push(firstUrl);
   allUrls.push(...sortedAdditional);
 
-  // Remove ALL image tags from notes (including [IMG2:...], [IMG3:...])
-  const cleanedNotes = notesStr.replace(/\[IMG\d*:[^\]]+\]/g, '').trim();
+  // Extract thumbnail index tag: [THUMB_IDX:n]
+  const thumbMatch = notesStr.match(/\[THUMB_IDX:(\d+)\]/);
+  const thumbnailIndex = thumbMatch ? Math.min(parseInt(thumbMatch[1], 10), Math.max(0, allUrls.length - 1)) : 0;
 
-  const finalImageUrl = directImageUrl
-    ? String(directImageUrl).trim()
-    : (allUrls[0] || '');
+  // Remove ALL image tags and thumbnail index tag from notes
+  const cleanedNotes = notesStr
+    .replace(/\[IMG\d*:[^\]]+\]/g, '')
+    .replace(/\[THUMB_IDX:\d+\]/g, '')
+    .trim();
 
-  const imageUrls = allUrls.length > 0 ? allUrls : (finalImageUrl ? [finalImageUrl] : []);
+  const baseImageUrl = directImageUrl ? String(directImageUrl).trim() : (allUrls[0] || '');
+  const imageUrls = allUrls.length > 0 ? allUrls : (baseImageUrl ? [baseImageUrl] : []);
+  // imageUrl reflects the chosen thumbnail, not always the first
+  const finalImageUrl = imageUrls[thumbnailIndex] || baseImageUrl;
 
   return {
     notes: cleanedNotes,
     imageUrl: finalImageUrl,
-    imageUrls
+    imageUrls,
+    thumbnailIndex
   };
 }
 
@@ -115,9 +123,12 @@ export function unpackNotesWithImage(rawNotes = '', directImageUrl = '') {
  * First image uses [IMG:url], subsequent images use [IMG2:url], [IMG3:url], etc.
  * Falls back to the single imageUrl parameter when imageUrls array is absent.
  */
-export function packNotesWithImage(cleanNotes = '', imageUrl = '', imageUrls = null) {
-  // Strip any existing image tags (old and new style)
-  const baseNotes = String(cleanNotes || '').replace(/\[IMG\d*:[^\]]+\]/g, '').trim();
+export function packNotesWithImage(cleanNotes = '', imageUrl = '', imageUrls = null, thumbnailIndex = 0) {
+  // Strip any existing image tags and thumbnail index tags
+  const baseNotes = String(cleanNotes || '')
+    .replace(/\[IMG\d*:[^\]]+\]/g, '')
+    .replace(/\[THUMB_IDX:\d+\]/g, '')
+    .trim();
 
   // Prefer the explicit array; fall back to the single URL
   let urls = [];
@@ -135,5 +146,9 @@ export function packNotesWithImage(cleanNotes = '', imageUrl = '', imageUrls = n
     .map((url, i) => (i === 0 ? `[IMG:${url}]` : `[IMG${i + 1}:${url}]`))
     .join('');
 
-  return baseNotes ? `${baseNotes} ${imgTags}` : imgTags;
+  // Append thumbnail index only when it's non-zero and in-range
+  const safeThumbIdx = Number(thumbnailIndex) || 0;
+  const thumbTag = safeThumbIdx > 0 && safeThumbIdx < urls.length ? `[THUMB_IDX:${safeThumbIdx}]` : '';
+
+  return baseNotes ? `${baseNotes} ${imgTags}${thumbTag}` : `${imgTags}${thumbTag}`;
 }

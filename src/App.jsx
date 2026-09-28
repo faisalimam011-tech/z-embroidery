@@ -608,6 +608,13 @@ export default function App() {
   };
   const handleOpenEditWork = item => { setEditingWorkItem(item); setIsWorkModalOpen(true); };
   const handleSaveWork = item => runMutation(db => db.save('work', item, editingWorkItem), 'Work order saved.', editingWorkItem ? 'Updating Work' : 'Adding Work');
+  const handleSetWorkThumbnail = (orderId, thumbIdx, imageUrls) => {
+    const currentItem = workData.find(w => w.id === orderId);
+    if (!currentItem) return;
+    const thumbnailUrl = imageUrls[thumbIdx] || imageUrls[0] || '';
+    const updated = { ...currentItem, thumbnailIndex: thumbIdx, imageUrl: thumbnailUrl, imageUrls };
+    runMutation(db => db.save('work', updated, currentItem), 'Thumbnail Updated', 'Updating Thumbnail');
+  };
   const handleDeleteWork = id => runMutation(db => db.remove('work', workData.find(w => w.id === id)), 'Work order deleted.', 'Deleting Work');
   const handleQuickStatusChange = (id, status) => {
     const item = workData.find(w => w.id === id);
@@ -1068,6 +1075,7 @@ export default function App() {
         isOpen={isWorkModalOpen}
         onClose={() => setIsWorkModalOpen(false)}
         onSave={handleSaveWork}
+        onSetThumbnail={handleSetWorkThumbnail}
         editingItem={editingWorkItem}
         defaultClient={defaultClientForModal}
         clientList={clientList}

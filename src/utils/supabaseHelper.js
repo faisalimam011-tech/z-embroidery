@@ -20,13 +20,13 @@ export const toDbWorkOrder = (w) => {
     settlement_batch_id: isSettleable && parseSettled(w.settled) ? (w.settlementBatchId || crypto.randomUUID()) : null,
     design_number: String(w.designNumber || ''),
     comp_design_number: String(w.compDesignNumber || ''),
-    notes: packNotesWithImage(w.notes, w.imageUrl, w.imageUrls),
+    notes: packNotesWithImage(w.notes, w.imageUrl, w.imageUrls, w.thumbnailIndex || 0),
     updated_at: new Date().toISOString()
   };
 };
 
 export const fromDbWorkOrder = (row) => {
-  const { notes, imageUrl, imageUrls } = unpackNotesWithImage(row.notes, row.image_url);
+  const { notes, imageUrl, imageUrls, thumbnailIndex } = unpackNotesWithImage(row.notes, row.image_url);
   const isSettleable = canOrderBeSettled({
     pieces: row.pieces,
     price: row.price,
@@ -49,7 +49,8 @@ export const fromDbWorkOrder = (row) => {
     compDesignNumber: row.comp_design_number || '',
     notes,
     imageUrl,
-    imageUrls
+    imageUrls,
+    thumbnailIndex
   };
 };
 
