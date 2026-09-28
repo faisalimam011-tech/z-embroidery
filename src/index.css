@@ -341,6 +341,17 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* ============================================================
+   WORK LIST — ALTERNATE CARD TINT
+   Derived dynamically from current theme --accent + --app-surface.
+   color-mix() resolves var() at the element's own computed values,
+   so these tokens automatically track whichever theme is active.
+   ============================================================ */
+:root {
+  --work-card-alt-bg:     color-mix(in srgb, var(--accent) 5%, var(--app-surface) 95%);
+  --work-card-alt-border: color-mix(in srgb, var(--accent) 12%, var(--app-border) 88%);
+}
+
+/* ============================================================
    THEME-AWARE GLOBAL OVERRIDES
    ============================================================ */
 

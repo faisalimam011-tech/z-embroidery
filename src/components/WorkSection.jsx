@@ -794,21 +794,26 @@ export default function WorkSection({
                 <p className="text-xs mt-1">Click "Add Work" above to add an order</p>
               </div>
             ) : (
-              filteredItems.map((item, cardIdx) => (
+              filteredItems.map((item, cardIdx) => {
+                const isHighlighted = highlightId === String(item.id);
+                const isEvenCard = cardIdx % 2 !== 0;
+                const isNormal = !isHighlighted && !item.settled && item.status !== 'In Progress';
+                const altStyle = isNormal && isEvenCard
+                  ? { backgroundColor: 'var(--work-card-alt-bg)', borderColor: 'var(--work-card-alt-border)' }
+                  : undefined;
+                return (
                 <div
                   key={item.id}
                   data-order-id={item.id}
-                  style={{ scrollMarginTop: 80 }}
+                  style={{ scrollMarginTop: 80, ...altStyle }}
                   className={`rounded-2xl p-4 border transition-all duration-300 shadow-[0_2px_8px_rgba(15,23,42,0.05)] ${
-                    highlightId === String(item.id)
+                    isHighlighted
                       ? 'bg-app-surface border-accent ring-2 ring-accent/30 shadow-md shadow-accent/10'
                       : item.settled
                         ? 'bg-app-surface/60 border-app-border opacity-85'
                         : item.status === 'In Progress'
                           ? 'border-amber-300/80 bg-amber-50/20'
-                          : cardIdx % 2 === 0
-                            ? 'bg-app-surface border-app-border'
-                            : 'bg-app-bg border-app-border'
+                          : 'bg-app-surface border-app-border'
                   }`}
                 >
                   {/* Header: Client, Photo Thumbnail & Badges */}
@@ -958,7 +963,7 @@ export default function WorkSection({
                     </div>
                   </div>
                 </div>
-              ))
+              ); })
             )}
           </div>
         </>
