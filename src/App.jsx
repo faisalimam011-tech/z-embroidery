@@ -40,6 +40,8 @@ import SettlementHistoryPage from './components/SettlementHistoryPage';
 import ClientLedgerPage from './components/ClientLedgerPage';
 import AttendanceCalendarPage from './components/AttendanceCalendarPage';
 import DesignLibraryPage from './components/DesignLibraryPage';
+import InsightsPage from './components/InsightsPage';
+import ExpenseReportPage from './components/ExpenseReportPage';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 
 import { 
@@ -1012,6 +1014,7 @@ export default function App() {
             setStatusFilter(status);
           }}
           onExpenseCardClick={() => setActiveMainTab('expense')}
+          onOpenInsights={() => setActiveMainTab('insights')}
         />
 
         {/* Dynamic Section based on selected Tab */}
@@ -1076,6 +1079,7 @@ export default function App() {
             onAddExpense={handleOpenAddExpense}
             onEditExpense={handleOpenEditExpense}
             onDeleteExpense={handleDeleteExpense}
+            onOpenExpenseReport={() => setActiveMainTab('expense-report')}
           />
         )}
 
@@ -1142,6 +1146,24 @@ export default function App() {
             clientList={clientList}
             onBack={() => setActiveMainTab('work')}
             onNavigateToOrder={handleNavigateToOrder}
+          />
+        )}
+
+        {activeMainTab === 'insights' && (
+          <InsightsPage
+            workData={workData}
+            paymentData={paymentData}
+            labourData={labourData}
+            expenseData={expenseData}
+            clientList={clientList}
+            onBack={() => setActiveMainTab('work')}
+          />
+        )}
+
+        {activeMainTab === 'expense-report' && (
+          <ExpenseReportPage
+            expenseData={expenseData}
+            onBack={() => setActiveMainTab('expense')}
           />
         )}
       </main>

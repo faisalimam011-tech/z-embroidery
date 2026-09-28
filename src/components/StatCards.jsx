@@ -6,14 +6,15 @@ import {
   Wallet, AlertCircle
 } from 'lucide-react';
 
-export default function StatCards({ 
-  workData, 
-  labourData, 
-  expenseData = [], 
+export default function StatCards({
+  workData,
+  labourData,
+  expenseData = [],
   paymentData = [],
   activeClientTab = 'All',
-  onStatusFilterClick, 
-  onExpenseCardClick 
+  onStatusFilterClick,
+  onExpenseCardClick,
+  onOpenInsights,
 }) {
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
 
@@ -44,6 +45,8 @@ export default function StatCards({
   const totalLabourKharcha = dilshadTotal + sahilTotal;
   const totalMaterialExpense = (expenseData || []).reduce((acc, item) => acc + (Number(item.total) || Number(item.price) || 0), 0);
   const totalOverallExpenses = totalLabourKharcha + totalMaterialExpense;
+  const netProfit = totalRevenue - totalOverallExpenses;
+  const profitMargin = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
 
   const inProgressCount = effectiveWork.filter(item => item.status === 'In Progress').length;
   const submittedCount = effectiveWork.filter(item => item.status === 'Submitted' || item.status === 'Complete').length;
@@ -86,13 +89,24 @@ export default function StatCards({
                 {inProgressCount} active
               </span>
             )}
-            <button
-              onClick={() => setIsMobileExpanded(!isMobileExpanded)}
-              className="text-xs font-semibold text-accent bg-accent-soft hover:bg-accent/10 active:scale-95 px-3 py-1.5 rounded-xl flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
-            >
-              <span>{isMobileExpanded ? 'Hide' : 'Cards'}</span>
-              {isMobileExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
+            <div className="flex gap-1.5">
+              {onOpenInsights && (
+                <button
+                  type="button"
+                  onClick={onOpenInsights}
+                  className="text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 active:scale-95 px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition-colors cursor-pointer shadow-2xs border border-violet-200"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                onClick={() => setIsMobileExpanded(!isMobileExpanded)}
+                className="text-xs font-semibold text-accent bg-accent-soft hover:bg-accent/10 active:scale-95 px-3 py-1.5 rounded-xl flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+              >
+                <span>{isMobileExpanded ? 'Hide' : 'Cards'}</span>
+                {isMobileExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -252,6 +266,29 @@ export default function StatCards({
           </div>
           <div className="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1 truncate">
             {expenseData.length} entries · Workshop
+          </div>
+        </div>
+
+        {/* 9. Net Profit */}
+        <div
+          onClick={onOpenInsights}
+          className={`bg-app-surface rounded-2xl p-3 sm:p-4 shadow-sm border hover:shadow-md transition-all ${onOpenInsights ? 'cursor-pointer' : ''} ${
+            netProfit >= 0 ? 'border-emerald-200/80' : 'border-rose-200/80'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-500 mb-1 sm:mb-2">
+            <span className={`text-[10px] sm:text-xs font-semibold uppercase tracking-wider ${netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+              Net Profit
+            </span>
+            <div className={`p-1.5 sm:p-2 rounded-xl shrink-0 ${netProfit >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </div>
+          </div>
+          <div className={`text-base sm:text-2xl font-bold tracking-tight ${netProfit >= 0 ? 'text-emerald-800' : 'text-rose-700'}`}>
+            {formatCurrency(netProfit)}
+          </div>
+          <div className="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">
+            {profitMargin}% margin · Tap for insights
           </div>
         </div>
       </div>

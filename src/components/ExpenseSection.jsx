@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   ShoppingBag, Plus, Search, Edit2, Trash2, Calendar,
-  Download, Tag, IndianRupee, Layers
+  Download, Tag, IndianRupee, Layers, BarChart3
 } from 'lucide-react';
 import { exportToCSV } from '../utils/googleSheetHelper';
 import { useDeleteMode } from '../contexts/DeleteModeContext';
@@ -10,7 +10,8 @@ export default function ExpenseSection({
   expenseData,
   onAddExpense,
   onEditExpense,
-  onDeleteExpense
+  onDeleteExpense,
+  onOpenExpenseReport,
 }) {
   const deleteMode = useDeleteMode();
   const [searchTerm, setSearchTerm] = useState('');
@@ -79,6 +80,17 @@ export default function ExpenseSection({
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
             </button>
+
+            {onOpenExpenseReport && (
+              <button
+                type="button"
+                onClick={onOpenExpenseReport}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Report</span>
+              </button>
+            )}
 
             <button
               onClick={onAddExpense}
