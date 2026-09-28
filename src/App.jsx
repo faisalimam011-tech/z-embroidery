@@ -37,6 +37,9 @@ import { getNotificationPermission, requestNotificationPermission, subscribeToPu
 import { getSupabaseClient } from './utils/supabaseClient';
 import { fetchAllFromSupabase, repository, toDbLabourSettlement, fromDbLabourSettlement } from './utils/supabaseHelper';
 import SettlementHistoryPage from './components/SettlementHistoryPage';
+import ClientLedgerPage from './components/ClientLedgerPage';
+import AttendanceCalendarPage from './components/AttendanceCalendarPage';
+import DesignLibraryPage from './components/DesignLibraryPage';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 
 import { 
@@ -206,6 +209,7 @@ export default function App() {
 
   // Global Search
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [ledgerInitialClient, setLedgerInitialClient] = useState('');
 
   // Global Date Filter State (Defaults to Current Month: 1st to 30th/31st)
   const [isDateFilterModalOpen, setIsDateFilterModalOpen] = useState(false);
@@ -1036,6 +1040,8 @@ export default function App() {
             scrollToOrderId={scrollToOrderId}
             onUpdateProgress={(item) => { setProgressModalItem(item); setIsProgressModalOpen(true); }}
             onRepeatWork={handleRepeatWork}
+            onOpenKhata={() => { setLedgerInitialClient(activeClientTab !== 'All' ? activeClientTab : clientList[0] || ''); setActiveMainTab('client-ledger'); }}
+            onOpenDesignLibrary={() => setActiveMainTab('design-library')}
           />
         )}
 
@@ -1049,6 +1055,7 @@ export default function App() {
             onOpenAbsent={(name) => { setAbsentTargetName(name || activeWorkers[0]?.name || 'Dilshad'); setIsAbsentModalOpen(true); }}
             onViewStitch={(name) => { setStitchHistoryInitialWorker(name || activeWorkers[0]?.name || ''); setActiveMainTab('stitch-history'); }}
             onViewSettlement={() => setActiveMainTab('settlement-history')}
+            onViewAttendance={() => setActiveMainTab('attendance')}
             onSettleLabour={handleSettleLabourDue}
             activeLabourTab={
               activeMainTab === 'labour-all'
@@ -1101,6 +1108,40 @@ export default function App() {
             onEdit={(entry) => { setEditingStitchItem(entry); setDefaultStitchWorker(entry.labourName || ''); setIsStitchModalOpen(true); }}
             onDelete={handleDeleteStitch}
             defaultWorkerName={stitchHistoryInitialWorker}
+          />
+        )}
+
+        {activeMainTab === 'client-ledger' && (
+          <ClientLedgerPage
+            workData={filteredWorkData}
+            paymentData={filteredPaymentData}
+            clientList={clientList}
+            clientPhotos={clientPhotos}
+            dateRange={dateRange}
+            onShiftMonth={handleShiftMonth}
+            onSetCurrentMonth={handleSetCurrentMonth}
+            onSelectPeriod={handleSelectPeriod}
+            onClearFilter={handleClearDateFilter}
+            isLoading={isFilterChanging}
+            onBack={() => setActiveMainTab('work')}
+            defaultClientName={ledgerInitialClient || activeClientTab}
+          />
+        )}
+
+        {activeMainTab === 'attendance' && (
+          <AttendanceCalendarPage
+            labourData={labourData}
+            workers={activeWorkers}
+            onBack={() => setActiveMainTab('labour-all')}
+          />
+        )}
+
+        {activeMainTab === 'design-library' && (
+          <DesignLibraryPage
+            workData={workData}
+            clientList={clientList}
+            onBack={() => setActiveMainTab('work')}
+            onNavigateToOrder={handleNavigateToOrder}
           />
         )}
       </main>

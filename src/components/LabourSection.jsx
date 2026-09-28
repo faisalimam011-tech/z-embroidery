@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Edit2, Trash2, Calendar,
-  Check, Clock, ChevronDown, Ban, Scissors, Receipt,
+  Check, Clock, ChevronDown, Ban, Scissors, Receipt, CalendarDays,
   X, Phone, MapPin, IndianRupee
 } from 'lucide-react';
 import SettleConfirmModal from './SettleConfirmModal';
@@ -72,6 +72,7 @@ export default function LabourSection({
   onAddAbsent,
   onOpenAbsent,
   onViewStitch,
+  onViewAttendance,
   onSettleLabour,
   onViewSettlement,
   activeLabourTab = 'Dilshad',
@@ -191,6 +192,16 @@ export default function LabourSection({
               <Scissors className="w-4 h-4 shrink-0" />
               View Stitch
             </button>
+            {onViewAttendance && (
+              <button
+                type="button"
+                onClick={onViewAttendance}
+                className="flex-1 h-[42px] flex items-center justify-center gap-2 rounded-xl bg-app-bg border border-app-border text-[13px] font-medium text-t-secondary hover:border-violet-500 hover:text-violet-600 active:scale-95 transition-all"
+              >
+                <CalendarDays className="w-4 h-4 shrink-0" />
+                Attendance
+              </button>
+            )}
           </div>
 
           {/* Row 3: Worker Tabs */}

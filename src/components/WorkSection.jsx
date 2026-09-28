@@ -6,7 +6,7 @@ import {
   Calendar, FileText, ChevronDown, ChevronUp, Download, UserCheck,
   IndianRupee, CheckCircle2, Clock, RotateCcw, ArrowRight,
   Receipt, Wallet, User, Eye, Camera, X, ChevronLeft, ChevronRight, CheckSquare,
-  TrendingUp, Copy
+  TrendingUp, Copy, BookOpen
 } from 'lucide-react';
 
 // Custom premium checkbox used in settlement selection mode
@@ -62,6 +62,8 @@ export default function WorkSection({
   scrollToOrderId = null,
   onUpdateProgress,
   onRepeatWork,
+  onOpenKhata,
+  onOpenDesignLibrary,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   // Settlement filter: 'unsettled' (default) | 'settled' | 'all'
@@ -373,6 +375,28 @@ export default function WorkSection({
               <Receipt className="w-3.5 h-3.5" />
               <span>Payments ({clientPayments.length})</span>
             </button>
+            {onOpenKhata && (
+              <button
+                type="button"
+                onClick={onOpenKhata}
+                className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 bg-app-surface text-t-secondary hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 border border-app-border font-medium cursor-pointer"
+                title="Client Khata / Ledger"
+              >
+                <Wallet className="w-3.5 h-3.5" />
+                <span>Khata</span>
+              </button>
+            )}
+            {onOpenDesignLibrary && (
+              <button
+                type="button"
+                onClick={onOpenDesignLibrary}
+                className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 bg-app-surface text-t-secondary hover:bg-purple-50 hover:text-purple-700 hover:border-purple-300 border border-app-border font-medium cursor-pointer"
+                title="Design Library"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Designs</span>
+              </button>
+            )}
           </div>
         </div>
 
