@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw, Layers, User, Users, ShoppingBag, Filter, Bell } from 'lucide-react';
+import { RotateCw, Layers, User, Users, ShoppingBag, Filter, Bell, Search } from 'lucide-react';
 
 export default function Navbar({
   activeMainTab,
@@ -22,6 +22,7 @@ export default function Navbar({
   notifUnread = 0,
   onBellClick,
   notifPermission = 'default',
+  onOpenSearch,
 }) {
   return (
     <header
@@ -52,8 +53,19 @@ export default function Navbar({
             </div>
           </button>
 
-          {/* Right: Bell + Filter + Refresh */}
+          {/* Right: Search + Bell + Filter + Refresh */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Search button */}
+            {onOpenSearch && (
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                title="Search"
+                className="p-2 rounded-lg text-t-secondary hover:bg-app-bg border border-app-border transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            )}
             {/* Notification Bell */}
             {onBellClick && (
               <button

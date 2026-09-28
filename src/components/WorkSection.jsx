@@ -5,7 +5,8 @@ import {
   Search, Plus, Edit2, Trash2, Filter, Layers,
   Calendar, FileText, ChevronDown, ChevronUp, Download, UserCheck,
   IndianRupee, CheckCircle2, Clock, RotateCcw, ArrowRight,
-  Receipt, Wallet, User, Eye, Camera, X, ChevronLeft, ChevronRight, CheckSquare
+  Receipt, Wallet, User, Eye, Camera, X, ChevronLeft, ChevronRight, CheckSquare,
+  TrendingUp, Copy
 } from 'lucide-react';
 
 // Custom premium checkbox used in settlement selection mode
@@ -59,6 +60,8 @@ export default function WorkSection({
   onBulkSettle,
   onExitCheckboxMode,
   scrollToOrderId = null,
+  onUpdateProgress,
+  onRepeatWork,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   // Settlement filter: 'unsettled' (default) | 'settled' | 'all'
@@ -207,6 +210,14 @@ export default function WorkSection({
     }
     return [previewImage.imageUrl].filter(Boolean);
   }, [previewImage]);
+
+  const getProgress = (item) => {
+    const total = Number(item.pieces) || 0;
+    if (total === 0 || item.completedPieces == null) return null;
+    const done = Number(item.completedPieces);
+    const pct = Math.min(Math.round((done / total) * 100), 100);
+    return { done, total, pct, remaining: Math.max(total - done, 0) };
+  };
 
   // Open the lightbox and reset slide index + zoom
   const openPreview = (item) => {
@@ -607,9 +618,27 @@ export default function WorkSection({
                           )}
                         </td>
 
-                        {/* Number of Pieces */}
+                        {/* Number of Pieces + Progress */}
                         <td className="py-3.5 px-3 text-right font-semibold text-slate-700">
-                          {item.pieces?.toLocaleString('en-IN')} pcs
+                          <div>{item.pieces?.toLocaleString('en-IN')} pcs</div>
+                          {(() => {
+                            const prog = getProgress(item);
+                            if (!prog) return null;
+                            return (
+                              <div className="mt-1">
+                                <div className="flex items-center justify-end gap-1 text-[10px] font-medium text-violet-600 mb-0.5">
+                                  <TrendingUp className="w-2.5 h-2.5" />
+                                  <span>{prog.pct}%</span>
+                                </div>
+                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden w-16 ml-auto">
+                                  <div
+                                    className={`h-full rounded-full ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-violet-500'}`}
+                                    style={{ width: `${prog.pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Cost / Price */}
@@ -682,9 +711,27 @@ export default function WorkSection({
                           )}
                         </td>
 
-                        {/* Actions: Edit & Delete */}
+                        {/* Actions: Edit, Repeat & Delete */}
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
+                            {onUpdateProgress && (
+                              <button
+                                onClick={() => onUpdateProgress(item)}
+                                title="Update Progress"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-50 transition-colors"
+                              >
+                                <TrendingUp className="w-4 h-4" />
+                              </button>
+                            )}
+                            {onRepeatWork && (
+                              <button
+                                onClick={() => onRepeatWork(item)}
+                                title="Repeat Order"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </button>
+                            )}
                             <button
                               onClick={() => onEditWork(item)}
                               title="Edit / Update Work"
@@ -813,6 +860,47 @@ export default function WorkSection({
                     </div>
                   </div>
 
+                  {/* Order Progress Bar */}
+                  {Number(item.pieces) > 0 && (() => {
+                    const prog = getProgress(item);
+                    if (!prog) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateProgress && onUpdateProgress(item)}
+                          className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-400 hover:border-violet-300 hover:text-violet-600 hover:bg-violet-50/50 transition-colors cursor-pointer mb-2"
+                        >
+                          <TrendingUp className="w-3 h-3 shrink-0" />
+                          <span>Progress not tracked — tap to start</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <div
+                        className="mb-2 cursor-pointer group"
+                        onClick={() => onUpdateProgress && onUpdateProgress(item)}
+                        title="Tap to update progress"
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
+                          <span className="text-slate-600">{prog.done.toLocaleString('en-IN')} / {prog.total.toLocaleString('en-IN')} pcs</span>
+                          <span className={`flex items-center gap-1 ${prog.pct === 100 ? 'text-emerald-600' : 'text-violet-600'}`}>
+                            <TrendingUp className="w-2.5 h-2.5 group-hover:scale-110 transition-transform" />
+                            {prog.pct}%
+                          </span>
+                        </div>
+                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-violet-500'}`}
+                            style={{ width: `${prog.pct}%` }}
+                          />
+                        </div>
+                        {prog.remaining > 0 && (
+                          <p className="text-[10px] text-slate-400 mt-0.5">{prog.remaining.toLocaleString('en-IN')} remaining</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Design Numbers, Adda Number & Notes */}
                   {(item.addaNumber || item.designNumber || item.compDesignNumber || item.notes) && (
                     <div className="text-xs space-y-1 mb-3">
@@ -851,7 +939,17 @@ export default function WorkSection({
                         onChange={() => toggleSelect(item)}
                       />
                     )}
-                    <div className="flex items-center justify-end gap-2 ml-auto">
+                    <div className="flex items-center justify-end gap-2 ml-auto flex-wrap">
+                      {onRepeatWork && (
+                        <button
+                          onClick={() => onRepeatWork(item)}
+                          title="Repeat this order"
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 flex items-center gap-1 transition-colors"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Repeat</span>
+                        </button>
+                      )}
                       <button
                         onClick={() => onEditWork(item)}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-accent bg-accent-soft hover:bg-accent/10 flex items-center gap-1 transition-colors"

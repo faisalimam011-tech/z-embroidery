@@ -9,6 +9,8 @@ import LabourTracker from './components/LabourTracker';
 import LabourWorkerModal from './components/LabourWorkerModal';
 import StitchModal from './components/StitchModal';
 import StitchHistoryPage from './components/StitchHistoryPage';
+import UpdateProgressModal from './components/UpdateProgressModal';
+import GlobalSearch from './components/GlobalSearch';
 import { useLabourWorkers } from './utils/useLabourWorkers';
 import LabourModal from './components/LabourModal';
 import GoogleSheetSyncModal from './components/GoogleSheetSyncModal';
@@ -194,6 +196,16 @@ export default function App() {
 
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [editingExpenseItem, setEditingExpenseItem] = useState(null);
+
+  // Order Progress
+  const [isProgressModalOpen, setIsProgressModalOpen] = useState(false);
+  const [progressModalItem, setProgressModalItem] = useState(null);
+
+  // Repeat Order
+  const [repeatWorkValues, setRepeatWorkValues] = useState(null);
+
+  // Global Search
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Global Date Filter State (Defaults to Current Month: 1st to 30th/31st)
   const [isDateFilterModalOpen, setIsDateFilterModalOpen] = useState(false);
@@ -616,6 +628,26 @@ export default function App() {
     runMutation(db => db.save('work', updated, currentItem), 'Thumbnail Updated', 'Updating Thumbnail');
   };
   const handleDeleteWork = id => runMutation(db => db.remove('work', workData.find(w => w.id === id)), 'Work order deleted.', 'Deleting Work');
+  const handleUpdateProgress = async (orderId, completedPieces) => {
+    const current = workData.find(w => w.id === orderId);
+    if (!current) return false;
+    const updated = { ...current, completedPieces };
+    return runMutation(db => db.save('work', updated, current), 'Progress Updated', 'Updating Progress');
+  };
+  const handleRepeatWork = (item) => {
+    setRepeatWorkValues({
+      clientName: item.clientName,
+      designNumber: item.designNumber,
+      compDesignNumber: item.compDesignNumber,
+      price: item.price,
+      imageUrls: item.imageUrls,
+      imageUrl: item.imageUrl,
+      thumbnailIndex: item.thumbnailIndex
+    });
+    setEditingWorkItem(null);
+    setDefaultClientForModal(item.clientName);
+    setIsWorkModalOpen(true);
+  };
   const handleQuickStatusChange = (id, status) => {
     const item = workData.find(w => w.id === id);
     return runMutation(db => db.save('work', { ...item, status }, item), 'Work status saved.', 'Updating Status');
@@ -864,6 +896,7 @@ export default function App() {
         notifUnread={notifUnread}
         onBellClick={handleBellClick}
         notifPermission={notifPermission}
+        onOpenSearch={() => setIsSearchOpen(true)}
       />
 
       {/* Notification permission prompt */}
@@ -1001,6 +1034,8 @@ export default function App() {
             onBulkSettle={handleBulkSettle}
             onExitCheckboxMode={() => setCheckboxMode(false)}
             scrollToOrderId={scrollToOrderId}
+            onUpdateProgress={(item) => { setProgressModalItem(item); setIsProgressModalOpen(true); }}
+            onRepeatWork={handleRepeatWork}
           />
         )}
 
@@ -1073,10 +1108,11 @@ export default function App() {
       {/* Modals */}
       <WorkModal
         isOpen={isWorkModalOpen}
-        onClose={() => setIsWorkModalOpen(false)}
+        onClose={() => { setIsWorkModalOpen(false); setRepeatWorkValues(null); }}
         onSave={handleSaveWork}
         onSetThumbnail={handleSetWorkThumbnail}
         editingItem={editingWorkItem}
+        repeatValues={repeatWorkValues}
         defaultClient={defaultClientForModal}
         clientList={clientList}
       />
@@ -1184,6 +1220,24 @@ export default function App() {
         paymentData={paymentData}
         clientList={clientList}
         onDataMigrated={() => refreshRef.current()}
+      />
+
+      <UpdateProgressModal
+        isOpen={isProgressModalOpen}
+        onClose={() => { setIsProgressModalOpen(false); setProgressModalItem(null); }}
+        item={progressModalItem}
+        onSave={handleUpdateProgress}
+      />
+
+      <GlobalSearch
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        workData={workData}
+        clientList={clientList}
+        workers={workers}
+        onSelectClient={(name) => { setActiveMainTab('work'); setActiveClientTab(name); setIsSearchOpen(false); }}
+        onNavigateToOrder={(id) => { handleNavigateToOrder(id); setIsSearchOpen(false); }}
+        onSelectWorker={(name) => { setActiveMainTab(name.toLowerCase()); setIsSearchOpen(false); }}
       />
 
       {/* App Footer */}

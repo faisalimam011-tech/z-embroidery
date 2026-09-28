@@ -21,7 +21,8 @@ export default function ExpenseSection({
       const term = searchTerm.toLowerCase();
       return (
         item.productName?.toLowerCase().includes(term) ||
-        item.date?.includes(term)
+        item.date?.includes(term) ||
+        (item.category || '').toLowerCase().includes(term)
       );
     }).sort((a, b) => {
       if (sortBy === 'date-desc') return new Date(b.date || 0) - new Date(a.date || 0);
@@ -145,6 +146,7 @@ export default function ExpenseSection({
               <tr>
                 <th className="py-3.5 px-4">Date</th>
                 <th className="py-3.5 px-4">Product Name</th>
+                <th className="py-3.5 px-4">Category</th>
                 <th className="py-3.5 px-4 text-right">Quantity</th>
                 <th className="py-3.5 px-4 text-right">Price (₹)</th>
                 <th className="py-3.5 px-4 text-right">Total Amount (₹)</th>
@@ -154,7 +156,7 @@ export default function ExpenseSection({
             <tbody className="divide-y divide-slate-100">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
                     <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                     <p className="font-semibold text-slate-600">No material expense records found</p>
                     <p className="text-xs mt-1">Click "+ Add Material Expense" above to record an expense</p>
@@ -168,6 +170,16 @@ export default function ExpenseSection({
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-800">
                       {item.productName || <span className="text-slate-300 italic">No name</span>}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      {item.category ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-100">
+                          <Tag className="w-2.5 h-2.5" />
+                          {item.category}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300 text-xs italic">—</span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right text-slate-600">
                       {item.quantity !== '' && item.quantity !== null && item.quantity !== undefined ? item.quantity : '-'}
@@ -209,7 +221,7 @@ export default function ExpenseSection({
             {filteredItems.length > 0 && (
               <tfoot className="bg-rose-50/50 border-t border-rose-100 font-bold text-slate-800 text-xs">
                 <tr>
-                  <td colSpan="4" className="py-3.5 px-4 text-rose-900 uppercase">
+                  <td colSpan="5" className="py-3.5 px-4 text-rose-900 uppercase">
                     Grand Total
                   </td>
                   <td className="py-3.5 px-4 text-right text-rose-700 font-black text-sm">
@@ -239,9 +251,17 @@ export default function ExpenseSection({
                   <h4 className="font-bold text-slate-800 text-sm">
                     {item.productName || <span className="text-slate-300 italic">No product name</span>}
                   </h4>
-                  <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                    <Calendar className="w-3 h-3" />
-                    <span>{item.date || 'No Date'}</span>
+                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                    <div className="text-xs text-slate-400 flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      <span>{item.date || 'No Date'}</span>
+                    </div>
+                    {item.category && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-100">
+                        <Tag className="w-2.5 h-2.5" />
+                        {item.category}
+                      </span>
+                    )}
                   </div>
                 </div>
 

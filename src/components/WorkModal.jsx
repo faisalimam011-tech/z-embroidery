@@ -10,6 +10,7 @@ export default function WorkModal({
   onSave,
   onSetThumbnail,
   editingItem,
+  repeatValues = null,
   defaultClient = 'Munna Bhai',
   clientList = CLIENT_LIST
 }) {
@@ -81,6 +82,27 @@ export default function WorkModal({
         notes: editingItem.notes || '',
         imageUrl: editingItem.imageUrl || ''
       });
+    } else if (repeatValues) {
+      // Repeat Order: prefill reusable fields, generate fresh ID on submit
+      const initClient = repeatValues.clientName || defaultClient || clientList[0] || 'Munna Bhai';
+      setIsCustomClient(!clientList.includes(initClient));
+      const repeatImgs = Array.isArray(repeatValues.imageUrls) ? repeatValues.imageUrls.slice(0, 3) : (repeatValues.imageUrl ? [repeatValues.imageUrl] : []);
+      setImageUrls(repeatImgs);
+      setThumbnailIndex(Number(repeatValues.thumbnailIndex) || 0);
+      setFormData({
+        clientName: initClient,
+        date: today,
+        addaNumber: '',
+        pieces: '',
+        price: repeatValues.price !== undefined ? repeatValues.price : '',
+        totalPrice: 0,
+        status: 'In Progress',
+        settled: false,
+        designNumber: repeatValues.designNumber || '',
+        compDesignNumber: repeatValues.compDesignNumber || '',
+        notes: '',
+        imageUrl: repeatValues.imageUrl || ''
+      });
     } else {
       const initClient = defaultClient && defaultClient !== 'All' ? defaultClient : (clientList[0] || 'Munna Bhai');
       setIsCustomClient(!clientList.includes(initClient));
@@ -102,7 +124,7 @@ export default function WorkModal({
       });
     }
     setErrors({});
-  }, [editingItem, defaultClient, isOpen]);
+  }, [editingItem, repeatValues, defaultClient, isOpen]);
 
   const handleImageSelect = async (e) => {
     const file = e.target.files?.[0];
@@ -240,7 +262,7 @@ export default function WorkModal({
               <Calculator className="w-5 h-5 text-indigo-100" />
             </div>
             <h3 className="font-bold text-sm leading-tight">
-              {editingItem ? 'Edit Work Order' : 'Add Work Order'}
+              {editingItem ? 'Edit Work Order' : repeatValues ? 'Repeat Order (New Copy)' : 'Add Work Order'}
             </h3>
           </div>
           <button 

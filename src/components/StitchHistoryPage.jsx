@@ -95,7 +95,7 @@ function StitchRecordRow({ record, onEdit, onDelete, isDeleteMode }) {
 }
 
 function WorkerStitchSection({ worker, records, onEdit, onDelete }) {
-  const { isDeleteMode } = useDeleteMode();
+  const isDeleteMode = useDeleteMode();
 
   const total = useMemo(
     () => records.reduce((s, r) => s + (Number(r.stitchCount) || 0), 0),

@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, Check, ShoppingBag, Calendar, Tag, Layers, IndianRupee } from 'lucide-react';
+import { X, Check, ShoppingBag, Tag } from 'lucide-react';
+
+const EXPENSE_CATEGORIES = [
+  'Thread / Material',
+  'Electricity',
+  'Rent',
+  'Labour',
+  'Machine Repair',
+  'Transport',
+  'Other',
+];
 
 export default function ExpenseModal({
   isOpen,
@@ -14,6 +24,7 @@ export default function ExpenseModal({
     price: '',
     total: 0
   });
+  const [category, setCategory] = useState(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [draftId, setDraftId] = useState(() => crypto.randomUUID());
@@ -29,6 +40,7 @@ export default function ExpenseModal({
         price: editingItem.price !== undefined && editingItem.price !== null ? editingItem.price : '',
         total: editingItem.total !== undefined ? editingItem.total : 0
       });
+      setCategory(editingItem.category || null);
     } else {
       setFormData({
         date: new Date().toISOString().slice(0, 10),
@@ -37,6 +49,7 @@ export default function ExpenseModal({
         price: '',
         total: 0
       });
+      setCategory(null);
     }
   }, [editingItem, isOpen]);
 
@@ -64,7 +77,8 @@ export default function ExpenseModal({
       productName: formData.productName ? formData.productName.trim() : '',
       quantity: formData.quantity !== '' ? Number(formData.quantity) : '',
       price: formData.price !== '' ? Number(formData.price) : '',
-      total: Number(formData.total) || 0
+      total: Number(formData.total) || 0,
+      category: category || null
     };
     const saved = await onSave(submission);
     setIsSubmitting(false);
@@ -130,6 +144,29 @@ export default function ExpenseModal({
               onChange={e => setFormData({ ...formData, productName: e.target.value })}
               className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
             />
+          </div>
+
+          {/* Category */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Category <span className="text-slate-400 font-normal normal-case">(optional)</span>
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {EXPENSE_CATEGORIES.map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(prev => prev === cat ? null : cat)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    category === cat
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-300 hover:border-rose-400 hover:text-rose-700'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Quantity & Price */}

@@ -21,6 +21,7 @@ export const toDbWorkOrder = (w) => {
     design_number: String(w.designNumber || ''),
     comp_design_number: String(w.compDesignNumber || ''),
     notes: packNotesWithImage(w.notes, w.imageUrl, w.imageUrls, w.thumbnailIndex || 0),
+    completed_pieces: w.completedPieces != null ? Number(w.completedPieces) : null,
     updated_at: new Date().toISOString()
   };
 };
@@ -50,7 +51,8 @@ export const fromDbWorkOrder = (row) => {
     notes,
     imageUrl,
     imageUrls,
-    thumbnailIndex
+    thumbnailIndex,
+    completedPieces: row.completed_pieces != null ? Number(row.completed_pieces) : null
   };
 };
 
@@ -104,6 +106,7 @@ export const toDbExpense = (e) => ({
   quantity: e.quantity !== '' && e.quantity !== null && e.quantity !== undefined ? Number(e.quantity) : 0,
   price: e.price !== '' && e.price !== null && e.price !== undefined ? Number(e.price) : 0,
   total: Number(e.total) || 0,
+  category: e.category ? String(e.category) : null,
   updated_at: new Date().toISOString()
 });
 
@@ -114,7 +117,8 @@ export const fromDbExpense = (row) => ({
   productName: row.product_name || '',
   quantity: row.quantity !== null ? Number(row.quantity) : '',
   price: row.price !== null ? Number(row.price) : '',
-  total: Number(row.total) || 0
+  total: Number(row.total) || 0,
+  category: row.category || null
 });
 
 export const toDbPayment = (p) => ({
