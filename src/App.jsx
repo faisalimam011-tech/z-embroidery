@@ -115,6 +115,36 @@ async function tryBiometricAuth() {
   }
 }
 
+// Backup status helpers — defined outside component to avoid recreation on render
+function formatBackupTime(isoStr) {
+  if (!isoStr) return null;
+  try {
+    const ISTms = 5.5 * 60 * 60 * 1000;
+    const dateIST = new Date(new Date(isoStr).getTime() + ISTms);
+    const nowIST  = new Date(Date.now() + ISTms);
+    const diff = Math.floor(nowIST.getTime() / 86400000) - Math.floor(dateIST.getTime() / 86400000);
+    const h = dateIST.getUTCHours(), m = dateIST.getUTCMinutes();
+    const hh = h % 12 || 12;
+    const mm = String(m).padStart(2, '0');
+    const ampm = h < 12 ? 'AM' : 'PM';
+    const t = `${hh}:${mm} ${ampm}`;
+    if (diff === 0) return `Today, ${t}`;
+    if (diff === 1) return `Yesterday, ${t}`;
+    const d = dateIST.getUTCDate();
+    const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dateIST.getUTCMonth()];
+    return `${d} ${mo}, ${t}`;
+  } catch { return null; }
+}
+
+function getNextBackupLabel() {
+  // Cron fires at 00:00 UTC = 18:00 UTC → 23:30 IST
+  const ISTms = 5.5 * 60 * 60 * 1000;
+  const nowIST = new Date(Date.now() + ISTms);
+  const h = nowIST.getUTCHours(), mn = nowIST.getUTCMinutes();
+  const pastTonight = h > 23 || (h === 23 && mn >= 30);
+  return pastTonight ? 'Tomorrow, 11:30 PM' : 'Today, 11:30 PM';
+}
+
 export default function App() {
   // State
   const [workData, setWorkData] = useState(() => getStoredWorkData());
@@ -138,6 +168,7 @@ export default function App() {
   // Google Sheets backup sync
   const [isSyncSheetConfirmOpen, setIsSyncSheetConfirmOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [backupStatus, setBackupStatus] = useState(null); // { lastSyncISO, triggeredBy }
 
   // Client Management & Cleanup Modals
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
@@ -584,6 +615,16 @@ export default function App() {
     return () => document.removeEventListener('touchend', onTouchEnd);
   }, []);
 
+  // Fetch real backup status from Google Sheet when admin tools opens
+  useEffect(() => {
+    if (actionModalReason === 'pick') {
+      fetch('/api/backup-status')
+        .then(r => r.json())
+        .then(d => { if (d.lastSyncISO || d.triggeredBy) setBackupStatus(d); })
+        .catch(() => {});
+    }
+  }, [actionModalReason]);
+
   const runMutation = async (operation, successMessage, loadingTitle = 'Processing') => {
     if (busy.current) return false;
     if (!loaded.current) { showToast('Load cloud data first — tap Sync Now.'); return false; }
@@ -913,7 +954,8 @@ export default function App() {
       const resp = await fetch('/api/sync-google-sheets', { method: 'POST' });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || 'Sync failed. Please try again.');
-      const { counts, spreadsheetId } = data;
+      const { counts, spreadsheetId, syncedAtISO } = data;
+      if (syncedAtISO) setBackupStatus({ lastSyncISO: syncedAtISO, triggeredBy: 'Manual' });
       const sheetUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
       const lines = [
         counts.clients > 0 ? `${counts.clients} clients` : null,
@@ -1764,20 +1806,42 @@ export default function App() {
                     <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Database</span>
                   </button>
                 </div>
-                {/* Google Sheets backup — full-width below the 3-icon grid */}
-                <button
-                  onClick={() => { setIsSyncSheetConfirmOpen(true); }}
-                  disabled={isSyncing}
-                  className="mt-2 flex items-center gap-3 w-full p-3 rounded-xl bg-app-surface border border-app-border hover:bg-emerald-50/40 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                {/* Google Sheets backup card */}
+                <div className="mt-2 p-3 rounded-xl bg-app-surface border border-app-border">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-[12px] font-medium text-t-primary leading-tight">Sync Data to Google Sheet</p>
+                      <p className="text-[11px] text-t-muted leading-tight">Backup current business data</p>
+                    </div>
                   </div>
-                  <div className="text-left">
-                    <p className="text-[12px] font-medium text-t-primary leading-tight">Sync Data to Google Sheet</p>
-                    <p className="text-[11px] text-t-muted leading-tight">Backup business data to Google Sheets</p>
+                  <div className="pl-11 space-y-0.5 mb-2.5">
+                    {backupStatus?.lastSyncISO ? (
+                      <>
+                        <p className="text-[11px] text-t-muted leading-snug">
+                          <span className="font-medium text-t-secondary">Last Backup: </span>
+                          {formatBackupTime(backupStatus.lastSyncISO)}
+                          {backupStatus.triggeredBy ? <span className="text-t-muted"> · {backupStatus.triggeredBy}</span> : null}
+                        </p>
+                        <p className="text-[11px] text-t-muted leading-snug">
+                          <span className="font-medium text-t-secondary">Next Automatic: </span>
+                          {getNextBackupLabel()}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-t-muted">No backup on record</p>
+                    )}
                   </div>
-                </button>
+                  <button
+                    onClick={() => setIsSyncSheetConfirmOpen(true)}
+                    disabled={isSyncing}
+                    className="w-full py-2 rounded-lg bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {isSyncing ? 'Syncing...' : 'Sync Now'}
+                  </button>
+                </div>
               </div>
 
             </div>
