@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Search, X, Scissors, Image, ExternalLink } from 'lucide-react';
 import { getThumbUrl } from '../utils/supabaseStorage';
 
@@ -17,6 +18,29 @@ function formatPiecesRate(w) {
   return `${p} pcs × ₹${r.toLocaleString('en-IN')}`;
 }
 
+function formatDayFull(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return `${d} ${MONTH_SHORT[Number(m) - 1]} ${y}`;
+}
+
+function buildMetaLine(w) {
+  const parts = [];
+  if (w.date) parts.push(formatDayFull(w.date));
+  const p = Number(w.pieces || 0);
+  const r = Number(w.price || 0);
+  if (p && r) parts.push(`${p} pcs × ₹${r.toLocaleString('en-IN')}`);
+  else if (p) parts.push(`${p} pcs`);
+  return parts.join(' • ');
+}
+
+function buildTotalLine(w) {
+  const p = Number(w.pieces || 0);
+  const r = Number(w.price || 0);
+  if (p && r) return `Total ₹${(p * r).toLocaleString('en-IN')}`;
+  return null;
+}
+
 export default function DesignLibraryPage({
   workData = [],
   clientList = [],
@@ -28,6 +52,7 @@ export default function DesignLibraryPage({
   // null = closed; number = index in `filtered` array
   const [previewIdx, setPreviewIdx] = useState(null);
   const [imgError, setImgError] = useState(false);
+  const scrollPosRef = useRef(0);
 
   // Flatten ALL images from ALL work orders — one card per (order, imageIndex)
   const allImages = useMemo(() => {
@@ -81,10 +106,27 @@ export default function DesignLibraryPage({
     setPreviewIdx(i => Math.min(filtered.length - 1, i + 1));
   }, [filtered.length]);
 
-  // Body scroll lock while preview is open
+  // Body scroll lock while preview is open — iOS-safe: save + restore position
   useEffect(() => {
-    document.body.style.overflow = previewIdx !== null ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    if (previewIdx !== null) {
+      scrollPosRef.current = window.scrollY;
+      document.body.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollPosRef.current}px`;
+      document.body.style.width = '100%';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      window.scrollTo(0, scrollPosRef.current);
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+    };
   }, [previewIdx]);
 
   // Keyboard navigation
@@ -219,108 +261,139 @@ export default function DesignLibraryPage({
         )}
       </div>
 
-      {/* ── Image Lightbox ────────────────────────────────────────────────────── */}
-      {preview && (
-        /* Backdrop — click closes preview */
+      {/* ── Image Lightbox (portal → renders at document.body, no z-index conflicts) ── */}
+      {preview && createPortal(
         <div
-          className="fixed inset-0 z-[90] bg-black/92 flex flex-col"
+          className="fixed inset-0 z-[200] bg-black/90"
           onClick={closePreview}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
         >
-          {/* Top bar — counter + close */}
-          <div
-            className="flex items-center justify-between px-4 pt-safe-top py-3 shrink-0"
-            onClick={e => e.stopPropagation()}
+          {/* Close button — top-right of viewport, always visible */}
+          <button
+            type="button"
+            aria-label="Close preview"
+            className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center cursor-pointer active:scale-90 transition-transform hover:bg-black/80"
+            onClick={e => { e.stopPropagation(); closePreview(); }}
           >
-            <span className="text-white/50 text-xs font-medium tabular-nums">
-              {previewIdx + 1} / {filtered.length}
-            </span>
-            {preview.isCover && (
-              <span className="text-[10px] font-semibold text-black bg-white/80 px-2 py-0.5 rounded-full">Cover</span>
-            )}
+            <X className="w-5 h-5 text-white" />
+          </button>
+
+          {/* Prev button — absolute within viewport, vertically centered */}
+          {previewIdx > 0 && (
             <button
               type="button"
-              onClick={closePreview}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition-colors active:scale-95 cursor-pointer"
+              aria-label="Previous image"
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 border border-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform hover:bg-black/60"
+              onClick={goPrev}
             >
-              <X className="w-5 h-5 text-white" />
+              <ChevronLeft className="w-5 h-5 text-white" />
             </button>
-          </div>
+          )}
 
-          {/* Image area */}
+          {/* Next button */}
+          {previewIdx < filtered.length - 1 && (
+            <button
+              type="button"
+              aria-label="Next image"
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/40 border border-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform hover:bg-black/60"
+              onClick={goNext}
+            >
+              <ChevronRight className="w-5 h-5 text-white" />
+            </button>
+          )}
+
+          {/* Image + overlay — centered, padded to clear nav buttons */}
           <div
-            className="flex-1 flex items-center justify-center relative min-h-0 px-10"
-            onClick={e => e.stopPropagation()}
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ paddingLeft: '3.25rem', paddingRight: '3.25rem' }}
           >
-            {/* Prev */}
-            {previewIdx > 0 && (
-              <button
-                type="button"
-                onClick={goPrev}
-                className="absolute left-1 p-2 rounded-xl bg-white/10 hover:bg-white/20 transition-colors active:scale-95 cursor-pointer z-10"
-              >
-                <ChevronLeft className="w-5 h-5 text-white" />
-              </button>
-            )}
-
-            {/* Image */}
-            <div className="flex items-center justify-center w-full h-full">
+            <div
+              className="relative"
+              style={{ maxWidth: '94vw', maxHeight: '90vh' }}
+              onClick={e => e.stopPropagation()}
+            >
               {imgError ? (
-                <div className="flex flex-col items-center gap-2 text-white/50">
+                <div className="flex flex-col items-center gap-3 text-white/50 bg-white/5 rounded-2xl p-12">
                   <Image className="w-10 h-10" />
-                  <p className="text-sm">Image unavailable</p>
+                  <p className="text-sm font-medium">Image unavailable</p>
                 </div>
               ) : (
                 <img
                   key={preview.key}
                   src={preview.imageUrl}
                   alt={preview.work.clientName}
-                  className="rounded-xl shadow-2xl"
-                  style={{ maxWidth: '94vw', maxHeight: '72vh', objectFit: 'contain' }}
+                  className="block rounded-xl shadow-2xl"
+                  style={{ maxWidth: '100%', maxHeight: '90vh', objectFit: 'contain' }}
                   onError={() => setImgError(true)}
-                  onClick={e => e.stopPropagation()}
                 />
               )}
+
+              {/* Bottom gradient overlay — metadata lives INSIDE the image */}
+              {!imgError && (
+                <div className="absolute bottom-0 left-0 right-0 rounded-b-xl overflow-hidden pointer-events-none">
+                  {/* Gradient layer */}
+                  <div
+                    className="absolute inset-0"
+                    style={{ background: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.62) 45%, rgba(0,0,0,0.82) 100%)' }}
+                  />
+                  {/* Text content */}
+                  <div className="relative px-3 pt-8 pb-3 pointer-events-auto">
+                    <div className="flex items-end justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        {/* Client name + design number */}
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <p className="text-white text-[13px] font-semibold leading-tight truncate max-w-[80%]">
+                            {preview.work.clientName}
+                          </p>
+                          {(preview.work.designNumber || preview.work.compDesignNumber) && (
+                            <span className="text-white/45 font-mono text-[10px] leading-tight shrink-0 truncate">
+                              {preview.work.designNumber || preview.work.compDesignNumber}
+                            </span>
+                          )}
+                          {preview.isCover && (
+                            <span className="text-[9px] font-semibold bg-white/15 text-white/75 px-1.5 py-0.5 rounded-md leading-tight shrink-0">
+                              Cover
+                            </span>
+                          )}
+                        </div>
+                        {/* Date • pieces × rate */}
+                        {buildMetaLine(preview.work) && (
+                          <p className="text-white/65 text-[11px] mt-0.5 leading-relaxed">
+                            {buildMetaLine(preview.work)}
+                          </p>
+                        )}
+                        {/* Total */}
+                        {buildTotalLine(preview.work) && (
+                          <p className="text-white/45 text-[10px] font-medium mt-0.5">
+                            {buildTotalLine(preview.work)}
+                          </p>
+                        )}
+                        {/* View Order — tiny, clearly labeled, deliberate action only */}
+                        {onNavigateToOrder && (
+                          <button
+                            type="button"
+                            className="mt-1.5 flex items-center gap-1 text-[10px] text-white/35 hover:text-white/65 font-medium transition-colors cursor-pointer"
+                            onClick={e => { e.stopPropagation(); closePreview(); onNavigateToOrder(preview.work.id); onBack(); }}
+                          >
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            View Order
+                          </button>
+                        )}
+                      </div>
+                      {/* Counter — bottom-right */}
+                      <span className="text-white/35 text-[11px] font-medium tabular-nums shrink-0 self-end pb-0.5">
+                        {previewIdx + 1}/{filtered.length}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-
-            {/* Next */}
-            {previewIdx < filtered.length - 1 && (
-              <button
-                type="button"
-                onClick={goNext}
-                className="absolute right-1 p-2 rounded-xl bg-white/10 hover:bg-white/20 transition-colors active:scale-95 cursor-pointer z-10"
-              >
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            )}
           </div>
-
-          {/* Metadata + View Order */}
-          <div
-            className="shrink-0 px-4 pb-safe-bottom py-4 text-center space-y-1"
-            onClick={e => e.stopPropagation()}
-          >
-            <p className="text-white text-sm font-semibold">{preview.work.clientName}</p>
-            {(preview.work.designNumber || preview.work.compDesignNumber) && (
-              <p className="text-white/60 text-xs font-mono">
-                {[preview.work.designNumber, preview.work.compDesignNumber].filter(Boolean).join(' / ')}
-              </p>
-            )}
-            <p className="text-white/50 text-xs">{formatDay(preview.work.date)}</p>
-            {formatPiecesRate(preview.work) && (
-              <p className="text-white/50 text-xs">{formatPiecesRate(preview.work)}</p>
-            )}
-            {onNavigateToOrder && (
-              <button
-                type="button"
-                onClick={() => { closePreview(); onNavigateToOrder(preview.work.id); onBack(); }}
-                className="mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer active:scale-95"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                View Order
-              </button>
-            )}
-          </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
