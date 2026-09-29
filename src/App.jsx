@@ -57,7 +57,7 @@ import {
   getSheetConfig, saveSheetConfig,
   createBackupSnapshot
 } from './utils/storage';
-import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet } from 'lucide-react';
 
 const THEMES = [
   { id: 'professional-blue', name: 'Professional Blue', desc: 'Clean & Corporate',  color: '#2563eb', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
@@ -133,7 +133,11 @@ export default function App() {
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
 
   // Global processing overlay
-  const { showProcessing, showSuccess, showError } = useProcessing();
+  const { showProcessing, showSuccess, showError, hide: hideOverlay } = useProcessing();
+
+  // Google Sheets backup sync
+  const [isSyncSheetConfirmOpen, setIsSyncSheetConfirmOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Client Management & Cleanup Modals
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
@@ -899,6 +903,38 @@ export default function App() {
     else data = snapshot;
     await db.importMissing(data);
   }, 'Missing records restored. Existing cloud records left unchanged.', 'Restoring Records');
+  const handleSyncToGoogleSheet = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    setIsSyncSheetConfirmOpen(false);
+    setActionModalReason(null);
+    showProcessing('Syncing Data to Google Sheet', 'Preparing and syncing your latest business data...');
+    try {
+      const resp = await fetch('/api/sync-google-sheets', { method: 'POST' });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Sync failed. Please try again.');
+      const { counts, spreadsheetId } = data;
+      const sheetUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+      const lines = [
+        counts.clients > 0 ? `${counts.clients} clients` : null,
+        counts.workOrdersActive > 0 ? `${counts.workOrdersActive} work orders` : null,
+        counts.payments > 0 ? `${counts.payments} client payments` : null,
+        counts.stitch > 0 ? `${counts.stitch} stitch records` : null,
+        counts.expenses > 0 ? `${counts.expenses} expenses` : null,
+      ].filter(Boolean).join('\n');
+      showSuccess('Google Sheet Backup Complete', `${lines}\n\nsynced successfully.`, {
+        actions: [
+          { label: 'Open Google Sheet', onClick: () => { window.open(sheetUrl, '_blank'); hideOverlay(); }, primary: true },
+          { label: 'Done', onClick: hideOverlay },
+        ],
+      });
+    } catch (err) {
+      showError('Backup Failed', err.message || 'Please try again.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const handleSaveSheetConfig = config => { setSheetConfigState(config); saveSheetConfig(config); };
   const handleUpdateAllData = () => showToast('Google Sheets cannot overwrite the live database. Use a reviewed backup to recover missing records.');
   const inProgressCount = workData.filter(item => item.status === 'In Progress').length;
@@ -1344,6 +1380,47 @@ export default function App() {
         onDataMigrated={() => refreshRef.current()}
       />
 
+      {/* Google Sheets sync confirmation */}
+      {isSyncSheetConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[9990] flex items-end justify-center"
+          style={{ background: 'rgba(0,0,0,0.38)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
+          onClick={() => setIsSyncSheetConfirmOpen(false)}
+        >
+          <div
+            className="bg-app-surface w-full max-w-sm rounded-t-3xl px-6 pt-6 pb-10 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-[15px] font-semibold text-t-primary leading-snug">Sync Data to Google Sheet?</p>
+                <p className="text-[12px] text-t-muted leading-snug">Create/update a Google Sheets backup</p>
+              </div>
+            </div>
+            <p className="text-[12px] text-t-secondary mb-5 leading-relaxed">
+              Your latest Z. Embroidery business data will be synced to Google Sheets. Supabase data will not be changed.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setIsSyncSheetConfirmOpen(false)}
+                className="flex-1 py-3 rounded-xl text-[13px] font-semibold text-t-secondary border border-app-border hover:bg-app-bg transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSyncToGoogleSheet}
+                className="flex-1 py-3 rounded-xl text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+              >
+                Sync Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <UpdateProgressModal
         isOpen={isProgressModalOpen}
         onClose={() => { setIsProgressModalOpen(false); setProgressModalItem(null); }}
@@ -1687,6 +1764,20 @@ export default function App() {
                     <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Database</span>
                   </button>
                 </div>
+                {/* Google Sheets backup — full-width below the 3-icon grid */}
+                <button
+                  onClick={() => { setIsSyncSheetConfirmOpen(true); }}
+                  disabled={isSyncing}
+                  className="mt-2 flex items-center gap-3 w-full p-3 rounded-xl bg-app-surface border border-app-border hover:bg-emerald-50/40 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-[12px] font-medium text-t-primary leading-tight">Sync Data to Google Sheet</p>
+                    <p className="text-[11px] text-t-muted leading-tight">Backup business data to Google Sheets</p>
+                  </div>
+                </button>
               </div>
 
             </div>

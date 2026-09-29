@@ -17,6 +17,8 @@ export default function GlobalProcessingOverlay() {
 
   if (!state) return null;
 
+  const hasActions = state.type === 'success' && Array.isArray(state.actions) && state.actions.length > 0;
+
   return createPortal(
     <div
       style={{
@@ -33,7 +35,7 @@ export default function GlobalProcessingOverlay() {
     >
       <div
         className="bg-app-surface border border-app-border shadow-2xl flex flex-col items-center justify-center gap-4 px-7 py-8"
-        style={{ width: 270, minHeight: 165, borderRadius: 18 }}
+        style={{ width: hasActions ? 300 : 270, minHeight: 165, borderRadius: 18 }}
       >
         {state.type === 'loading' && (
           <>
@@ -62,9 +64,26 @@ export default function GlobalProcessingOverlay() {
             <div className="text-center">
               <p className="text-[15px] font-semibold text-t-primary leading-snug">{state.title}</p>
               {state.message && (
-                <p className="text-[12px] text-t-muted mt-1">{state.message}</p>
+                <p className="text-[12px] text-t-muted mt-1 whitespace-pre-line">{state.message}</p>
               )}
             </div>
+            {hasActions && (
+              <div className="flex flex-col gap-2 w-full mt-1">
+                {state.actions.map((action, i) => (
+                  <button
+                    key={i}
+                    onClick={action.onClick}
+                    className={`w-full py-2.5 rounded-xl text-[13px] font-semibold transition-colors ${
+                      action.primary
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'border border-app-border text-t-secondary hover:bg-app-bg'
+                    }`}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
 

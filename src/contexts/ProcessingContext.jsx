@@ -18,13 +18,17 @@ export function ProcessingProvider({ children }) {
     setState({ type: 'loading', title, message });
   };
 
-  const showSuccess = (title, message, delayMs = 650) => {
+  // options.actions: array of { label, onClick, primary? } — when present, overlay stays
+  // open until an action is clicked (no auto-dismiss).
+  const showSuccess = (title, message, { delayMs = 650, actions = null } = {}) => {
     clearTimer();
-    setState({ type: 'success', title, message });
-    timerRef.current = setTimeout(() => {
-      setState(null);
-      timerRef.current = null;
-    }, delayMs);
+    setState({ type: 'success', title, message, actions });
+    if (!actions) {
+      timerRef.current = setTimeout(() => {
+        setState(null);
+        timerRef.current = null;
+      }, delayMs);
+    }
   };
 
   const showError = (title, message, delayMs = 2500) => {

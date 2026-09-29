@@ -4,6 +4,7 @@
     { "path": "/api/push/cron", "schedule": "30 15 * * *" }
   ],
   "functions": {
-    "api/analyze-stitch-sheet.js": { "maxDuration": 30 }
+    "api/analyze-stitch-sheet.js": { "maxDuration": 30 },
+    "api/sync-google-sheets.js": { "maxDuration": 60 }
   }
 }
