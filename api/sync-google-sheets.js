@@ -47,7 +47,8 @@ async function getGoogleAccessToken(credentials) {
 
 // ── Supabase REST client (no npm package needed) ───────────────────────────
 function makeSupabaseClient(url, serviceKey) {
-  const base = `${url}/rest/v1`;
+  const cleanUrl = url.replace(/\/+$/, '').replace(/\/rest\/v1\/?$/, '');
+  const base = `${cleanUrl}/rest/v1`;
   const headers = {
     apikey: serviceKey,
     Authorization: `Bearer ${serviceKey}`,
@@ -156,9 +157,13 @@ export default async function handler(req, res) {
   const SB_URL    = process.env.SUPABASE_URL;
   const SB_KEY    = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  // Verify all four are present (log only true/false, never the values)
+  // Verify all four are present (log only safe diagnostics, never secret values)
   const configured = { google: !!GOOG_JSON, sheet: !!SHEET_ID, sbUrl: !!SB_URL, sbKey: !!SB_KEY };
   console.log('[sync-google-sheets] config check:', configured);
+  if (SB_URL) {
+    const urlSuffix = SB_URL.slice(-12); // last 12 chars — safe, reveals no secrets
+    console.log('[sync-google-sheets] SB_URL suffix:', urlSuffix, '| length:', SB_URL.length);
+  }
 
   if (!configured.google || !configured.sheet || !configured.sbUrl || !configured.sbKey) {
     return res.status(503).json({ error: 'Google Sheets backup is not configured.' });
