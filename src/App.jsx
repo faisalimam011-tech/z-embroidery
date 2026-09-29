@@ -712,7 +712,7 @@ export default function App() {
   );
 
   const handleAnalyzeStitchSheet = async (imageBase64, mimeType, contextWorker) => {
-    showProcessing('Analyzing Stitch Sheet', 'Reading worker, date and stitch entries...');
+    showProcessing('Analyzing Stitch Sheet', 'Reading dates, workers and stitch entries...');
     try {
       const resp = await fetch('/api/analyze-stitch-sheet', {
         method: 'POST',
@@ -729,9 +729,11 @@ export default function App() {
     }
   };
 
-  const handleBatchSaveStitch = (items) => runMutation(
+  const handleBatchSaveStitch = (items, skippedCount = 0) => runMutation(
     async db => { for (const item of items) await db.save('stitch', item, null); },
-    `${items.length} stitch record${items.length !== 1 ? 's' : ''} added.`,
+    skippedCount > 0
+      ? `${items.length} record${items.length !== 1 ? 's' : ''} added, ${skippedCount} duplicate${skippedCount !== 1 ? 's' : ''} skipped.`
+      : `${items.length} stitch record${items.length !== 1 ? 's' : ''} added.`,
     'Saving Stitch Records'
   );
 

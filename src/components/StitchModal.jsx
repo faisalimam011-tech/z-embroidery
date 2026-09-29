@@ -86,6 +86,7 @@ export default function StitchModal({
   const [entries, setEntries] = useState([]);
   const [analyzed, setAnalyzed] = useState(false);
   const [importError, setImportError] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   // Reset all state when modal opens / item changes
   useEffect(() => {
@@ -109,6 +110,7 @@ export default function StitchModal({
     setEntries([]);
     setAnalyzed(false);
     setImportError('');
+    setIsAnalyzing(false);
   }, [isOpen, editStitch, defaultWorkerName]); // eslint-disable-line
 
   // Cleanup object URLs
@@ -163,8 +165,9 @@ export default function StitchModal({
 
   // ── Analyze ──────────────────────────────────────────────────────────────────
   const handleAnalyze = async () => {
-    if (!imgFile || !onAnalyzeImage) return;
+    if (!imgFile || !onAnalyzeImage || isAnalyzing) return;
     setImportError('');
+    setIsAnalyzing(true);
     try {
       const dataUrl = await compressForAnalysis(imgFile);
       const base64 = dataUrl.split(',')[1];
@@ -198,6 +201,8 @@ export default function StitchModal({
       setAnalyzed(true);
     } catch (err) {
       setImportError(err.message || 'Image analysis failed. Please try again.');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -223,6 +228,7 @@ export default function StitchModal({
   const handleImportSubmit = async () => {
     if (!onBatchSave) return;
     const toSave = entries.filter(e => e.selected && e.status === 'ready');
+    const skippedCount = entries.filter(e => e.status === 'duplicate').length;
     if (!toSave.length) return;
     const items = toSave.map(e => ({
       id: `${(e.workerName).toLowerCase().replace(/\s+/g, '-')}-stitch-${crypto.randomUUID()}`,
@@ -232,7 +238,7 @@ export default function StitchModal({
       reason: '',
       updatedAt: null,
     }));
-    const result = await onBatchSave(items);
+    const result = await onBatchSave(items, skippedCount);
     if (result !== false) onClose();
   };
 
@@ -388,10 +394,10 @@ export default function StitchModal({
 
                   {/* Analyze / Re-analyze */}
                   {!analyzed ? (
-                    <button type="button" onClick={handleAnalyze}
-                      className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer shadow-sm shadow-sky-200">
-                      <Scissors className="w-4 h-4" />
-                      Analyze Sheet
+                    <button type="button" onClick={handleAnalyze} disabled={isAnalyzing}
+                      className={`w-full py-2.5 rounded-xl bg-sky-600 text-white text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm shadow-sky-200 ${isAnalyzing ? 'opacity-60 cursor-not-allowed' : 'hover:bg-sky-700 active:scale-95 cursor-pointer'}`}>
+                      <Scissors className={`w-4 h-4 ${isAnalyzing ? 'animate-spin' : ''}`} />
+                      {isAnalyzing ? 'Analyzing...' : 'Analyze Sheet'}
                     </button>
                   ) : (
                     <button type="button" onClick={() => { setAnalyzed(false); setEntries([]); setImportError(''); }}

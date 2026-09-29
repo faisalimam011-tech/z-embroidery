@@ -26,20 +26,24 @@ export default async function handler(req, res) {
   const ctx = contextWorker ? `Primary worker context: "${contextWorker}".` : '';
   const year = new Date().getFullYear();
 
-  const prompt = `You are analyzing an embroidery factory stitch count sheet.
+  const prompt = `You are analyzing a handwritten embroidery factory stitch count sheet (typically paper with rows of date, stitch count, and worker name).
 ${workerList}
 ${ctx}
-Extract all stitch count entries from this image and return ONLY valid JSON:
+
+Extract ALL valid stitch count entries and return ONLY valid JSON in this exact format:
 {"entries":[{"workerName":"string","date":"YYYY-MM-DD","stitches":number,"confidence":number}]}
 
-Rules:
-- Indian number formatting: 4,05,019 means 405019 (commas are thousand separators, not decimals)
-- Match worker names to the known workers list above (fuzzy match is fine; use empty string if unrecognizable)
-- Normalize all dates to ISO 8601 format YYYY-MM-DD; if year is missing, assume ${year}
-- Skip table headers, column labels, totals, grand-totals, irrelevant text
-- stitches must be a positive integer (0 if unreadable)
-- confidence: 0.0 to 1.0 (set below 0.7 for any uncertain value; empty workerName → 0.3)
-- Return empty entries array if no valid rows found`;
+CRITICAL RULES:
+1. Indian number formatting — commas are thousand separators, NOT decimals:
+   4,05,019 → 405019 | 4,10,000 → 410000 | 3,02,589 → 302589 | 82,19,102 → 8219102
+   Spaces or no separators are also valid: "4 05 125" or "405125" → 405125
+2. Worker names: fuzzy-match against the known workers list (e.g. "Dilshd" → "Dilshad", "Dilshad." → "Dilshad"); use empty string only if completely unrecognizable
+3. Dates: normalize to YYYY-MM-DD; if year is 2-digit or missing, assume ${year}; Indian formats like DD/MM/YY, DD-MM-YY, DD.MM.YY are common
+4. Analyze TABLE STRUCTURE carefully — use column position to distinguish dates from stitch counts from serial numbers; do NOT treat dates or row numbers as stitches
+5. Skip: table headers, column labels, row totals, grand-totals, crossed-out/cancelled entries, and non-data text
+6. stitches: must be a positive integer; use 0 only if completely unreadable
+7. confidence: 0.0–1.0; set below 0.7 for any uncertain digit, ambiguous date, or fuzzy name match; set 0.3 for unrecognized worker names
+8. Return empty entries array if no valid stitch data found`;
 
   try {
     const oaResp = await fetch('https://api.openai.com/v1/chat/completions', {
