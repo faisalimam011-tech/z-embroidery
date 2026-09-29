@@ -56,7 +56,7 @@ function publicUrl(supabase, path) {
  * @param {Blob}   thumbBlob
  * @param {string} mime
  */
-export async function uploadDesignImage(supabase, workId, slotIndex, fullBlob, thumbBlob, mime) {
+export async function uploadDesignImage(supabase, workId, slotIndex, fullBlob, thumbBlob, mime, { upsert = true } = {}) {
   const extension = ext(mime);
   const fullPath = `full/${workId}/slot${slotIndex}.${extension}`;
   const thumbPath = `thumb/${workId}/slot${slotIndex}.${extension}`;
@@ -64,7 +64,7 @@ export async function uploadDesignImage(supabase, workId, slotIndex, fullBlob, t
   const uploadOpts = {
     contentType: mime,
     cacheControl: CACHE_YEAR,
-    upsert: true,
+    upsert,
   };
 
   const [fullResult, thumbResult] = await Promise.all([
@@ -78,6 +78,47 @@ export async function uploadDesignImage(supabase, workId, slotIndex, fullBlob, t
   return {
     fullUrl: publicUrl(supabase, fullPath),
     thumbUrl: publicUrl(supabase, thumbPath),
+  };
+}
+
+/**
+ * Migration-only upload: uses upsert:false so it never requires UPDATE policy.
+ * If the object already exists from a previous partial attempt, returns the
+ * existing public URL rather than failing.
+ */
+export async function migrateDesignImage(supabase, workId, slotIndex, fullBlob, thumbBlob, mime) {
+  const extension = ext(mime);
+  const fullPath = `full/${workId}/slot${slotIndex}.${extension}`;
+  const thumbPath = `thumb/${workId}/slot${slotIndex}.${extension}`;
+
+  const uploadOpts = { contentType: mime, cacheControl: CACHE_YEAR, upsert: false };
+
+  async function tryUpload(path, blob) {
+    const result = await supabase.storage.from(DESIGNS_BUCKET).upload(path, blob, uploadOpts);
+    if (!result.error) return { path, existed: false };
+    // 23505 = unique violation (object already exists at path)
+    const alreadyExists =
+      result.error.statusCode === '23505' ||
+      (result.error.message || '').toLowerCase().includes('already exist') ||
+      (result.error.message || '').toLowerCase().includes('duplicate') ||
+      result.error.error === 'Duplicate';
+    if (alreadyExists) return { path, existed: true };
+    throw Object.assign(
+      new Error(`Storage upload failed: ${result.error.message}`),
+      { storageError: true, code: result.error.statusCode, detail: result.error.message }
+    );
+  }
+
+  const [fullRes, thumbRes] = await Promise.all([
+    tryUpload(fullPath, fullBlob),
+    tryUpload(thumbPath, thumbBlob),
+  ]);
+
+  return {
+    fullUrl: publicUrl(supabase, fullPath),
+    thumbUrl: publicUrl(supabase, thumbPath),
+    fullExisted: fullRes.existed,
+    thumbExisted: thumbRes.existed,
   };
 }
 
