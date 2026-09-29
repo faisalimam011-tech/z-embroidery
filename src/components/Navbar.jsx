@@ -23,11 +23,15 @@ export default function Navbar({
   onBellClick,
   notifPermission = 'default',
   onOpenSearch,
+  layout = 'classic',
 }) {
+  const isGlass = layout === 'glass';
+  const isExecutive = layout === 'executive';
+
   return (
     <header
       style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 8px)' }}
-      className="bg-app-surface border-b border-app-border sticky top-0 z-30 transition-all"
+      className={`border-b border-app-border sticky top-0 z-30 transition-all ${isGlass ? 'ze-glass-header' : 'bg-app-surface'}${isExecutive ? ' border-b-2' : ''}`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Row 1: Brand & Utilities */}

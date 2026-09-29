@@ -44,6 +44,7 @@ import InsightsPage from './components/InsightsPage';
 import ExpenseReportPage from './components/ExpenseReportPage';
 import TrashPage from './components/TrashPage';
 import StorageOptimizePage from './components/StorageOptimizePage';
+import DesignStudioPage from './components/DesignStudioPage';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 
 import { 
@@ -57,7 +58,7 @@ import {
   getSheetConfig, saveSheetConfig,
   createBackupSnapshot
 } from './utils/storage';
-import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet, LayoutTemplate } from 'lucide-react';
 
 const THEMES = [
   { id: 'professional-blue', name: 'Professional Blue', desc: 'Clean & Corporate',  color: '#2563eb', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
@@ -428,6 +429,16 @@ export default function App() {
     localStorage.setItem('zemb-theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Design Layout — independent of theme, controls structure & spacing
+  const [designLayout, setDesignLayout] = useState(() => localStorage.getItem('zemb-layout') || 'classic');
+  const [previewLayout, setPreviewLayout] = useState(null);
+  const activeLayout = previewLayout ?? designLayout;
+
+  useEffect(() => {
+    localStorage.setItem('zemb-layout', designLayout);
+    document.documentElement.setAttribute('data-layout', activeLayout);
+  }, [designLayout, activeLayout]);
 
   // Filtered Data Sets based on Date Range
   const filteredWorkData = useMemo(() => {
@@ -987,6 +998,32 @@ export default function App() {
       {/* Global Processing Overlay — portals to document.body, above all UI */}
       <GlobalProcessingOverlay />
 
+      {/* Design Layout Preview Banner */}
+      {previewLayout && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[45] animate-slide-up">
+          <div className="bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3 px-4 py-2.5 max-w-[340px]">
+            <div className="flex flex-col min-w-0">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider leading-none mb-0.5">Previewing</span>
+              <span className="text-[13px] font-bold leading-tight truncate">
+                {({ classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro', glass: 'Glass' })[previewLayout] || previewLayout}
+              </span>
+            </div>
+            <div className="flex gap-2 ml-auto shrink-0">
+              <button
+                onClick={() => setPreviewLayout(null)}
+                className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-semibold active:scale-95 transition-all">
+                Cancel
+              </button>
+              <button
+                onClick={() => { setDesignLayout(previewLayout); setPreviewLayout(null); }}
+                className="px-3 py-1.5 rounded-xl bg-accent hover:opacity-90 text-white text-[11px] font-semibold active:scale-95 transition-all">
+                Keep Design
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Info Toast */}
       {toastMessage && (
         <div className="fixed top-4 right-4 z-[500] animate-in fade-in slide-in-from-top-4 duration-200">
@@ -1019,6 +1056,7 @@ export default function App() {
         onBellClick={handleBellClick}
         notifPermission={notifPermission}
         onOpenSearch={() => setIsSearchOpen(true)}
+        layout={activeLayout}
       />
 
       {/* Notification permission prompt */}
@@ -1134,6 +1172,7 @@ export default function App() {
           }}
           onExpenseCardClick={() => setActiveMainTab('expense')}
           onOpenInsights={() => setActiveMainTab('insights')}
+          layout={activeLayout}
         />
 
         {/* Dynamic Section based on selected Tab */}
@@ -1164,6 +1203,7 @@ export default function App() {
             onRepeatWork={handleRepeatWork}
             onOpenKhata={() => { setLedgerInitialClient(activeClientTab !== 'All' ? activeClientTab : clientList[0] || ''); setActiveMainTab('client-ledger'); }}
             onOpenDesignLibrary={() => setActiveMainTab('design-library')}
+            layout={activeLayout}
           />
         )}
 
@@ -1301,6 +1341,20 @@ export default function App() {
             clientPhotos={clientPhotos}
             onBack={() => setActiveMainTab('work')}
             onRefreshData={refresh}
+          />
+        )}
+
+        {activeMainTab === 'design-studio' && (
+          <DesignStudioPage
+            currentLayout={designLayout}
+            previewLayout={previewLayout}
+            onApply={(layoutId) => {
+              setDesignLayout(layoutId);
+              setPreviewLayout(null);
+              setActiveMainTab('work');
+            }}
+            onPreview={(layoutId) => setPreviewLayout(layoutId)}
+            onBack={() => setActiveMainTab('work')}
           />
         )}
       </main>
@@ -1563,6 +1617,7 @@ export default function App() {
         onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
         inProgressCount={inProgressCount}
         activeWorkers={activeWorkers}
+        layout={activeLayout}
       />
 
       {/* Add Labour Worker Modal */}
@@ -1759,19 +1814,40 @@ export default function App() {
               {/* APPEARANCE */}
               <div>
                 <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Appearance</p>
-                <button
-                  onClick={() => { setActionModalReason(null); setIsThemeOpen(true); }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                    <Palette className="w-4 h-4 text-accent" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[12px] font-medium text-t-primary block leading-tight">Change Theme</span>
-                    <span className="text-[11px] text-t-muted block">{THEMES.find(t => t.id === theme)?.name || 'Professional Blue'}</span>
-                  </div>
-                  <div className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.color || '#2563eb' }} />
-                </button>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => { setActionModalReason(null); setIsThemeOpen(true); }}
+                    className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <Palette className="w-4 h-4 text-accent" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[12px] font-medium text-t-primary block leading-tight">Change Theme</span>
+                      <span className="text-[11px] text-t-muted block">{THEMES.find(t => t.id === theme)?.name || 'Professional Blue'}</span>
+                    </div>
+                    <div className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.color || '#2563eb' }} />
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setActiveMainTab('design-studio'); }}
+                    className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
+                      <LayoutTemplate className="w-4 h-4 text-accent" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[12px] font-medium text-t-primary block leading-tight">Design Studio</span>
+                      <span className="text-[11px] text-t-muted block">
+                        {({ classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro', glass: 'Glass' })[designLayout] || 'Classic'} layout
+                      </span>
+                    </div>
+                    <div className="flex gap-0.5 shrink-0">
+                      {['accent', 'emerald', 'rose'].map((c, i) => (
+                        <div key={i} className={`w-2 h-2 rounded-full ${i===0?'bg-accent':i===1?'bg-emerald-500':'bg-rose-500'}`} />
+                      ))}
+                    </div>
+                  </button>
+                </div>
               </div>
 
               {/* SYSTEM */}

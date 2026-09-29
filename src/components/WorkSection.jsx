@@ -65,6 +65,7 @@ export default function WorkSection({
   onRepeatWork,
   onOpenKhata,
   onOpenDesignLibrary,
+  layout = 'classic',
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   // Settlement filter: 'unsettled' (default) | 'settled' | 'all'
@@ -788,7 +789,7 @@ export default function WorkSection({
           </div>
 
           {/* Mobile Card View (Optimized for iPhone / touch screens) */}
-          <div className="lg:hidden space-y-3">
+          <div className={`lg:hidden ${layout === 'compact' ? 'space-y-1' : layout === 'modern' ? 'space-y-4' : 'space-y-3'}`}>
             {filteredItems.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">
                 <p className="font-semibold text-slate-700">No work orders found ({activeClientTab} - {settlementView})</p>
@@ -802,12 +803,27 @@ export default function WorkSection({
                 const altStyle = isNormal && isEvenCard
                   ? { backgroundColor: 'var(--work-card-alt-bg)', borderColor: 'var(--work-card-alt-border)' }
                   : undefined;
+
+                const isGlass = layout === 'glass';
+                const isCompact = layout === 'compact';
+                const isExecutive = layout === 'executive';
+
+                const cardPadding = isCompact ? 'p-2.5' : layout === 'modern' ? 'p-5' : 'p-4';
+                const cardGlass = isGlass && !isHighlighted && !item.settled && item.status !== 'In Progress' ? 'ze-glass' : '';
+                const execBorderLeft = isExecutive ? '3px solid var(--accent)' : undefined;
+
                 return (
                 <div
                   key={item.id}
                   data-order-id={item.id}
-                  style={{ scrollMarginTop: 80, ...altStyle }}
-                  className={`rounded-2xl p-4 border transition-all duration-300 shadow-[0_2px_8px_rgba(15,23,42,0.05)] ${
+                  style={{
+                    scrollMarginTop: 80,
+                    borderRadius: 'var(--card-radius)',
+                    boxShadow: isHighlighted ? undefined : 'var(--card-shadow)',
+                    borderLeft: execBorderLeft,
+                    ...altStyle
+                  }}
+                  className={`border transition-all duration-300 ${cardPadding} ze-layout-transition ${cardGlass} ${
                     isHighlighted
                       ? 'bg-app-surface border-accent ring-2 ring-accent/30 shadow-md shadow-accent/10'
                       : item.settled
@@ -818,12 +834,12 @@ export default function WorkSection({
                   }`}
                 >
                   {/* Header: Client, Photo Thumbnail & Badges */}
-                  <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className={`flex items-start justify-between gap-2 ${isCompact ? 'mb-1' : 'mb-2'}`}>
                     <div className="flex items-center gap-2.5 min-w-0">
                       <DesignThumbnail
                         src={item.imageUrl}
                         alt="Design"
-                        className="w-12 h-12 rounded-xl border-2 border-accent-soft shadow-2xs active:scale-95 transition-transform"
+                        className={`${layout === 'compact' ? 'w-9 h-9' : layout === 'modern' ? 'w-14 h-14' : 'w-12 h-12'} rounded-xl border-2 border-accent-soft shadow-2xs active:scale-95 transition-transform`}
                         onClick={item.imageUrl ? () => openPreview(item) : undefined}
                       />
                       <div className="min-w-0">
@@ -875,7 +891,7 @@ export default function WorkSection({
                   </div>
 
                   {/* Stats Grid */}
-                  <div className="grid grid-cols-3 gap-2 py-2.5 my-2 border-y border-slate-100 text-xs">
+                  <div className={`grid grid-cols-3 gap-2 ${layout === 'compact' ? 'py-1.5 my-1' : 'py-2.5 my-2'} border-y border-slate-100 text-xs`}>
                     <div>
                       <span className="text-t-muted block text-[10px] uppercase font-medium">Pieces</span>
                       <span className="font-semibold text-t-secondary">{item.pieces} pcs</span>
@@ -921,7 +937,7 @@ export default function WorkSection({
                   )}
 
                   {/* Mobile Actions: Checkbox (settlement mode) + Edit + Delete */}
-                  <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                  <div className={`flex items-center gap-2 ${layout === 'compact' ? 'pt-0.5' : 'pt-1'} border-t border-slate-100`}>
                     {/* Checkbox at bottom-left for settlement mode */}
                     {checkboxMode && !item.settled && canOrderBeSettled(item) && (
                       <WorkCheckbox

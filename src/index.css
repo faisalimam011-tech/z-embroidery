@@ -341,6 +341,96 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* ============================================================
+   DESIGN LAYOUT TOKENS
+   Independent of theme — controls structure, spacing, radius, density.
+   Applied via [data-layout] on <html> alongside [data-theme].
+   ============================================================ */
+
+:root {
+  /* Classic defaults — current production look */
+  --card-radius:    1rem;         /* 16px  rounded-2xl */
+  --card-shadow:    0 2px 8px rgba(15,23,42,0.05);
+  --section-gap:    0.75rem;      /* 12px  space-y-3 */
+  --thumb-size:     3rem;         /* 48px  w-12 */
+  --nav-blur:       0px;
+  --surface-blur:   0px;
+}
+
+[data-layout="classic"] {
+  --card-radius:    1rem;
+  --card-shadow:    0 2px 8px rgba(15,23,42,0.05);
+  --section-gap:    0.75rem;
+  --thumb-size:     3rem;
+  --nav-blur:       0px;
+  --surface-blur:   0px;
+}
+
+[data-layout="modern"] {
+  --card-radius:    1.25rem;      /* 20px — more rounded */
+  --card-shadow:    0 4px 20px rgba(15,23,42,0.08);
+  --section-gap:    1rem;         /* more breathing room */
+  --thumb-size:     3.5rem;       /* 56px — larger thumbnails */
+  --nav-blur:       0px;
+  --surface-blur:   0px;
+}
+
+[data-layout="executive"] {
+  --card-radius:    0.625rem;     /* 10px — structured, business-like */
+  --card-shadow:    0 1px 3px rgba(15,23,42,0.06);
+  --section-gap:    0.5rem;
+  --thumb-size:     2.75rem;      /* 44px */
+  --nav-blur:       0px;
+  --surface-blur:   0px;
+}
+
+[data-layout="compact"] {
+  --card-radius:    0.5rem;       /* 8px — tight, dense */
+  --card-shadow:    none;
+  --section-gap:    0.25rem;      /* 4px — max density */
+  --thumb-size:     2.25rem;      /* 36px — small thumbnails */
+  --nav-blur:       0px;
+  --surface-blur:   0px;
+}
+
+[data-layout="glass"] {
+  --card-radius:    1.25rem;
+  --card-shadow:    0 8px 32px rgba(15,23,42,0.12);
+  --section-gap:    0.875rem;
+  --thumb-size:     3rem;
+  --nav-blur:       16px;
+  --surface-blur:   10px;
+}
+
+/* ── Glass surface helper — add class ze-glass to elements ── */
+.ze-glass {
+  background: color-mix(in srgb, var(--app-surface) 78%, transparent) !important;
+  backdrop-filter: blur(var(--surface-blur));
+  -webkit-backdrop-filter: blur(var(--surface-blur));
+  border-color: color-mix(in srgb, var(--app-border) 70%, transparent) !important;
+}
+
+/* Glass nav — applied to bottom nav bar */
+.ze-glass-nav {
+  background: color-mix(in srgb, var(--app-surface) 82%, transparent) !important;
+  backdrop-filter: blur(var(--nav-blur));
+  -webkit-backdrop-filter: blur(var(--nav-blur));
+}
+
+/* Glass header */
+.ze-glass-header {
+  background: color-mix(in srgb, var(--app-surface) 85%, transparent) !important;
+  backdrop-filter: blur(var(--nav-blur));
+  -webkit-backdrop-filter: blur(var(--nav-blur));
+}
+
+/* Layout-aware smooth transition (respects prefers-reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  .ze-layout-transition {
+    transition: border-radius 0.2s ease, box-shadow 0.2s ease;
+  }
+}
+
+/* ============================================================
    WORK LIST — ALTERNATE CARD TINT
    Derived dynamically from current theme --accent + --app-surface.
    color-mix() resolves var() at the element's own computed values,
