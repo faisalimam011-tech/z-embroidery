@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Search, X, Scissors, Image, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X, Scissors, Image } from 'lucide-react';
 import { getThumbUrl } from '../utils/supabaseStorage';
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -34,12 +34,6 @@ function buildMetaLine(w) {
   return parts.join(' • ');
 }
 
-function buildTotalLine(w) {
-  const p = Number(w.pieces || 0);
-  const r = Number(w.price || 0);
-  if (p && r) return `Total ₹${(p * r).toLocaleString('en-IN')}`;
-  return null;
-}
 
 export default function DesignLibraryPage({
   workData = [],
@@ -363,23 +357,6 @@ export default function DesignLibraryPage({
                           <p className="text-white/65 text-[11px] mt-0.5 leading-relaxed">
                             {buildMetaLine(preview.work)}
                           </p>
-                        )}
-                        {/* Total */}
-                        {buildTotalLine(preview.work) && (
-                          <p className="text-white/45 text-[10px] font-medium mt-0.5">
-                            {buildTotalLine(preview.work)}
-                          </p>
-                        )}
-                        {/* View Order — tiny, clearly labeled, deliberate action only */}
-                        {onNavigateToOrder && (
-                          <button
-                            type="button"
-                            className="mt-1.5 flex items-center gap-1 text-[10px] text-white/35 hover:text-white/65 font-medium transition-colors cursor-pointer"
-                            onClick={e => { e.stopPropagation(); closePreview(); onNavigateToOrder(preview.work.id); onBack(); }}
-                          >
-                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                            View Order
-                          </button>
                         )}
                       </div>
                       {/* Counter — bottom-right */}

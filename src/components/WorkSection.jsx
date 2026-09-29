@@ -43,6 +43,7 @@ export default function WorkSection({
   paymentData = [],
   onAddWork,
   onEditWork,
+  onOpenDesignEdit = null,
   onSettle,
   onUnsettle,
   onDeleteWork,
@@ -840,7 +841,11 @@ export default function WorkSection({
                         src={item.imageUrl}
                         alt="Design"
                         className={`${layout === 'compact' ? 'w-9 h-9' : layout === 'modern' ? 'w-14 h-14' : 'w-12 h-12'} rounded-xl border-2 border-accent-soft shadow-2xs active:scale-95 transition-transform`}
-                        onClick={item.imageUrl ? () => openPreview(item) : undefined}
+                        onClick={item.imageUrl
+                          ? () => openPreview(item)
+                          : onOpenDesignEdit
+                            ? () => onOpenDesignEdit(item)
+                            : undefined}
                       />
                       <div className="min-w-0">
                         <div>
@@ -1487,10 +1492,6 @@ export default function WorkSection({
                 <span className="text-slate-500">•</span>
                 <span className="text-slate-300">
                   ₹<strong className="text-white">{previewImage.price}</strong> / pc
-                </span>
-                <span className="text-slate-500">•</span>
-                <span className="text-indigo-400 font-bold">
-                  Total: ₹{(previewImage.totalPrice || (previewImage.pieces * previewImage.price) || 0).toLocaleString('en-IN')}
                 </span>
               </div>
 

@@ -15,7 +15,8 @@ export default function WorkModal({
   editingItem,
   repeatValues = null,
   defaultClient = 'Munna Bhai',
-  clientList = CLIENT_LIST
+  clientList = CLIENT_LIST,
+  scrollToDesign = false,
 }) {
   const today = new Date().toISOString().slice(0, 10);
 
@@ -49,6 +50,7 @@ export default function WorkModal({
 
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  const designSectionRef = useRef(null);
 
   useEffect(() => {
     setIsSubmitting(false);
@@ -128,6 +130,14 @@ export default function WorkModal({
     }
     setErrors({});
   }, [editingItem, repeatValues, defaultClient, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !scrollToDesign) return;
+    const timer = setTimeout(() => {
+      designSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [isOpen, scrollToDesign]);
 
   const handleImageSelect = async (e) => {
     const file = e.target.files?.[0];
@@ -593,7 +603,7 @@ export default function WorkModal({
           </div>
 
           {/* Change 9.2, 9.3, 9.4: Photos Section with 3 photo options, flex-wrap buttons, & popup lightbox */}
-          <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200">
+          <div ref={designSectionRef} className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200">
             {/* Hidden File Inputs */}
             <input 
               type="file" 

@@ -200,6 +200,7 @@ export default function App() {
   const [isWorkModalOpen, setIsWorkModalOpen] = useState(false);
   const [editingWorkItem, setEditingWorkItem] = useState(null);
   const [defaultClientForModal, setDefaultClientForModal] = useState('Munna Bhai');
+  const [workModalScrollToDesign, setWorkModalScrollToDesign] = useState(false);
 
   // Payment Modal
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -333,6 +334,14 @@ export default function App() {
   const handleNavigateToOrder = (orderId) => {
     const order = workData.find(w => String(w.id) === String(orderId));
     if (!order) return;
+
+    // Clear date filter if it would exclude the target order
+    if (dateRange.startDate || dateRange.endDate) {
+      const outOfRange =
+        (dateRange.startDate && order.date < dateRange.startDate) ||
+        (dateRange.endDate && order.date > dateRange.endDate);
+      if (outOfRange) setDateRange({ startDate: '', endDate: '' });
+    }
 
     // Switch to work tab
     if (activeMainTab !== 'work') setActiveMainTab('work');
@@ -683,6 +692,7 @@ export default function App() {
     setIsWorkModalOpen(true);
   };
   const handleOpenEditWork = item => { setEditingWorkItem(item); setIsWorkModalOpen(true); };
+  const handleOpenEditWorkDesign = item => { setEditingWorkItem(item); setWorkModalScrollToDesign(true); setIsWorkModalOpen(true); };
   const handleSaveWork = item => {
     // Use the freshest copy from workData as `previous` — intermediate saves (thumbnail, status)
     // update the DB's updated_at, making editingWorkItem stale and causing false conflict errors.
@@ -1183,6 +1193,7 @@ export default function App() {
             clientList={clientList}
             onAddWork={handleOpenAddWork}
             onEditWork={handleOpenEditWork}
+            onOpenDesignEdit={handleOpenEditWorkDesign}
             onSettle={handleSettle}
             onUnsettle={handleUnsettle}
             onDeleteWork={handleDeleteWork}
@@ -1362,13 +1373,14 @@ export default function App() {
       {/* Modals */}
       <WorkModal
         isOpen={isWorkModalOpen}
-        onClose={() => { setIsWorkModalOpen(false); setRepeatWorkValues(null); }}
+        onClose={() => { setIsWorkModalOpen(false); setRepeatWorkValues(null); setWorkModalScrollToDesign(false); }}
         onSave={handleSaveWork}
         onSetThumbnail={handleSetWorkThumbnail}
         editingItem={editingWorkItem}
         repeatValues={repeatWorkValues}
         defaultClient={defaultClientForModal}
         clientList={clientList}
+        scrollToDesign={workModalScrollToDesign}
       />
 
       <PaymentModal
