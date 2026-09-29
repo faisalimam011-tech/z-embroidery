@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Search, X, Scissors, Image, ExternalLink } from 'lucide-react';
+import { getThumbUrl } from '../utils/supabaseStorage';
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -180,9 +181,10 @@ export default function DesignLibraryPage({
                   <div className="w-full aspect-square bg-app-bg relative">
                     {item.imageUrl ? (
                       <img
-                        src={item.imageUrl}
+                        src={getThumbUrl(item.imageUrl)}
                         alt={designLabel || w.clientName}
                         className="w-full h-full object-cover"
+                        loading="lazy"
                         onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex'; }}
                       />
                     ) : null}

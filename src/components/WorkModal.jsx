@@ -3,6 +3,9 @@ import { X, Calculator, AlertCircle, Check, Camera, Image as ImageIcon, Trash2, 
 import { STATUS_OPTIONS } from './StatusBadge';
 import { CLIENT_LIST } from '../utils/sampleData';
 import { compressImage } from '../utils/imageHelper';
+import { optimizeForUpload } from '../utils/imageOptimizer';
+import { uploadDesignImage } from '../utils/supabaseStorage';
+import { getSupabaseClient } from '../utils/supabaseClient';
 
 export default function WorkModal({
   isOpen,
@@ -132,19 +135,31 @@ export default function WorkModal({
     setImageError('');
     setImageProcessing(true);
     try {
-      const compressed = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
+      const workId = editingItem?.id || `work-${draftId}`;
+      const supabase = getSupabaseClient();
+
+      let imageUrl;
+      if (supabase) {
+        const { fullBlob, thumbBlob, mime } = await optimizeForUpload(file);
+        const { fullUrl } = await uploadDesignImage(supabase, workId, targetSlot, fullBlob, thumbBlob, mime);
+        imageUrl = fullUrl;
+      } else {
+        // No storage bucket configured — fall back to base64 so the form still works
+        imageUrl = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
+      }
+
       setImageUrls(prev => {
         const next = [...prev];
         if (targetSlot < next.length) {
-          next[targetSlot] = compressed;
+          next[targetSlot] = imageUrl;
         } else {
-          next.push(compressed);
+          next.push(imageUrl);
         }
         return next.slice(0, 3);
       });
     } catch (err) {
-      console.error('Error compressing image:', err);
-      setImageError(err.message || 'Failed to process image');
+      console.error('Error processing image:', err);
+      setImageError(err.message || 'Failed to process image. Please try again.');
     } finally {
       setImageProcessing(false);
       if (e.target) e.target.value = '';
@@ -604,7 +619,7 @@ export default function WorkModal({
             {imageProcessing && (
               <div className="py-4 my-2 flex flex-col items-center justify-center gap-2 bg-white rounded-xl border border-indigo-200 text-indigo-600">
                 <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-                <span className="text-xs font-semibold">Compressing & optimizing photo...</span>
+                <span className="text-xs font-semibold">Optimizing & uploading photo...</span>
               </div>
             )}
 

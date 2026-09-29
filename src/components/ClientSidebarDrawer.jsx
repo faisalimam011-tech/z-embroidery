@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   X, Users, User, ChevronDown,
-  Pencil, Power, AlertCircle, Phone, Trash2
+  Pencil, Power, AlertCircle, Phone, Trash2, HardDrive
 } from 'lucide-react';
 import { billedAmount } from '../utils/dataIntegrity';
 
@@ -18,6 +18,7 @@ export default function ClientSidebarDrawer({
   paymentData = [],
   workers = [],
   onOpenTrash,
+  onOpenStorageOptimize,
   onAddWorker,
   onAddStitch,
   onToggleWorker,
@@ -181,6 +182,18 @@ export default function ClientSidebarDrawer({
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 Recently Deleted
+              </button>
+            )}
+
+            {/* Storage Optimization quick link */}
+            {onOpenStorageOptimize && (
+              <button
+                type="button"
+                onClick={() => { onOpenStorageOptimize(); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <HardDrive className="w-3.5 h-3.5 shrink-0" />
+                Storage Optimization
               </button>
             )}
 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, UserPlus, Users, AlertCircle, Trash2, Edit2, Camera, ImageOff, User } from 'lucide-react';
 import { compressImage } from '../utils/imageHelper';
+import { uploadClientPhoto } from '../utils/supabaseStorage';
+import { getSupabaseClient } from '../utils/supabaseClient';
 import ImageCropModal from './ImageCropModal';
 
 export default function ClientModal({
@@ -66,10 +68,22 @@ export default function ClientModal({
       }
     }
 
-    const payload = { name: trimmedName, phone: phone.trim(), notes: notes.trim(), photo };
-
     setSaving(true);
     try {
+      // If the photo is a fresh base64 data URL (just cropped), upload it to Storage
+      let resolvedPhoto = photo;
+      if (photo && photo.startsWith('data:') && getSupabaseClient()) {
+        try {
+          const supabase = getSupabaseClient();
+          const resp = await fetch(photo);
+          const blob = await resp.blob();
+          resolvedPhoto = await uploadClientPhoto(supabase, trimmedName, blob, blob.type || 'image/jpeg');
+        } catch {
+          // Upload failed — keep the base64 as fallback rather than block the save
+        }
+      }
+
+      const payload = { name: trimmedName, phone: phone.trim(), notes: notes.trim(), photo: resolvedPhoto };
       const ok = isEditMode ? await onUpdate(editClient.name, payload) : await onAdd(payload);
       if (ok === false) return;
       onClose();

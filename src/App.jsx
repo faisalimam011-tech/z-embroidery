@@ -43,6 +43,7 @@ import DesignLibraryPage from './components/DesignLibraryPage';
 import InsightsPage from './components/InsightsPage';
 import ExpenseReportPage from './components/ExpenseReportPage';
 import TrashPage from './components/TrashPage';
+import StorageOptimizePage from './components/StorageOptimizePage';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 
 import { 
@@ -971,6 +972,7 @@ export default function App() {
         paymentData={paymentData}
         workers={workers}
         onOpenTrash={() => { setIsSidebarOpen(false); setActiveMainTab('trash'); }}
+        onOpenStorageOptimize={() => { setIsSidebarOpen(false); setActiveMainTab('storage-optimize'); }}
         onAddWorker={() => { setIsSidebarOpen(false); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
         onAddStitch={() => { setIsSidebarOpen(false); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
         onToggleWorker={toggleWorkerActive}
@@ -1205,6 +1207,15 @@ export default function App() {
             onFetchTrashed={handleFetchTrashed}
             onRestore={handleRestoreItem}
             onPermanentDelete={handlePermanentDelete}
+          />
+        )}
+
+        {activeMainTab === 'storage-optimize' && (
+          <StorageOptimizePage
+            workData={workData}
+            clientPhotos={clientPhotos}
+            onBack={() => setActiveMainTab('work')}
+            onRefreshData={refresh}
           />
         )}
       </main>
