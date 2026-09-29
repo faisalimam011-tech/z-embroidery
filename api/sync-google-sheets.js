@@ -231,7 +231,7 @@ export default async function handler(req, res) {
     const TAB_DEFS = {
       'Clients': {
         headers: ['Client Name', 'Photo URL', 'Created At'],
-        rows: clients.map(r => [r.name, r.photo_url || '', r.created_at || '']),
+        rows: clients.map(r => [r.name, r.photo_url?.startsWith('data:') ? '[base64 image — not stored in sheet]' : (r.photo_url || ''), r.created_at || '']),
       },
       'Work Orders': {
         headers: [
@@ -352,9 +352,13 @@ export default async function handler(req, res) {
     const clearRanges = MANAGED_SHEETS.map(t => `'${t}'!A1:Z10000`);
     await valuesBatchClear(token, SHEET_ID, clearRanges);
 
+    // Sanitize every cell — enforce Google Sheets 50k char/cell limit globally
+    const sanitizeRow = row => row.map(v =>
+      typeof v === 'string' && v.length > 48000 ? v.slice(0, 48000) + '…' : v
+    );
     const valueUpdates = Object.entries(TAB_DEFS).map(([tabName, def]) => ({
       range: `'${tabName}'!A1`,
-      values: [def.headers, ...def.rows],
+      values: [def.headers, ...def.rows.map(sanitizeRow)],
     }));
     await valuesBatchUpdate(token, SHEET_ID, valueUpdates);
 
