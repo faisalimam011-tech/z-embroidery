@@ -139,12 +139,20 @@ export default function WorkModal({
       const supabase = getSupabaseClient();
 
       let imageUrl;
+      let storageOk = false;
       if (supabase) {
-        const { fullBlob, thumbBlob, mime } = await optimizeForUpload(file);
-        const { fullUrl } = await uploadDesignImage(supabase, workId, targetSlot, fullBlob, thumbBlob, mime);
-        imageUrl = fullUrl;
-      } else {
-        // No storage bucket configured — fall back to base64 so the form still works
+        try {
+          const { fullBlob, thumbBlob, mime } = await optimizeForUpload(file);
+          const { fullUrl } = await uploadDesignImage(supabase, workId, targetSlot, fullBlob, thumbBlob, mime);
+          imageUrl = fullUrl;
+          storageOk = true;
+        } catch (storageErr) {
+          // Bucket not found, RLS policy, or other Storage issue — fall through to base64
+          console.warn('[WorkModal] Storage upload failed, using base64 fallback:', storageErr.message);
+        }
+      }
+      if (!storageOk) {
+        // Supabase not configured, or Storage bucket unavailable — compress and store as base64
         imageUrl = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
       }
 
