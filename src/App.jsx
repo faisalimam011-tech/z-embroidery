@@ -627,7 +627,12 @@ export default function App() {
     setIsWorkModalOpen(true);
   };
   const handleOpenEditWork = item => { setEditingWorkItem(item); setIsWorkModalOpen(true); };
-  const handleSaveWork = item => runMutation(db => db.save('work', item, editingWorkItem), 'Work order saved.', editingWorkItem ? 'Updating Work' : 'Adding Work');
+  const handleSaveWork = item => {
+    // Use the freshest copy from workData as `previous` — intermediate saves (thumbnail, status)
+    // update the DB's updated_at, making editingWorkItem stale and causing false conflict errors.
+    const previous = editingWorkItem ? (workData.find(w => w.id === item.id) ?? editingWorkItem) : null;
+    return runMutation(db => db.save('work', item, previous), 'Work order saved.', editingWorkItem ? 'Updating Work' : 'Adding Work');
+  };
   const handleSetWorkThumbnail = (orderId, thumbIdx, imageUrls) => {
     const currentItem = workData.find(w => w.id === orderId);
     if (!currentItem) return;
