@@ -1,12 +1,22 @@
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 // base64 of a 2.5MB JPEG ≈ 3.3MB string; keep comfortably under Vercel's 4.5MB limit
 const MAX_BASE64_LEN = 4_000_000;
 
 export default async function handler(req, res) {
+  // Read env var inside handler so warm function instances always see the current value
+  const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+
+  // Safe diagnostic: GET /api/analyze-stitch-sheet → never logs key value
+  if (req.method === 'GET') {
+    const configured = !!OPENAI_API_KEY;
+    console.log(`[analyze-stitch-sheet] OPENAI_API_KEY configured: ${configured}`);
+    return res.status(200).json({ configured, env: Object.keys(process.env).filter(k => k.includes('OPENAI')).map(k => k) });
+  }
+
   if (req.method !== 'POST') return res.status(405).end('Method Not Allowed');
 
   if (!OPENAI_API_KEY) {
+    console.error('[analyze-stitch-sheet] OPENAI_API_KEY is not set in this environment.');
     return res.status(503).json({ error: 'Image analysis is not configured. Add OPENAI_API_KEY to Vercel environment variables.' });
   }
 
