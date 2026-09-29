@@ -117,6 +117,13 @@ function unpackImages(notes, legacyImageUrl) {
   return { cleanNotes, imageUrls: imgs, thumbnailIndex: thumbIdx };
 }
 
+// Google Sheets cell hard limit is 50,000 chars; stay safely under it
+function cap(val, limit = 48000) {
+  if (val == null) return '';
+  const s = String(val);
+  return s.length > limit ? s.slice(0, limit) + '…[truncated]' : s;
+}
+
 function describeImages(imageUrls, thumbnailIndex) {
   if (!imageUrls.length) return { count: 0, type: '', urlsSummary: '', coverIndex: '' };
   const hasBase64 = imageUrls.some(u => u.startsWith('data:'));
@@ -126,7 +133,7 @@ function describeImages(imageUrls, thumbnailIndex) {
     type: hasBase64 ? (imageUrls.every(u => u.startsWith('data:')) ? 'base64' : 'mixed') : 'storage',
     urlsSummary: hasBase64
       ? `${imageUrls.length} image(s) compressed — base64 in notes field`
-      : storageUrls,
+      : cap(storageUrls),
     coverIndex: thumbnailIndex,
   };
 }
@@ -247,7 +254,7 @@ export default async function handler(req, res) {
             r.design_number || '', r.comp_design_number || '',
             r.completed_pieces ?? '',
             imgs.count, imgs.type, imgs.urlsSummary, imgs.coverIndex,
-            cleanNotes, r.updated_at || '',
+            cap(cleanNotes), r.updated_at || '',
           ];
         }),
       },
@@ -255,7 +262,7 @@ export default async function handler(req, res) {
         headers: ['Payment ID', 'Client Name', 'Date', 'Amount (INR)', 'Payment Mode', 'Notes', 'Updated At'],
         rows: activePay.map(r => [
           r.id, r.client_name, r.date, r.amount || 0,
-          r.payment_mode || 'Cash', r.notes || '', r.updated_at || '',
+          r.payment_mode || 'Cash', cap(r.notes), r.updated_at || '',
         ]),
       },
       'Labour Workers': {
@@ -271,19 +278,19 @@ export default async function handler(req, res) {
         headers: ['Record ID', 'Worker Name', 'Date', 'Amount (INR)', 'Details/Reason', 'Settled', 'Settlement Date', 'Updated At'],
         rows: kharchaEntries.map(r => {
           const { cleanDetails, isSettled } = parseLabourEntry(r);
-          return [r.id, r.labour_name, r.date, r.kharcha || 0, cleanDetails, isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
+          return [r.id, r.labour_name, r.date, r.kharcha || 0, cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
         }),
       },
       'Attendance': {
         headers: ['Record ID', 'Worker Name', 'Date', 'Absence Type', 'Reason', 'Settled', 'Settlement Date', 'Updated At'],
         rows: attendanceEntries.map(r => {
           const { isHalfDay, cleanDetails, isSettled } = parseLabourEntry(r);
-          return [r.id, r.labour_name, r.date, isHalfDay ? 'Half Day' : 'Full Day', cleanDetails, isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
+          return [r.id, r.labour_name, r.date, isHalfDay ? 'Half Day' : 'Full Day', cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
         }),
       },
       'Labour Stitch': {
         headers: ['Record ID', 'Worker Name', 'Date', 'Stitch Count', 'Notes/Reason', 'Updated At'],
-        rows: stitchRecords.map(r => [r.id, r.labour_name, r.date, r.stitch_count || 0, r.reason || '', r.updated_at || '']),
+        rows: stitchRecords.map(r => [r.id, r.labour_name, r.date, r.stitch_count || 0, cap(r.reason), r.updated_at || '']),
       },
       'Labour Settlements': {
         headers: ['Settlement ID', 'Worker Name', 'Settlement Date', 'Salary (INR)', 'Total Kharcha (INR)', 'Absent Deduction (INR)', 'Net Paid (INR)', 'Kharcha Entry Count', 'Absent Entry Count', 'Created At'],
