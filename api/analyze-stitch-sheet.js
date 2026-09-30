@@ -102,10 +102,19 @@ CRITICAL RULES:
 
     if (!oaResp.ok) {
       const errData = await oaResp.json().catch(() => ({}));
+      const oeCode = errData?.error?.code || '';
+      const oeMsg = String(errData?.error?.message || '').slice(0, 300);
       // Log full error server-side only — key is never logged
-      console.error('[analyze-stitch-sheet] OpenAI HTTP error:', oaResp.status, JSON.stringify(errData?.error || {}));
+      console.error('[analyze-stitch-sheet] OpenAI HTTP error:', oaResp.status, `code=${oeCode}`, oeMsg);
       const { code, msg } = safeOpenAICode(oaResp.status, errData);
-      return res.status(502).json({ success: false, code, error: msg, openaiStatus: oaResp.status });
+      return res.status(502).json({
+        success: false,
+        code,
+        error: msg,
+        openaiStatus: oaResp.status,
+        openaiCode: oeCode || null,
+        openaiMessage: oeMsg || null,
+      });
     }
 
     const oaData = await oaResp.json();
