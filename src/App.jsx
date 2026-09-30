@@ -791,7 +791,11 @@ export default function App() {
         body: JSON.stringify({ imageBase64, mimeType, workers: activeWorkers.map(w => w.name), contextWorker }),
       });
       const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Image analysis failed.');
+      if (!resp.ok) {
+        // Use the structured error code for a more useful message
+        const msg = data.error || 'Image analysis failed. Please try again.';
+        throw new Error(msg);
+      }
       showSuccess('Analysis Complete', `${data.entries?.length || 0} entries detected.`);
       return data.entries || [];
     } catch (err) {
