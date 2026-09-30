@@ -5,7 +5,6 @@
     { "path": "/api/cron/daily-backup", "schedule": "0 18 * * *" }
   ],
   "functions": {
-    "api/analyze-stitch-sheet.js": { "maxDuration": 30 },
     "api/sync-google-sheets.js": { "maxDuration": 60 },
     "api/cron/daily-backup.js": { "maxDuration": 60 },
     "api/backup-status.js": { "maxDuration": 15 }
