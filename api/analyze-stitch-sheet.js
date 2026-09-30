@@ -2,11 +2,13 @@ const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 // base64 of a 2.5MB JPEG ≈ 3.3MB string; keep comfortably under Vercel's 4.5MB limit
 const MAX_BASE64_LEN = 4_000_000;
 
+const QUOTA_CODES = new Set(['insufficient_quota', 'credit_balance_exhausted', 'billing_hard_limit_reached']);
+
 function safeOpenAICode(status, errData) {
   const code = errData?.error?.code || '';
   if (status === 401) return { code: 'OPENAI_AUTH', msg: 'AI service authentication failed. Please check the OPENAI_API_KEY in Vercel environment variables.' };
   if (status === 429) {
-    if (code === 'insufficient_quota') return { code: 'OPENAI_QUOTA', msg: 'OpenAI account quota is exhausted. Check billing at platform.openai.com.' };
+    if (QUOTA_CODES.has(code)) return { code: 'OPENAI_QUOTA', msg: 'OpenAI account has no credits remaining. Add credits at platform.openai.com/settings/organization/billing/' };
     return { code: 'OPENAI_RATE_LIMIT', msg: 'AI service is rate-limited. Please wait a moment and try again.' };
   }
   if (status === 400) return { code: 'OPENAI_BAD_REQUEST', msg: `AI rejected the request (400): ${errData?.error?.message || 'invalid request'}.` };
