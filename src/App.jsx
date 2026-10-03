@@ -578,6 +578,7 @@ export default function App() {
         .from('worker_idle_sessions')
         .select('*')
         .eq('business_date', today)
+        .is('deleted_at', null)
         .order('idle_start', { ascending: true });
       if (data) setIdleSessions(data.map(fromDbIdleSession));
     } catch (_) {}
@@ -689,7 +690,11 @@ export default function App() {
             return [...without, fromDbIdleSession(payload.new)];
           });
         } else if (payload.eventType === 'UPDATE' && payload.new?.business_date === today) {
-          setIdleSessions(prev => prev.map(s => s.id === payload.new.id ? fromDbIdleSession(payload.new) : s));
+          if (payload.new.deleted_at) {
+            setIdleSessions(prev => prev.filter(s => s.id !== payload.new.id));
+          } else {
+            setIdleSessions(prev => prev.map(s => s.id === payload.new.id ? fromDbIdleSession(payload.new) : s));
+          }
         } else if (payload.eventType === 'DELETE') {
           setIdleSessions(prev => prev.filter(s => s.id !== payload.old.id));
         }
@@ -1003,6 +1008,17 @@ export default function App() {
     }
     setIsEditIdleOpen(false);
     setEditingIdleSession(null);
+  };
+
+  const handleDeleteIdleSession = async (id) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const now = new Date().toISOString();
+    await supabase
+      .from('worker_idle_sessions')
+      .update({ deleted_at: now, updated_at: now })
+      .eq('id', id);
+    setIdleSessions(prev => prev.filter(s => s.id !== id));
   };
 
   // IDLE Labour Tracking handlers
@@ -1454,6 +1470,7 @@ export default function App() {
             onEditAbsent={(item) => { setEditingAbsentItem(item); setAbsentTargetName(item.labourName); setIsAbsentModalOpen(true); }}
             onEditBonus={(item) => { setEditingBonusItem(item); setIsBonusModalOpen(true); }}
             onEditIdleSession={(sess) => { setEditingIdleSession(sess); setIsEditIdleOpen(true); }}
+            onDeleteIdleSession={handleDeleteIdleSession}
           /></div>
         )}
 

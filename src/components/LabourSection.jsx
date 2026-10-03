@@ -86,6 +86,7 @@ export default function LabourSection({
   onEditAbsent,
   onEditBonus,
   onEditIdleSession,
+  onDeleteIdleSession,
 }) {
   const deleteMode = useDeleteMode();
   const [settlementFilter, setSettlementFilter] = useState('due');
@@ -93,6 +94,7 @@ export default function LabourSection({
   const [showWorkerPopup, setShowWorkerPopup] = useState(false);
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
   const [pendingDeleteItem, setPendingDeleteItem] = useState(null);
+  const [pendingDeleteIdle, setPendingDeleteIdle] = useState(null);
 
   const activeBaseItems = useMemo(() => {
     if (activeLabourTab === 'All') return labourData;
@@ -646,12 +648,22 @@ export default function LabourSection({
                                   </p>
                                 </div>
                               </div>
-                              <button
-                                onClick={() => onEditIdleSession && onEditIdleSession(sess)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors shrink-0"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => onEditIdleSession && onEditIdleSession(sess)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                {deleteMode && (
+                                  <button
+                                    onClick={() => setPendingDeleteIdle({ ...sess, isIdleSession: true })}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -757,6 +769,16 @@ export default function LabourSection({
           setPendingDeleteItem(null);
         }}
         item={pendingDeleteItem}
+      />
+
+      <DeleteConfirmModal
+        isOpen={!!pendingDeleteIdle}
+        onClose={() => setPendingDeleteIdle(null)}
+        onConfirm={() => {
+          if (pendingDeleteIdle) onDeleteIdleSession && onDeleteIdleSession(pendingDeleteIdle.id);
+          setPendingDeleteIdle(null);
+        }}
+        item={pendingDeleteIdle}
       />
     </>
   );

@@ -1,8 +1,17 @@
 import React from 'react';
-import { X, Trash2, AlertTriangle, Palmtree, Gift, Ban, IndianRupee } from 'lucide-react';
+import { X, Trash2, AlertTriangle, Palmtree, Gift, Ban, IndianRupee, Clock } from 'lucide-react';
 
 function itemDescription(item) {
   if (!item) return '';
+  if (item.isIdleSession) {
+    const durSecs = item.idleEnd
+      ? Math.max(0, Math.floor((new Date(item.idleEnd) - new Date(item.idleStart)) / 1000))
+      : 0;
+    const h = Math.floor(durSecs / 3600);
+    const m = Math.floor((durSecs % 3600) / 60);
+    const durLabel = durSecs > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : 'incomplete';
+    return `Remove the ${durLabel} idle session for ${item.labourName} on ${item.businessDate}?`;
+  }
   if (item.isBonus) {
     return `Remove the +₹${(item.bonusAmount || 0).toLocaleString('en-IN')} bonus entry for ${item.labourName} on ${item.date}? The labour payable will be recalculated.`;
   }
@@ -17,6 +26,7 @@ function itemDescription(item) {
 
 function itemTitle(item) {
   if (!item) return 'Delete?';
+  if (item.isIdleSession) return 'Delete Idle Session?';
   if (item.isBonus) return 'Delete Bonus / Incentive?';
   if (item.isHoliday) return 'Delete Holiday Record?';
   if (item.isAbsent) return 'Delete Attendance Record?';
@@ -25,6 +35,7 @@ function itemTitle(item) {
 
 function ItemIcon({ item }) {
   if (!item) return <Trash2 className="w-4 h-4 text-rose-600" />;
+  if (item.isIdleSession) return <Clock className="w-4 h-4 text-rose-600" />;
   if (item.isBonus) return <Gift className="w-4 h-4 text-rose-600" />;
   if (item.isHoliday) return <Palmtree className="w-4 h-4 text-rose-600" />;
   if (item.isAbsent) return <Ban className="w-4 h-4 text-rose-600" />;
