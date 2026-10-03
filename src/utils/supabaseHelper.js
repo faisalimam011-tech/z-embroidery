@@ -22,6 +22,7 @@ export const toDbWorkOrder = (w) => {
     comp_design_number: String(w.compDesignNumber || ''),
     notes: packNotesWithImage(w.notes, w.imageUrl, w.imageUrls, w.thumbnailIndex || 0),
     completed_pieces: w.completedPieces != null ? Number(w.completedPieces) : null,
+    image_hashes: Array.isArray(w.imageHashes) ? w.imageHashes : null,
     updated_at: new Date().toISOString()
   };
 };
@@ -53,6 +54,8 @@ export const fromDbWorkOrder = (row) => {
     imageUrls,
     thumbnailIndex,
     completedPieces: row.completed_pieces != null ? Number(row.completed_pieces) : null,
+    // image_hashes: added by migration 035 — safely null if column not yet present
+    imageHashes: Array.isArray(row.image_hashes) ? row.image_hashes : null,
     deletedAt: row.deleted_at || null
   };
 };
@@ -75,28 +78,42 @@ export const fromDbLabour = (row) => {
   const rawDetails = row.details || '';
   // Older entries only ever wrote bare [ABSENT]; default those to a full day.
   const absentMatch = rawDetails.match(/^\[ABSENT(?::(FULL|HALF))?\]\s*/);
+  const holidayMatch = rawDetails.match(/^\[HOLIDAY\]\s*/);
+  const bonusMatch = rawDetails.match(/^\[BONUS\]\s*/);
   const isAbsent = Boolean(absentMatch);
+  const isHoliday = !isAbsent && Boolean(holidayMatch);
+  const isBonus = !isAbsent && !isHoliday && Boolean(bonusMatch);
   const isHalfDay = isAbsent && absentMatch[1] === 'HALF';
   const isSettled = Boolean(
     row.settled === true ||
     row.settled === 'true' ||
-    (!isAbsent && rawDetails.includes('[SETTLED]'))
+    (!isAbsent && !isHoliday && !isBonus && rawDetails.includes('[SETTLED]'))
   );
   const cleanDetails = isAbsent
     ? rawDetails.slice(absentMatch[0].length).trim()
-    : rawDetails.replace(/\s*\[SETTLED\]\s*/g, ' ').trim();
+    : isHoliday
+      ? rawDetails.slice(holidayMatch[0].length).trim()
+      : isBonus
+        ? rawDetails.slice(bonusMatch[0].length).trim()
+        : rawDetails.replace(/\s*\[SETTLED\]\s*/g, ' ').trim();
+  const kharchaVal = Number(row.kharcha) || 0;
   return {
     id: String(row.id),
     updatedAt: row.updated_at,
     labourName: row.labour_name || '',
     date: row.date || '',
-    kharcha: Number(row.kharcha) || 0,
+    kharcha: isBonus ? 0 : kharchaVal,
+    bonusAmount: isBonus ? kharchaVal : 0,
     details: cleanDetails,
     settled: isSettled,
     settledDate: row.settled_date || (isSettled ? row.date : null),
     isAbsent,
+    isHoliday,
     isHalfDay,
+    isBonus,
     absenceReason: isAbsent ? cleanDetails : '',
+    holidayReason: isHoliday ? cleanDetails : '',
+    bonusReason: isBonus ? cleanDetails : '',
     deletedAt: row.deleted_at || null
   };
 };
@@ -174,6 +191,11 @@ export const toDbLabourSettlement = (s) => ({
   net_paid: Number(s.netPaid) || 0,
   kharcha_entries: s.kharchaEntries || [],
   absent_entries: s.absentEntries || [],
+  from_date: s.fromDate || null,
+  to_date: s.toDate || null,
+  description: s.description || null,
+  paid_amount: s.paidAmount != null ? Number(s.paidAmount) : (Number(s.netPaid) || 0),
+  carry_forward: Number(s.carryForward) || 0,
   updated_at: new Date().toISOString()
 });
 
@@ -187,7 +209,12 @@ export const fromDbLabourSettlement = (row) => ({
   netPaid: Number(row.net_paid) || 0,
   kharchaEntries: Array.isArray(row.kharcha_entries) ? row.kharcha_entries : [],
   absentEntries: Array.isArray(row.absent_entries) ? row.absent_entries : [],
-  createdAt: row.created_at || ''
+  createdAt: row.created_at || '',
+  fromDate: row.from_date || null,
+  toDate: row.to_date || null,
+  description: row.description || null,
+  paidAmount: row.paid_amount != null ? Number(row.paid_amount) : null,
+  carryForward: Number(row.carry_forward) || 0,
 });
 
 export const tableSpecs = {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Ban, AlertCircle, User } from 'lucide-react';
+import { X, Ban, AlertCircle, User, Palmtree, PowerOff } from 'lucide-react';
 
 export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dilshad', workers = [] }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -35,20 +35,37 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
 
   if (!isOpen) return null;
 
+  const isHoliday = dayType === 'HOLIDAY';
+  const isMachineClosed = dayType === 'MACHINE_CLOSED';
   const displayName = selectedWorker || labourName;
+
+  const headerGradient = isMachineClosed
+    ? 'from-slate-600 to-slate-500'
+    : isHoliday
+      ? 'from-blue-600 to-blue-500'
+      : 'from-rose-600 to-red-600';
+
+  const headerIcon = isMachineClosed
+    ? <PowerOff className="w-4 h-4" />
+    : isHoliday
+      ? <Palmtree className="w-4 h-4" />
+      : <Ban className="w-4 h-4" />;
+
+  const headerTitle = isMachineClosed ? 'Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent';
+  const headerSub = isMachineClosed ? 'Business-level status' : displayName;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="bg-gradient-to-r from-rose-600 to-red-600 px-5 py-3.5 flex items-center justify-between text-white">
+        <div className={`bg-gradient-to-r ${headerGradient} px-5 py-3.5 flex items-center justify-between text-white`}>
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 bg-white/20 rounded-lg">
-              <Ban className="w-4 h-4" />
+              {headerIcon}
             </div>
             <div>
-              <h3 className="font-bold text-base leading-none">Mark Absent</h3>
-              <p className="text-xs text-white/80 mt-0.5">{displayName}</p>
+              <h3 className="font-bold text-base leading-none">{headerTitle}</h3>
+              <p className="text-xs text-white/80 mt-0.5">{headerSub}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
@@ -59,8 +76,18 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
         {/* Body */}
         <div className="p-5 space-y-4">
 
-          {/* Worker selector — only shown when multiple workers available */}
-          {workers.length > 0 && (
+          {/* Machine Closed note */}
+          {isMachineClosed && (
+            <div className="flex items-start gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+              <PowerOff className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-slate-600 font-medium">
+                Machine Closed applies to the entire business for this date. No worker's salary will be deducted.
+              </p>
+            </div>
+          )}
+
+          {/* Worker selector — hidden for Machine Closed */}
+          {workers.length > 0 && !isMachineClosed && (
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
                 <User className="w-3.5 h-3.5" /> Labour Worker
@@ -69,7 +96,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
                 value={selectedWorker}
                 onChange={e => { setSelectedWorker(e.target.value); setErrors(p => ({ ...p, worker: null })); }}
                 className={`w-full px-3 py-2.5 rounded-xl border text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 bg-white transition-all ${
-                  errors.worker ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-100' : 'border-slate-300 focus:border-rose-400 focus:ring-rose-100'
+                  errors.worker ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-100' : 'border-slate-300 focus:border-blue-400 focus:ring-blue-100'
                 }`}
               >
                 {workers.map(w => (
@@ -87,14 +114,14 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
           {/* Date */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Absent Date <span className="text-rose-500">*</span>
+              Date <span className="text-rose-500">*</span>
             </label>
             <input
               type="date"
               value={date}
               onChange={e => { setDate(e.target.value); setErrors(p => ({ ...p, date: null })); }}
               className={`w-full px-3 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                errors.date ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-100'
+                errors.date ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100'
               }`}
             />
             {errors.date && (
@@ -104,32 +131,44 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
             )}
           </div>
 
-          {/* Absence Duration */}
+          {/* Status */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Absence Duration
+              Status
             </label>
             <select
               value={dayType}
               onChange={e => setDayType(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 bg-white"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 bg-white"
             >
               <option value="FULL">Full Day Absent</option>
               <option value="HALF">Half Day Absent</option>
+              <option value="HOLIDAY">Holiday (₹0 deduction)</option>
+              <option value="MACHINE_CLOSED">Machine Closed — No Work</option>
             </select>
           </div>
+
+          {/* Holiday note */}
+          {isHoliday && (
+            <div className="flex items-start gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-xl">
+              <Palmtree className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-blue-700 font-medium">
+                Holiday will not reduce salary. No deduction applied.
+              </p>
+            </div>
+          )}
 
           {/* Reason */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Reason (Optional)
+              {isMachineClosed ? 'Note (Optional)' : isHoliday ? 'Holiday Name (Optional)' : 'Reason (Optional)'}
             </label>
             <input
               type="text"
               value={reason}
               onChange={e => setReason(e.target.value)}
-              placeholder="e.g. Sick, Family emergency, Eid..."
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+              placeholder={isMachineClosed ? 'e.g. Machine maintenance, Electricity issue…' : isHoliday ? 'e.g. Eid, Diwali, Republic Day…' : 'e.g. Sick, Family emergency…'}
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
             />
           </div>
         </div>
@@ -145,10 +184,12 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
+            className={`flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5 ${
+              isMachineClosed ? 'bg-slate-600 hover:bg-slate-700' : isHoliday ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'
+            }`}
           >
-            <Ban className="w-4 h-4" />
-            {isSaving ? 'Saving...' : 'Mark Absent'}
+            {isMachineClosed ? <PowerOff className="w-4 h-4" /> : isHoliday ? <Palmtree className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
+            {isSaving ? 'Saving…' : isMachineClosed ? 'Mark Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent'}
           </button>
         </div>
       </div>

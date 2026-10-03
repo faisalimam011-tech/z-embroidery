@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Edit2, Trash2, Calendar,
   Check, Clock, ChevronDown, Ban, Scissors, Receipt, CalendarDays,
-  X, Phone, MapPin, IndianRupee
+  X, Phone, MapPin, IndianRupee, Gift
 } from 'lucide-react';
 import SettleConfirmModal from './SettleConfirmModal';
 import { useDeleteMode } from '../contexts/DeleteModeContext';
@@ -77,7 +77,8 @@ export default function LabourSection({
   onViewSettlement,
   activeLabourTab = 'Dilshad',
   setActiveLabourTab,
-  workers = [{ name: 'Dilshad', isActive: true }, { name: 'Sahil', isActive: true }]
+  workers = [{ name: 'Dilshad', isActive: true }, { name: 'Sahil', isActive: true }],
+  settlementData = [],
 }) {
   const deleteMode = useDeleteMode();
   const [settlementFilter, setSettlementFilter] = useState('due');
@@ -90,18 +91,24 @@ export default function LabourSection({
     return labourData.filter(item => item.labourName === activeLabourTab);
   }, [labourData, activeLabourTab]);
 
+  // Advances paid (kharcha) — excludes bonus entries
   const activeDueTotal = useMemo(() =>
-    activeBaseItems.filter(i => !i.settled && !i.isAbsent).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
+    activeBaseItems.filter(i => !i.settled && !i.isAbsent && !i.isBonus).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
+  [activeBaseItems]);
+
+  // Bonus total for active worker (unsettled)
+  const activeBonusTotal = useMemo(() =>
+    activeBaseItems.filter(i => !i.settled && i.isBonus).reduce((s, i) => s + (Number(i.bonusAmount) || 0), 0),
   [activeBaseItems]);
 
   const activePaidTotal = useMemo(() =>
-    activeBaseItems.filter(i => Boolean(i.settled)).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
+    activeBaseItems.filter(i => Boolean(i.settled) && !i.isBonus).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
   [activeBaseItems]);
 
   const tabFiltered = useMemo(() => {
-    if (settlementFilter === 'due') return activeBaseItems.filter(i => !i.settled && !i.isAbsent);
-    if (settlementFilter === 'settled') return activeBaseItems.filter(i => Boolean(i.settled));
-    return activeBaseItems;
+    if (settlementFilter === 'due') return activeBaseItems.filter(i => !i.settled && !i.isAbsent && !i.isHoliday);
+    if (settlementFilter === 'settled') return activeBaseItems.filter(i => Boolean(i.settled) && !i.isHoliday);
+    return activeBaseItems.filter(i => !i.isHoliday);
   }, [activeBaseItems, settlementFilter]);
 
   const sortedItems = useMemo(() =>
@@ -114,14 +121,14 @@ export default function LabourSection({
     const map = {};
     workers.forEach(w => {
       map[w.name] = labourData
-        .filter(i => i.labourName === w.name && !i.isAbsent && !i.settled)
+        .filter(i => i.labourName === w.name && !i.isAbsent && !i.settled && !i.isBonus)
         .reduce((s, i) => s + (Number(i.kharcha) || 0), 0);
     });
     return map;
   }, [labourData, workers]);
 
   const currentTabTotal = useMemo(() =>
-    activeBaseItems.filter(i => !i.isAbsent && !i.settled).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
+    activeBaseItems.filter(i => !i.isAbsent && !i.settled && !i.isBonus).reduce((s, i) => s + (Number(i.kharcha) || 0), 0),
   [activeBaseItems]);
 
   const activeWorker = useMemo(() =>
@@ -132,6 +139,17 @@ export default function LabourSection({
     activeBaseItems.filter(i => !i.settled),
   [activeBaseItems]);
 
+  const unsettledFromDate = useMemo(() => {
+    const dates = unsettledEntries.map(i => i.date).filter(Boolean).sort();
+    return dates[0] || new Date().toISOString().slice(0, 10);
+  }, [unsettledEntries]);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const holidayCount = useMemo(() =>
+    activeBaseItems.filter(i => i.isHoliday && !i.settled).length,
+  [activeBaseItems]);
+
   const absentDeductionTotal = useMemo(() => {
     const perDay = (activeWorker?.salary || 0) / 30;
     return activeBaseItems
@@ -139,7 +157,16 @@ export default function LabourSection({
       .reduce((sum, i) => sum + (i.isHalfDay ? perDay / 2 : perDay), 0);
   }, [activeBaseItems, activeWorker]);
 
-  const salaryDueAmount = (activeWorker?.salary || 0) - activeDueTotal - absentDeductionTotal;
+  // Previous carry-forward from most recent partial settlement for this worker
+  const previousCarryForward = useMemo(() => {
+    if (activeLabourTab === 'All' || !settlementData?.length) return 0;
+    const workerSettlements = settlementData
+      .filter(s => s.labourName === activeLabourTab)
+      .sort((a, b) => b.settledDate.localeCompare(a.settledDate));
+    return Number(workerSettlements[0]?.carryForward) || 0;
+  }, [settlementData, activeLabourTab]);
+
+  const salaryDueAmount = (activeWorker?.salary || 0) + previousCarryForward + activeBonusTotal - activeDueTotal - absentDeductionTotal;
 
   const getAbsentDeduction = (item) => {
     const w = workers.find(wr => wr.name === item.labourName);
@@ -339,17 +366,29 @@ export default function LabourSection({
                       ) : sortedItems.map(item => (
                         <tr
                           key={item.id}
-                          className={`hover:bg-slate-50/80 transition-colors ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/40' : ''}`}
+                          className={`hover:bg-slate-50/80 transition-colors ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/40' : item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''}`}
                         >
                           <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">{item.date}</td>
                           <td className="py-3 px-4 text-xs text-slate-700 font-medium">
-                            {item.isAbsent
-                              ? <span className={`font-bold ${item.settled ? 'text-slate-400' : 'text-rose-600'}`}>{item.absenceReason || 'Absent'}</span>
-                              : item.details || <span className="text-slate-400 italic">Daily wage</span>
+                            {item.isBonus
+                              ? <span className="flex items-center gap-1 font-bold text-emerald-700"><Gift className="w-3 h-3 shrink-0" />{item.bonusReason || 'Bonus'}</span>
+                              : item.isAbsent
+                                ? <span className={`font-bold ${item.settled ? 'text-slate-400' : 'text-rose-600'}`}>{item.absenceReason || 'Absent'}</span>
+                                : item.details || <span className="text-slate-400 italic">Daily wage</span>
                             }
                           </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
-                            {item.isAbsent ? (
+                            {item.isBonus ? (
+                              item.settled ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                                  <Check className="w-3 h-3" /> Settled
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  <Gift className="w-3 h-3" /> Bonus
+                                </span>
+                              )
+                            ) : item.isAbsent ? (
                               item.settled ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                   <Check className="w-3 h-3" /> Settled
@@ -370,7 +409,9 @@ export default function LabourSection({
                             )}
                           </td>
                           <td className="py-3 px-4 text-right font-bold whitespace-nowrap">
-                            {item.isAbsent ? (() => {
+                            {item.isBonus ? (
+                              <span className={item.settled ? 'text-slate-400 line-through' : 'text-emerald-600 font-black'}>+₹{(item.bonusAmount || 0).toLocaleString('en-IN')}</span>
+                            ) : item.isAbsent ? (() => {
                               const ded = getAbsentDeduction(item);
                               return ded > 0
                                 ? <span className={item.settled ? 'text-slate-400 line-through' : 'text-rose-600 font-black'}>-₹{ded.toLocaleString('en-IN')}<span className="text-[10px] font-medium ml-1">{item.isHalfDay ? '½ day' : '1 day'}</span></span>
@@ -433,13 +474,17 @@ export default function LabourSection({
                   ) : sortedItems.map(item => (
                     <div
                       key={item.id}
-                      className={`px-4 py-3 ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/60' : ''}`}
+                      className={`px-4 py-3 ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/60' : item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         {/* Left: Amount + date + notes + status */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-baseline gap-1.5 flex-wrap">
-                            {item.isAbsent ? (() => {
+                            {item.isBonus ? (
+                              <span className={`font-black text-base ${item.settled ? 'text-slate-400 line-through' : 'text-emerald-600'}`}>
+                                +₹{(item.bonusAmount || 0).toLocaleString('en-IN')}
+                              </span>
+                            ) : item.isAbsent ? (() => {
                               const ded = getAbsentDeduction(item);
                               return (
                                 <span className={`font-black text-base ${item.settled ? 'text-slate-400 line-through' : 'text-rose-600'}`}>
@@ -451,7 +496,17 @@ export default function LabourSection({
                               <span className="font-black text-base text-emerald-600">₹{item.kharcha?.toLocaleString('en-IN')}</span>
                             )}
                             {/* Status badge inline */}
-                            {item.isAbsent ? (
+                            {item.isBonus ? (
+                              item.settled ? (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                                  <Check className="w-2.5 h-2.5" /> Settled
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  <Gift className="w-2.5 h-2.5" /> Bonus
+                                </span>
+                              )
+                            ) : item.isAbsent ? (
                               item.settled ? (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                   <Check className="w-2.5 h-2.5" /> Settled
@@ -470,9 +525,9 @@ export default function LabourSection({
                           <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                             <Calendar className="w-3 h-3 shrink-0" />{item.date}
                           </p>
-                          {(item.details || item.absenceReason) && (
-                            <p className={`text-xs font-medium mt-0.5 truncate ${item.isAbsent ? 'text-rose-700' : 'text-slate-500'}`}>
-                              {item.isAbsent ? (item.absenceReason || 'Absent') : item.details}
+                          {(item.isBonus ? item.bonusReason : item.details || item.absenceReason) && (
+                            <p className={`text-xs font-medium mt-0.5 truncate ${item.isAbsent ? 'text-rose-700' : item.isBonus ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              {item.isBonus ? (item.bonusReason || 'Bonus') : item.isAbsent ? (item.absenceReason || 'Absent') : item.details}
                             </p>
                           )}
                         </div>
@@ -492,7 +547,9 @@ export default function LabourSection({
                               onClick={() => {
                                 const msg = item.isAbsent
                                   ? `Remove absent for ${item.date}?`
-                                  : `Delete ₹${item.kharcha}?`;
+                                  : item.isBonus
+                                    ? `Delete bonus of +₹${item.bonusAmount}?`
+                                    : `Delete ₹${item.kharcha}?`;
                                 if (window.confirm(msg)) onDeleteLabour(item.id);
                               }}
                               className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors"
@@ -521,6 +578,20 @@ export default function LabourSection({
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                         <span className="font-semibold text-slate-500">Salary:</span>
                         <span className="font-bold text-slate-800">₹{activeWorker.salary.toLocaleString('en-IN')}</span>
+                        {previousCarryForward > 0 && (
+                          <>
+                            <span className="text-slate-400">+</span>
+                            <span className="font-semibold text-amber-600">Prev:</span>
+                            <span className="font-bold text-amber-700">₹{previousCarryForward.toLocaleString('en-IN')}</span>
+                          </>
+                        )}
+                        {activeBonusTotal > 0 && (
+                          <>
+                            <span className="text-slate-400">+</span>
+                            <span className="font-semibold text-emerald-600">Bonus:</span>
+                            <span className="font-bold text-emerald-700">₹{activeBonusTotal.toLocaleString('en-IN')}</span>
+                          </>
+                        )}
                         <span className="text-slate-400">−</span>
                         <span className="font-semibold text-slate-500">Kharcha:</span>
                         <span className="font-bold text-rose-600">₹{activeDueTotal.toLocaleString('en-IN')}</span>
@@ -528,6 +599,13 @@ export default function LabourSection({
                         <span className="font-semibold text-slate-500">Absent:</span>
                         <span className="font-bold text-rose-600">₹{Math.round(absentDeductionTotal).toLocaleString('en-IN')}</span>
                       </div>
+                      {holidayCount > 0 && (
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="font-semibold text-blue-500">Holiday:</span>
+                          <span className="font-bold text-blue-600">{holidayCount} day{holidayCount !== 1 ? 's' : ''}</span>
+                          <span className="text-[10px] text-slate-400">(₹0 deduction)</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold uppercase tracking-wider text-[11px] text-slate-500">
                           {salaryDueAmount < 0 ? 'Advance' : 'Total Due'}:
@@ -563,18 +641,23 @@ export default function LabourSection({
       <SettleConfirmModal
         isOpen={isSettleModalOpen}
         onClose={() => setIsSettleModalOpen(false)}
-        onConfirm={() => {
-          onSettleLabour && onSettleLabour(activeLabourTab, unsettledEntries, {
-            kharcha: activeDueTotal,
-            absentDeduction: absentDeductionTotal,
-            salary: activeWorker?.salary || 0
+        onConfirm={(filteredEntries, modalData = {}) => {
+          onSettleLabour && onSettleLabour(activeLabourTab, filteredEntries, {
+            kharcha: modalData.kharcha ?? activeDueTotal,
+            absentDeduction: modalData.absentDeduction ?? absentDeductionTotal,
+            bonusTotal: modalData.bonusTotal ?? activeBonusTotal,
+            previousCarryForward: modalData.previousCarryForward ?? previousCarryForward,
+            salary: activeWorker?.salary || 0,
+            ...modalData,
           });
           setSettlementFilter('due');
         }}
         workerName={activeLabourTab}
         worker={activeWorker}
-        kharcha={activeDueTotal}
-        absentDeduction={absentDeductionTotal}
+        unsettledEntries={unsettledEntries}
+        previousCarryForward={previousCarryForward}
+        defaultFromDate={unsettledFromDate}
+        defaultToDate={today}
       />
     </>
   );

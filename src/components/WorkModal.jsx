@@ -4,8 +4,10 @@ import { STATUS_OPTIONS } from './StatusBadge';
 import { CLIENT_LIST } from '../utils/sampleData';
 import { compressImage } from '../utils/imageHelper';
 import { optimizeForUpload } from '../utils/imageOptimizer';
-import { uploadDesignImage } from '../utils/supabaseStorage';
+import { uploadDesignImage, getThumbUrl } from '../utils/supabaseStorage';
 import { getSupabaseClient } from '../utils/supabaseClient';
+import DuplicateDesignModal from './DuplicateDesignModal';
+import { safeComputeHash, findSimilarDesigns, saveImageHashes } from '../utils/designSimilarity';
 
 export default function WorkModal({
   isOpen,
@@ -17,6 +19,8 @@ export default function WorkModal({
   defaultClient = 'Munna Bhai',
   clientList = CLIENT_LIST,
   scrollToDesign = false,
+  workData = [],
+  onViewExistingDesign = null,
 }) {
   const today = new Date().toISOString().slice(0, 10);
 
@@ -51,6 +55,13 @@ export default function WorkModal({
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const designSectionRef = useRef(null);
+
+  // Duplicate detection state
+  const [dupMatches, setDupMatches] = useState([]);     // top similar designs found
+  const [pendingImageUrl, setPendingImageUrl] = useState(null); // URL waiting on dup check
+  const [pendingSlot, setPendingSlot] = useState(0);
+  const pendingHashRef = useRef(null);  // computed hash for the pending image
+  const imageHashesRef = useRef({});    // slot → hash, accumulated during this modal session
 
   useEffect(() => {
     setIsSubmitting(false);
@@ -157,22 +168,42 @@ export default function WorkModal({
           imageUrl = fullUrl;
           storageOk = true;
         } catch (storageErr) {
-          // Bucket not found, RLS policy, or other Storage issue — fall through to base64
           console.warn('[WorkModal] Storage upload failed, using base64 fallback:', storageErr.message);
         }
       }
       if (!storageOk) {
-        // Supabase not configured, or Storage bucket unavailable — compress and store as base64
         imageUrl = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
       }
 
+      // ── Duplicate detection (never blocks the upload) ──────────────────────
+      try {
+        const thumbForHash = getThumbUrl(imageUrl) || imageUrl;
+        const newHash = await safeComputeHash(thumbForHash);
+        if (newHash) {
+          // Store hash for this slot — used when saving the work order
+          imageHashesRef.current[targetSlot] = newHash;
+
+          const excludeId = editingItem?.id || null;
+          const matches = findSimilarDesigns(newHash, workData, excludeId);
+
+          if (matches.length > 0) {
+            // Show the warning modal — hold the image URL in pending state
+            pendingHashRef.current = newHash;
+            setPendingImageUrl(imageUrl);
+            setPendingSlot(targetSlot);
+            setDupMatches(matches);
+            return; // do NOT add to imageUrls yet — wait for user decision
+          }
+        }
+      } catch {
+        // Hash comparison failed — continue normally, never block upload
+      }
+      // ──────────────────────────────────────────────────────────────────────
+
       setImageUrls(prev => {
         const next = [...prev];
-        if (targetSlot < next.length) {
-          next[targetSlot] = imageUrl;
-        } else {
-          next.push(imageUrl);
-        }
+        if (targetSlot < next.length) next[targetSlot] = imageUrl;
+        else next.push(imageUrl);
         return next.slice(0, 3);
       });
     } catch (err) {
@@ -182,6 +213,29 @@ export default function WorkModal({
       setImageProcessing(false);
       if (e.target) e.target.value = '';
     }
+  };
+
+  // User chose "Continue Anyway" after seeing the duplicate warning
+  const handleDupContinue = () => {
+    if (pendingImageUrl != null) {
+      const slot = pendingSlot;
+      setImageUrls(prev => {
+        const next = [...prev];
+        if (slot < next.length) next[slot] = pendingImageUrl;
+        else next.push(pendingImageUrl);
+        return next.slice(0, 3);
+      });
+    }
+    setDupMatches([]);
+    setPendingImageUrl(null);
+  };
+
+  // User chose "Cancel Upload" after seeing the duplicate warning
+  const handleDupCancel = () => {
+    // Discard the pending image — remove the hash we tentatively stored
+    delete imageHashesRef.current[pendingSlot];
+    setDupMatches([]);
+    setPendingImageUrl(null);
   };
 
   const handleRemoveImage = (indexToRemove) => {
@@ -271,8 +325,15 @@ export default function WorkModal({
     };
 
     try {
-      const ok = await onSave(payload, editingItem);
-      if (ok !== false) {
+      const savedItem = await onSave(payload, editingItem);
+      if (savedItem !== false) {
+        // Save pHashes for all image slots (fire-and-forget — silently ignored pre-migration)
+        const savedId = (savedItem && savedItem.id) ? savedItem.id : payload.id;
+        if (savedId && Object.keys(imageHashesRef.current).length > 0) {
+          const slots = payload.imageUrls.length;
+          const hashes = Array.from({ length: slots }, (_, i) => imageHashesRef.current[i] || null);
+          saveImageHashes(savedId, hashes).catch(() => {});
+        }
         onClose();
       }
     } finally {
@@ -283,6 +344,15 @@ export default function WorkModal({
   if (!isOpen) return null;
 
   return (
+    <>
+    {dupMatches.length > 0 && (
+      <DuplicateDesignModal
+        matches={dupMatches}
+        onContinue={handleDupContinue}
+        onCancel={handleDupCancel}
+        onViewExisting={onViewExistingDesign}
+      />
+    )}
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
       <div 
         className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-xl my-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
@@ -814,5 +884,6 @@ export default function WorkModal({
         </div>
       )}
     </div>
+    </>
   );
 }

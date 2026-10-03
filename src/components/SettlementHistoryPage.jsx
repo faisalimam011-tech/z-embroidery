@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
-  RefreshCw, X, Receipt, Wallet, CheckCircle2, UserX,
+  RefreshCw, X, Receipt, Wallet, CheckCircle2, UserX, Sun, Gift,
 } from 'lucide-react';
 import { identifyMonthFromRange, formatRangeLabel, getMonthRange, getMonthRangeFromParts } from '../utils/dateHelper';
 
@@ -51,10 +51,13 @@ function WorkerAvatar({ worker, size = 40 }) {
 function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
   const settlements = events.filter(e => e.type === 'settlement');
   const kharcha = events.filter(e => e.type === 'kharcha');
+  const bonuses = events.filter(e => e.type === 'bonus');
   const absents = events.filter(e => e.type === 'absent');
+  const holidays = events.filter(e => e.type === 'holiday');
 
-  const totalSettled = settlements.reduce((s, e) => s + (e.data.netPaid || 0), 0);
+  const totalSettled = settlements.reduce((s, e) => s + (e.data.paidAmount ?? e.data.netPaid ?? 0), 0);
   const totalKharcha = kharcha.reduce((s, e) => s + (Number(e.data.kharcha) || 0), 0);
+  const totalBonus = bonuses.reduce((s, e) => s + (Number(e.data.bonusAmount) || 0), 0);
   const absentDays = absents.length;
 
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
@@ -86,12 +89,18 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
       {isOpen && (
         <div className="border-t border-app-border">
           {/* Summary strip */}
-          {(totalSettled > 0 || totalKharcha > 0 || absentDays > 0) && (
+          {(totalSettled > 0 || totalKharcha > 0 || totalBonus > 0 || absentDays > 0) && (
             <div className="px-4 py-3 bg-app-bg border-b border-app-border flex flex-wrap gap-x-4 gap-y-1">
               {totalSettled > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] text-t-muted">Settled</span>
                   <span className="text-[13px] font-semibold text-emerald-700">{formatCurrency(totalSettled)}</span>
+                </div>
+              )}
+              {totalBonus > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-t-muted">Bonus</span>
+                  <span className="text-[13px] font-semibold text-emerald-600">+{formatCurrency(totalBonus)}</span>
                 </div>
               )}
               {totalKharcha > 0 && (
@@ -106,6 +115,12 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                   <span className="text-[13px] font-semibold text-rose-700">{absentDays} day{absentDays !== 1 ? 's' : ''}</span>
                 </div>
               )}
+              {holidays.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-t-muted">Holiday</span>
+                  <span className="text-[13px] font-semibold text-blue-600">{holidays.length} day{holidays.length !== 1 ? 's' : ''}</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -116,17 +131,57 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
             <div className="divide-y divide-app-border">
               {sortedEvents.map((event, idx) => {
                 if (event.type === 'settlement') {
+                  const s = event.data;
+                  const displayAmount = s.paidAmount ?? s.netPaid ?? 0;
+                  const isPartial = s.carryForward > 0;
+                  const hasPeriod = s.fromDate && s.toDate;
+                  const periodLabel = hasPeriod
+                    ? `${formatDay(s.fromDate)} – ${formatDay(s.toDate)}`
+                    : null;
                   return (
-                    <div key={`s-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                    <div key={`s-${s.id}-${idx}`} className="flex items-start gap-3 px-4 py-3">
+                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-medium text-t-primary">Settlement</p>
-                        <p className="text-[11px] text-t-muted">{formatDay(event.date)}</p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-[12px] font-medium text-t-primary">
+                            {isPartial ? 'Partial Settlement' : 'Settlement'}
+                          </p>
+                          {isPartial && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                              ₹{Math.round(s.carryForward).toLocaleString('en-IN')} carry fwd
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-t-muted">
+                          {periodLabel || formatDay(event.date)}
+                          {!periodLabel && ` · settled`}
+                        </p>
+                        {s.description && (
+                          <p className="text-[11px] text-t-muted italic truncate mt-0.5">{s.description}</p>
+                        )}
                       </div>
                       <span className="text-[13px] font-semibold text-emerald-700 shrink-0">
-                        {formatCurrency(event.data.netPaid)}
+                        {formatCurrency(displayAmount)}
+                      </span>
+                    </div>
+                  );
+                }
+                if (event.type === 'bonus') {
+                  return (
+                    <div key={`b-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3 bg-emerald-50/40">
+                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                        <Gift className="w-3.5 h-3.5 text-emerald-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] font-medium text-emerald-700">Bonus / Incentive</p>
+                        <p className="text-[11px] text-t-muted truncate">
+                          {formatDay(event.date)}{event.data.bonusReason ? ` · ${event.data.bonusReason}` : ''}
+                        </p>
+                      </div>
+                      <span className="text-[13px] font-semibold text-emerald-700 shrink-0">
+                        +{formatCurrency(event.data.bonusAmount)}
                       </span>
                     </div>
                   );
@@ -168,6 +223,23 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                     </div>
                   );
                 }
+                if (event.type === 'holiday') {
+                  return (
+                    <div key={`h-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3">
+                      <div className="w-7 h-7 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+                        <Sun className="w-3.5 h-3.5 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] font-medium text-blue-700">Holiday</p>
+                        <p className="text-[11px] text-t-muted">
+                          {formatDay(event.date)}
+                          {event.data.holidayReason ? ` · ${event.data.holidayReason}` : ''}
+                        </p>
+                      </div>
+                      <span className="text-[12px] text-blue-600 shrink-0">₹0</span>
+                    </div>
+                  );
+                }
                 return null;
               })}
             </div>
@@ -182,7 +254,7 @@ function WorkerLedger({ worker, events, defaultOpenKey }) {
   const [openKey, setOpenKey] = useState(defaultOpenKey || null);
 
   const totalSettled = useMemo(
-    () => events.filter(e => e.type === 'settlement').reduce((s, e) => s + (e.data.netPaid || 0), 0),
+    () => events.filter(e => e.type === 'settlement').reduce((s, e) => s + (e.data.paidAmount ?? e.data.netPaid ?? 0), 0),
     [events],
   );
 
@@ -297,11 +369,19 @@ export default function SettlementHistoryPage({
 
   // Kharcha entries from labourData (already date-filtered by App.jsx)
   const periodKharcha = useMemo(() =>
-    labourData.filter(l => !l.isAbsent && Number(l.kharcha) > 0),
+    labourData.filter(l => !l.isAbsent && !l.isHoliday && !l.isBonus && Number(l.kharcha) > 0),
+  [labourData]);
+
+  const periodBonus = useMemo(() =>
+    labourData.filter(l => l.isBonus && Number(l.bonusAmount) > 0),
   [labourData]);
 
   const periodAbsent = useMemo(() =>
     labourData.filter(l => l.isAbsent),
+  [labourData]);
+
+  const periodHoliday = useMemo(() =>
+    labourData.filter(l => l.isHoliday),
   [labourData]);
 
   // Determine default open month key (current month)
@@ -324,12 +404,20 @@ export default function SettlementHistoryPage({
       if (!map[k.labourName]) map[k.labourName] = [];
       map[k.labourName].push({ date: k.date, type: 'kharcha', data: k });
     });
+    periodBonus.forEach(b => {
+      if (!map[b.labourName]) map[b.labourName] = [];
+      map[b.labourName].push({ date: b.date, type: 'bonus', data: b });
+    });
     periodAbsent.forEach(a => {
       if (!map[a.labourName]) map[a.labourName] = [];
       map[a.labourName].push({ date: a.date, type: 'absent', data: a });
     });
+    periodHoliday.forEach(h => {
+      if (!map[h.labourName]) map[h.labourName] = [];
+      map[h.labourName].push({ date: h.date, type: 'holiday', data: h });
+    });
     return map;
-  }, [periodSettlements, periodKharcha, periodAbsent, workers]);
+  }, [periodSettlements, periodKharcha, periodBonus, periodAbsent, periodHoliday, workers]);
 
   const activeWorkers = workers.filter(w => w.isActive !== false);
 

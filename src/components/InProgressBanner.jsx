@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { User, Calendar, X, Download, Camera, ChevronLeft, ChevronRight, ArrowDown, TrendingUp } from 'lucide-react';
+import { User, Calendar, X, Download, Camera, ChevronLeft, ChevronRight, ArrowDown, TrendingUp, PowerOff, Palmtree } from 'lucide-react';
 import DesignThumbnail from './DesignThumbnail';
 
 function getProgress(item) {
@@ -10,8 +10,22 @@ function getProgress(item) {
   return { done, total, pct, remaining: Math.max(total - done, 0) };
 }
 
-export default function InProgressBanner({ workData = [], onNavigateToOrder, onUpdateProgress }) {
+export default function InProgressBanner({ workData = [], labourData = [], dayStatuses = {}, onNavigateToOrder, onUpdateProgress }) {
   const inProgressItems = workData.filter(item => item.status === 'In Progress');
+  const today = new Date().toISOString().slice(0, 10);
+
+  const isMachineClosedToday = dayStatuses[today]?.type === 'MACHINE_CLOSED';
+  const machineClosedNote = dayStatuses[today]?.note || '';
+
+  const isHolidayToday = useMemo(() =>
+    labourData.some(e => e.date === today && e.isHoliday),
+  [labourData, today]);
+
+  const noWorkStatus = isMachineClosedToday
+    ? { type: 'MACHINE_CLOSED', note: machineClosedNote }
+    : isHolidayToday
+      ? { type: 'HOLIDAY', note: '' }
+      : null;
 
   const [previewImage, setPreviewImage] = useState(null);
   const [slideIdx, setSlideIdx] = useState(0);
@@ -44,18 +58,22 @@ export default function InProgressBanner({ workData = [], onNavigateToOrder, onU
 
   return (
     <>
-      <div className="mb-3 sm:mb-4 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-orange-500/10 border border-amber-200/90 rounded-2xl p-2.5 sm:p-3 shadow-xs animate-in fade-in slide-in-from-top-2 duration-300">
+      <div className={`mb-3 sm:mb-4 rounded-2xl p-2.5 sm:p-3 shadow-xs animate-in fade-in slide-in-from-top-2 duration-300 ${
+        noWorkStatus
+          ? 'bg-slate-100 border border-slate-300'
+          : 'bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-orange-500/10 border border-amber-200/90'
+      }`}>
         {/* Header bar */}
         <div className="flex items-center justify-between mb-2 px-1">
           <div className="flex items-center gap-2">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${noWorkStatus ? 'bg-slate-400' : 'bg-amber-400'}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${noWorkStatus ? 'bg-slate-500' : 'bg-amber-500'}`}></span>
             </span>
             <h3 className="text-[11px] sm:text-xs font-black text-slate-800 uppercase tracking-wider">
               Live Orders in Progress
             </h3>
-            <span className="px-2 py-0.2 rounded-full bg-amber-200/90 text-amber-950 text-[10px] font-bold">
+            <span className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${noWorkStatus ? 'bg-slate-200 text-slate-600' : 'bg-amber-200/90 text-amber-950'}`}>
               {inProgressItems.length} active
             </span>
           </div>
@@ -64,13 +82,33 @@ export default function InProgressBanner({ workData = [], onNavigateToOrder, onU
           </span>
         </div>
 
+        {/* No Work status banner */}
+        {noWorkStatus && (
+          <div className="mb-2.5 px-4 py-3 bg-white border border-slate-200 rounded-xl text-center shadow-sm">
+            {noWorkStatus.type === 'MACHINE_CLOSED'
+              ? <PowerOff className="w-5 h-5 text-slate-400 mx-auto mb-1" />
+              : <Palmtree className="w-5 h-5 text-blue-400 mx-auto mb-1" />
+            }
+            <p className="text-sm font-black text-slate-600 tracking-wide">NO WORK</p>
+            <p className={`text-xs font-bold mt-0.5 ${noWorkStatus.type === 'HOLIDAY' ? 'text-blue-600' : 'text-slate-500'}`}>
+              {noWorkStatus.type === 'HOLIDAY' ? 'Holiday' : 'Machine Closed'}
+              {noWorkStatus.note ? ` — ${noWorkStatus.note}` : ''}
+            </p>
+            <p className="text-[10px] text-slate-400 mt-1">Production paused today · Order resumes tomorrow</p>
+          </div>
+        )}
+
         {/* Card list */}
         <div className="space-y-1.5 sm:space-y-2">
           {inProgressItems.map(item => (
             <div
               key={item.id}
-              onClick={() => onNavigateToOrder && onNavigateToOrder(item.id)}
-              className="w-full bg-white rounded-xl px-3 py-2 sm:py-2.5 shadow-2xs border border-amber-200/80 flex gap-2.5 hover:border-amber-300 hover:shadow-xs transition-all cursor-pointer"
+              onClick={() => !noWorkStatus && onNavigateToOrder && onNavigateToOrder(item.id)}
+              className={`w-full rounded-xl px-3 py-2 sm:py-2.5 shadow-2xs border flex gap-2.5 transition-all ${
+                noWorkStatus
+                  ? 'bg-slate-50 border-slate-200 opacity-60 cursor-default'
+                  : 'bg-white border-amber-200/80 hover:border-amber-300 hover:shadow-xs cursor-pointer'
+              }`}
             >
               {/* Left: design thumbnail — always shown, placeholder when no image */}
               <DesignThumbnail

@@ -173,23 +173,30 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
 
   // STEP 1: Read all Supabase tables in parallel
   const db = makeSupabaseClient(sbUrl, sbKey);
-  const [
-    allWorkOrders,
-    allLabourEntries,
-    allExpenses,
-    allPayments,
-    stitchRecords,
-    clients,
-    labourSettlements,
-  ] = await Promise.all([
-    db.fetchAllRows('work_orders', 'date'),
-    db.fetchAllRows('labour_entries', 'date'),
-    db.fetchAllRows('expenses', 'date'),
-    db.fetchAllRows('payments', 'date'),
-    db.fetchAllRows('stitch_records', 'date'),
-    db.fetchAllRows('clients', 'name'),
-    db.fetchAllRows('labour_settlements', 'settled_date').catch(() => []),
-  ]);
+  console.log(`${tag} Step 1: Reading Supabase tables…`);
+  let allWorkOrders, allLabourEntries, allExpenses, allPayments, stitchRecords, clients, labourSettlements;
+  try {
+    [
+      allWorkOrders,
+      allLabourEntries,
+      allExpenses,
+      allPayments,
+      stitchRecords,
+      clients,
+      labourSettlements,
+    ] = await Promise.all([
+      db.fetchAllRows('work_orders', 'date'),
+      db.fetchAllRows('labour_entries', 'date'),
+      db.fetchAllRows('expenses', 'date'),
+      db.fetchAllRows('payments', 'date'),
+      db.fetchAllRows('stitch_records', 'date'),
+      db.fetchAllRows('clients', 'name'),
+      db.fetchAllRows('labour_settlements', 'settled_date').catch(() => []),
+    ]);
+  } catch (err) {
+    throw new Error(`Supabase backup read failed — ${err.message}`);
+  }
+  console.log(`${tag} Step 1 done. work_orders=${allWorkOrders.length}, payments=${allPayments.length}, clients=${clients.length}`);
 
   // STEP 2: Partition active vs soft-deleted
   const activeWork    = allWorkOrders.filter(r => !r.deleted_at);
@@ -302,10 +309,22 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
   };
 
   // STEP 4: Google auth
-  const token = await getGoogleAccessToken(credentials);
+  console.log(`${tag} Step 4: Google auth…`);
+  let token;
+  try {
+    token = await getGoogleAccessToken(credentials);
+  } catch (err) {
+    throw new Error(`Google Sheets authentication failed — ${err.message}`);
+  }
 
   // STEP 5: Get spreadsheet, create any missing tabs
-  const ss = await getSpreadsheet(token, sheetId);
+  console.log(`${tag} Step 5: Accessing spreadsheet ${sheetId}…`);
+  let ss;
+  try {
+    ss = await getSpreadsheet(token, sheetId);
+  } catch (err) {
+    throw new Error(`Spreadsheet access denied — verify the service account has Editor access to the spreadsheet. (${err.message})`);
+  }
   const existingTitles = new Set(ss.sheets.map(s => s.properties.title));
   const allTabs = [...MANAGED_SHEETS, HISTORY_SHEET];
   const missing = allTabs.filter(t => !existingTitles.has(t));
@@ -319,8 +338,13 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
   ssFresh.sheets.forEach(s => { sheetIdMap[s.properties.title] = s.properties.sheetId; });
 
   // STEP 6: Clear snapshot tabs and rewrite (Backup History is NOT cleared)
+  console.log(`${tag} Step 6: Writing ${MANAGED_SHEETS.length} sheets…`);
   const clearRanges = MANAGED_SHEETS.map(t => `'${t}'!A1:Z10000`);
-  await valuesBatchClear(token, sheetId, clearRanges);
+  try {
+    await valuesBatchClear(token, sheetId, clearRanges);
+  } catch (err) {
+    throw new Error(`Google Sheets write failed (clear) — ${err.message}`);
+  }
 
   const sanitizeRow = row => row.map(v =>
     typeof v === 'string' && v.length > 48000 ? v.slice(0, 48000) + '…' : v
@@ -329,7 +353,11 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
     range: `'${tabName}'!A1`,
     values: [def.headers, ...def.rows.map(sanitizeRow)],
   }));
-  await valuesBatchUpdate(token, sheetId, valueUpdates);
+  try {
+    await valuesBatchUpdate(token, sheetId, valueUpdates);
+  } catch (err) {
+    throw new Error(`Google Sheets write failed (data) — ${err.message}`);
+  }
 
   // STEP 7: Format snapshot tabs (bold header, freeze row 1, filter)
   const fmtRequests = [];

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Sun, Moon, AlertTriangle, Zap, X, Phone, MapPin, Calendar, IndianRupee } from 'lucide-react';
+import { Sun, Moon, AlertTriangle, Zap, X, Phone, MapPin, Calendar, IndianRupee, PowerOff, Palmtree } from 'lucide-react';
 
 function WorkerDetailPopup({ worker, onClose }) {
   if (!worker) return null;
@@ -58,7 +58,7 @@ function WorkerDetailPopup({ worker, onClose }) {
   );
 }
 
-export default function LabourTracker({ labourData = [], workers = [] }) {
+export default function LabourTracker({ labourData = [], workers = [], dayStatuses = {} }) {
   const [now, setNow] = useState(new Date());
   const [showPopup, setShowPopup] = useState(false);
 
@@ -86,6 +86,19 @@ export default function LabourTracker({ labourData = [], workers = [] }) {
     labourData.some(e => e.labourName === activeWorker && e.date === todayStr && e.isAbsent === true),
   [labourData, activeWorker, todayStr]);
 
+  const isHolidayWorker = useMemo(() =>
+    labourData.some(e => e.labourName === activeWorker && e.date === todayStr && e.isHoliday === true),
+  [labourData, activeWorker, todayStr]);
+
+  const isMachineClosedToday = dayStatuses[todayStr]?.type === 'MACHINE_CLOSED';
+  const machineClosedNote = dayStatuses[todayStr]?.note || '';
+
+  const noWorkStatus = isMachineClosedToday
+    ? { type: 'MACHINE_CLOSED', note: machineClosedNote }
+    : isHolidayWorker
+      ? { type: 'HOLIDAY', note: '' }
+      : null;
+
   const paidAmount = useMemo(() =>
     labourData
       .filter(e => e.labourName === activeWorker && !e.isAbsent)
@@ -97,15 +110,17 @@ export default function LabourTracker({ labourData = [], workers = [] }) {
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
   const dateStr = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-  const dotColor  = isAbsent ? 'bg-rose-500' : 'bg-emerald-500';
-  const pingColor = isAbsent ? 'bg-rose-400' : 'bg-emerald-400';
+  const dotColor  = noWorkStatus ? 'bg-slate-400' : isAbsent ? 'bg-rose-500' : 'bg-emerald-500';
+  const pingColor = noWorkStatus ? 'bg-slate-300' : isAbsent ? 'bg-rose-400' : 'bg-emerald-400';
 
   return (
     <>
       <div className={`rounded-2xl border shadow-sm px-4 py-3 mb-3 sm:mb-4 ${
-        isAbsent
-          ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-100'
-          : 'bg-green-50 border-emerald-400 ring-2 ring-emerald-100 shadow-emerald-100'
+        noWorkStatus
+          ? 'bg-slate-50 border-slate-300 ring-2 ring-slate-100'
+          : isAbsent
+            ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-100'
+            : 'bg-green-50 border-emerald-400 ring-2 ring-emerald-100 shadow-emerald-100'
       }`}>
         <div className="flex items-center gap-3">
 
@@ -116,13 +131,13 @@ export default function LabourTracker({ labourData = [], workers = [] }) {
             className="shrink-0 cursor-pointer group"
           >
             <div className={`w-14 h-14 rounded-full overflow-hidden border-2 shadow-sm transition-transform group-active:scale-95 ${
-              isAbsent ? 'border-rose-300' : 'border-emerald-300'
+              noWorkStatus ? 'border-slate-300' : isAbsent ? 'border-rose-300' : 'border-emerald-300'
             }`}>
               {activeWorkerObj.profilePicture
                 ? <img src={activeWorkerObj.profilePicture} alt="" className="w-full h-full object-cover" />
                 : (
                   <div className={`w-full h-full flex items-center justify-center font-black text-xl ${
-                    isAbsent ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                    noWorkStatus ? 'bg-slate-100 text-slate-500' : isAbsent ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
                   }`}>
                     {activeWorker.charAt(0)}
                   </div>
@@ -147,7 +162,19 @@ export default function LabourTracker({ labourData = [], workers = [] }) {
               >
                 {activeWorker}
               </button>
-              {isAbsent ? (
+              {noWorkStatus ? (
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  noWorkStatus.type === 'HOLIDAY'
+                    ? 'bg-blue-50 text-blue-600 border-blue-200'
+                    : 'bg-slate-100 text-slate-500 border-slate-200'
+                }`}>
+                  {noWorkStatus.type === 'HOLIDAY'
+                    ? <Palmtree className="w-3 h-3" />
+                    : <PowerOff className="w-3 h-3" />
+                  }
+                  {noWorkStatus.type === 'HOLIDAY' ? 'Holiday' : 'Machine Closed'}
+                </span>
+              ) : isAbsent ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
                   <AlertTriangle className="w-3 h-3" /> Absent
                 </span>

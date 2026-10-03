@@ -45,7 +45,10 @@ import ExpenseReportPage from './components/ExpenseReportPage';
 import TrashPage from './components/TrashPage';
 import StorageOptimizePage from './components/StorageOptimizePage';
 import DesignStudioPage from './components/DesignStudioPage';
+import AskZPanel from './components/AskZPanel';
+import BonusModal from './components/BonusModal';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
+import { getDayStatuses, setDayStatus } from './utils/dayStatus';
 
 import { 
   getStoredWorkData, saveWorkData, 
@@ -58,7 +61,7 @@ import {
   getSheetConfig, saveSheetConfig,
   createBackupSnapshot
 } from './utils/storage';
-import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet, LayoutTemplate } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet, LayoutTemplate, Gift } from 'lucide-react';
 
 const THEMES = [
   { id: 'professional-blue', name: 'Professional Blue', desc: 'Clean & Corporate',  color: '#2563eb', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
@@ -185,6 +188,10 @@ export default function App() {
   const [scrollToOrderId, setScrollToOrderId] = useState(null);
   // Scroll-to-top button visibility
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [isAskZOpen, setIsAskZOpen] = useState(false);
+
+  // Business-level day statuses (Machine Closed) — stored in localStorage, not Supabase
+  const [dayStatuses, setDayStatusesState] = useState(() => getDayStatuses());
 
   // Push notifications
   const [notifPermission, setNotifPermission] = useState(() => getNotificationPermission());
@@ -213,6 +220,9 @@ export default function App() {
   // Absent Modal (triggered from LabourSection or sidebar)
   const [isAbsentModalOpen, setIsAbsentModalOpen] = useState(false);
   const [absentTargetName, setAbsentTargetName] = useState('');
+
+  // Bonus / Incentive Modal
+  const [isBonusModalOpen, setIsBonusModalOpen] = useState(false);
 
   // Labour Workers Management
   const { workers, activeWorkers, addWorker, updateWorker, toggleActive: toggleWorkerActive, removeWorker } = useLabourWorkers();
@@ -555,10 +565,10 @@ export default function App() {
     setLastSyncTime(new Date().toLocaleTimeString());
   };
 
-  const refresh = async () => {
+  const refresh = async ({ silent = false } = {}) => {
     if (busy.current) return false;
     const token = readGate.current.begin();
-    setIsCloudSyncing(true);
+    if (!silent) setIsCloudSyncing(true);
     try {
       const result = await fetchAllFromSupabase();
       if (!readGate.current.current(token)) return false;
@@ -572,7 +582,7 @@ export default function App() {
       }
       return false;
     } finally {
-      if (readGate.current.current(token)) setIsCloudSyncing(false);
+      if (!silent && readGate.current.current(token)) setIsCloudSyncing(false);
     }
   };
   refreshRef.current = refresh;
@@ -592,7 +602,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const pull = () => { if (active && document.visibilityState === 'visible') refreshRef.current(); };
+    const pull = () => { if (active && document.visibilityState === 'visible') refreshRef.current({ silent: true }); };
     const supabase = getSupabaseClient();
     const channel = supabase?.channel('ledger-' + crypto.randomUUID())
       .on('postgres_changes', { event: '*', schema: 'public' }, pull)
@@ -754,17 +764,29 @@ export default function App() {
   const handleSaveLabour = item => runMutation(db => db.save('labour', item, editingLabourItem), 'Labour entry saved.', editingLabourItem ? 'Updating Labour' : 'Adding Kharcha');
   const handleDeleteLabour = id => runMutation(db => db.remove('labour', labourData.find(w => w.id === id)), 'Labour entry deleted.', 'Deleting Labour');
   const handleAddAbsent = ({ labourName, date, reason, dayType = 'FULL' }) => {
+    if (dayType === 'MACHINE_CLOSED') {
+      setDayStatus(date, 'MACHINE_CLOSED', reason);
+      setDayStatusesState(getDayStatuses());
+      showToast(`Machine Closed marked for ${date}.`);
+      return Promise.resolve(true);
+    }
+    const isHoliday = dayType === 'HOLIDAY';
     const item = {
-      id: `${labourName.toLowerCase()}-absent-${crypto.randomUUID()}`,
+      id: `${labourName.toLowerCase()}-${isHoliday ? 'holiday' : 'absent'}-${crypto.randomUUID()}`,
       labourName,
       date,
       kharcha: 0,
-      details: `[ABSENT:${dayType}]${reason ? ' ' + reason : ''}`,
+      details: isHoliday
+        ? `[HOLIDAY]${reason ? ' ' + reason : ''}`
+        : `[ABSENT:${dayType}]${reason ? ' ' + reason : ''}`,
       settled: false,
       settledDate: null
     };
-    const label = dayType === 'HALF' ? 'half day' : 'full day';
-    return runMutation(db => db.save('labour', item, null), `${labourName} marked absent (${label}) on ${date}.`, 'Recording Absence');
+    const label = isHoliday ? 'holiday' : dayType === 'HALF' ? 'half day' : 'full day';
+    const msg = isHoliday
+      ? `${labourName} — Holiday marked on ${date}.`
+      : `${labourName} marked absent (${label}) on ${date}.`;
+    return runMutation(db => db.save('labour', item, null), msg, isHoliday ? 'Recording Holiday' : 'Recording Absence');
   };
   const handleOpenAddStitch = (workerName) => {
     setEditingStitchItem(null);
@@ -789,14 +811,20 @@ export default function App() {
     const salary = Number(totals.salary ?? workerObj?.salary ?? 0);
     const totalKharcha = Number(totals.kharcha ?? 0);
     const absentDeduction = Math.round(Number(totals.absentDeduction ?? 0));
-    const netPaid = Math.round(salary - totalKharcha - absentDeduction);
+    const bonusTotal = Math.round(Number(totals.bonusTotal ?? 0));
+    const previousCarryForward = Math.round(Number(totals.previousCarryForward ?? 0));
+    const netPaid = Math.round(salary + previousCarryForward + bonusTotal - totalKharcha - absentDeduction);
+    const paidAmount = totals.paidAmount != null ? Math.round(Number(totals.paidAmount)) : Math.max(0, netPaid);
+    const carryForward = Math.max(0, netPaid - paidAmount);
     return runMutation(async db => {
       for (const item of pendingItems) {
         // Absent entries encode their day-type inside `details` ([ABSENT:FULL/HALF]) —
         // re-add that tag since `item.details` here is already the cleaned reason text.
         const details = item.isAbsent
           ? `[ABSENT:${item.isHalfDay ? 'HALF' : 'FULL'}]${item.absenceReason ? ' ' + item.absenceReason : ''}`
-          : item.details;
+          : item.isHoliday
+            ? `[HOLIDAY]${item.holidayReason ? ' ' + item.holidayReason : ''}`
+            : item.details;
         await db.save('labour', { ...item, details, settled: true, settledDate: today }, item);
       }
       // Save settlement history record (non-critical — if table missing, settle still works)
@@ -804,7 +832,6 @@ export default function App() {
         const supabase = getSupabaseClient();
         if (supabase) {
           await supabase.from('labour_settlements').insert(toDbLabourSettlement({
-
             id: `settle-${labourName.toLowerCase()}-${Date.now()}`,
             labourName,
             settledDate: today,
@@ -812,21 +839,44 @@ export default function App() {
             totalKharcha,
             absentDeduction,
             netPaid,
+            paidAmount,
+            carryForward,
+            fromDate: totals.fromDate || null,
+            toDate: totals.toDate || null,
+            description: totals.description || null,
             kharchaEntries: pendingItems
-              .filter(i => !i.isAbsent)
+              .filter(i => !i.isAbsent && !i.isHoliday && !i.isBonus)
               .map(i => ({ date: i.date, amount: i.kharcha, details: i.details || '' })),
-            absentEntries: pendingItems
-              .filter(i => i.isAbsent)
-              .map(i => ({
-                date: i.date,
-                type: i.isHalfDay ? 'HALF' : 'FULL',
-                deduction: Math.round((salary / 30) * (i.isHalfDay ? 0.5 : 1))
-              }))
+            absentEntries: [
+              ...pendingItems
+                .filter(i => i.isAbsent)
+                .map(i => ({
+                  date: i.date,
+                  type: i.isHalfDay ? 'HALF' : 'FULL',
+                  deduction: Math.round((salary / 30) * (i.isHalfDay ? 0.5 : 1))
+                })),
+              ...pendingItems
+                .filter(i => i.isHoliday)
+                .map(i => ({ date: i.date, type: 'HOLIDAY', deduction: 0 }))
+            ]
           }));
         }
       } catch (_) {}
     }, `${labourName}'s dues settled.`, 'Settling Dues');
   };
+  const handleAddBonus = ({ worker, date, amount, reason }) => {
+    if (!worker || !date || !amount || amount <= 0) return Promise.resolve(false);
+    const entry = {
+      id: `bonus-${Date.now()}`,
+      labourName: worker,
+      date,
+      kharcha: Number(amount),
+      details: `[BONUS]${reason ? ' ' + reason : ''}`,
+      settled: false,
+    };
+    return runMutation(db => db.save('labour', entry, null), `Bonus of ₹${amount} added for ${worker}.`, 'Adding Bonus');
+  };
+
   const handleBulkSettle = (items) => {
     if (!items || !items.length) return false;
     const today = new Date().toISOString().split('T')[0];
@@ -966,7 +1016,9 @@ export default function App() {
         ],
       });
     } catch (err) {
-      showError('Backup Failed', err.message || 'Please try again.');
+      const msg = err.message || 'Please try again.';
+      console.error('[Sync Now] Backup failed:', msg);
+      showError('Backup Failed', msg);
     } finally {
       setIsSyncing(false);
     }
@@ -1041,6 +1093,7 @@ export default function App() {
         notifPermission={notifPermission}
         onOpenSearch={() => setIsSearchOpen(true)}
         layout={activeLayout}
+        onOpenAskZ={() => setIsAskZOpen(true)}
       />
 
       {/* Notification permission prompt */}
@@ -1123,12 +1176,14 @@ export default function App() {
         {/* Top In-Progress Live Banner (Maal chal raha hai item status) */}
         <InProgressBanner
           workData={workData}
+          labourData={labourData}
+          dayStatuses={dayStatuses}
           onNavigateToOrder={handleNavigateToOrder}
           onUpdateProgress={(item) => { setProgressModalItem(item); setIsProgressModalOpen(true); }}
         />
 
         {/* Labour Shift Tracker — just below Live Orders In Progress */}
-        <LabourTracker labourData={labourData} workers={activeWorkers} />
+        <LabourTracker labourData={labourData} workers={activeWorkers} dayStatuses={dayStatuses} />
 
         {/* Month Record Top Heading & Quick Navigation */}
         <MonthRecordBanner
@@ -1214,6 +1269,7 @@ export default function App() {
               else setActiveMainTab(tab.toLowerCase());
             }}
             workers={activeWorkers}
+            settlementData={settlementData}
           />
         )}
 
@@ -1290,6 +1346,9 @@ export default function App() {
             clientList={clientList}
             onBack={() => setActiveMainTab('work')}
             onNavigateToOrder={handleNavigateToOrder}
+            onDataRefresh={async () => {
+              try { applySnapshot(await fetchAllFromSupabase()); } catch {}
+            }}
           />
         )}
 
@@ -1300,13 +1359,18 @@ export default function App() {
             labourData={labourData}
             expenseData={expenseData}
             clientList={clientList}
+            selectedWorkData={filteredWorkData}
+            selectedPaymentData={filteredPaymentData}
+            selectedLabourData={filteredLabourData}
+            selectedExpenseData={filteredExpenseData}
+            dateRange={dateRange}
             onBack={() => setActiveMainTab('work')}
           />
         )}
 
         {activeMainTab === 'expense-report' && (
           <ExpenseReportPage
-            expenseData={expenseData}
+            expenseData={filteredExpenseData}
             onBack={() => setActiveMainTab('expense')}
           />
         )}
@@ -1355,6 +1419,7 @@ export default function App() {
         defaultClient={defaultClientForModal}
         clientList={clientList}
         scrollToDesign={workModalScrollToDesign}
+        workData={workData}
       />
 
       <PaymentModal
@@ -1594,6 +1659,26 @@ export default function App() {
         <ArrowUp style={{ width: 18, height: 18 }} />
       </button>
 
+      {/* Ask Z — Business Assistant */}
+      <AskZPanel
+        isOpen={isAskZOpen}
+        onClose={() => setIsAskZOpen(false)}
+        workData={workData}
+        paymentData={paymentData}
+        labourData={labourData}
+        expenseData={expenseData}
+        stitchData={stitchData}
+        clientList={clientList}
+        workers={workers}
+        showScrollTop={showScrollTop}
+        onNavigate={(tab, opts) => {
+          if (tab === 'client-ledger') setLedgerInitialClient(opts?.client || '');
+          if (tab === 'stitch-history') setStitchHistoryInitialWorker(opts?.worker || '');
+          setActiveMainTab(tab);
+          setIsAskZOpen(false);
+        }}
+      />
+
       {/* Mobile Bottom Navigation for iPhone */}
       <MobileBottomNav
         activeMainTab={activeMainTab}
@@ -1634,6 +1719,14 @@ export default function App() {
         labourName={absentTargetName || activeWorkers[0]?.name || 'Dilshad'}
         workers={activeWorkers}
         onSave={handleAddAbsent}
+      />
+
+      {/* Bonus / Incentive Modal */}
+      <BonusModal
+        isOpen={isBonusModalOpen}
+        onClose={() => setIsBonusModalOpen(false)}
+        workers={activeWorkers}
+        onSave={handleAddBonus}
       />
 
       {/* Floating mode indicators */}
@@ -1764,7 +1857,7 @@ export default function App() {
               {/* LABOUR */}
               <div>
                 <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Labour</p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   <button
                     onClick={() => { setActionModalReason(null); setAbsentTargetName(activeWorkers[0]?.name || ''); setIsAbsentModalOpen(true); }}
                     className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-amber-50/50 active:scale-95 transition-all text-center"
@@ -1782,6 +1875,15 @@ export default function App() {
                       <Wallet className="w-4 h-4 text-amber-600" />
                     </div>
                     <span className="text-[11px] font-medium text-t-primary leading-tight">Add Kharcha</span>
+                  </button>
+                  <button
+                    onClick={() => { setActionModalReason(null); setIsBonusModalOpen(true); }}
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-emerald-50/50 active:scale-95 transition-all text-center"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+                      <Gift className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <span className="text-[11px] font-medium text-t-primary leading-tight">Add Bonus</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setActiveMainTab('labour-all'); }}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw, Layers, User, Users, ShoppingBag, Filter, Bell, Search } from 'lucide-react';
+import { RotateCw, Layers, User, Users, ShoppingBag, Filter, Bell, Search, Sparkles } from 'lucide-react';
 
 export default function Navbar({
   activeMainTab,
@@ -24,6 +24,7 @@ export default function Navbar({
   notifPermission = 'default',
   onOpenSearch,
   layout = 'classic',
+  onOpenAskZ,
 }) {
   const isGlass = layout === 'glass';
   const isExecutive = layout === 'executive';
@@ -57,8 +58,21 @@ export default function Navbar({
             </div>
           </button>
 
-          {/* Right: Search + Bell + Filter + Refresh */}
+          {/* Right: Ask Z + Search + Bell + Filter + Refresh */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Ask Z — Business Assistant */}
+            {onOpenAskZ && (
+              <button
+                type="button"
+                onClick={onOpenAskZ}
+                title="Ask Z — Business Assistant"
+                aria-label="Ask Z"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-accent text-white hover:bg-accent/90 border border-accent/80 transition-all active:scale-95 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Ask Z</span>
+              </button>
+            )}
             {/* Search button */}
             {onOpenSearch && (
               <button
