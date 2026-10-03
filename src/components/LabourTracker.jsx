@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Sun, Moon, AlertTriangle, Zap, X, Phone, MapPin, Calendar, IndianRupee, PowerOff, Palmtree } from 'lucide-react';
+import { Sun, Moon, AlertTriangle, Zap, X, Phone, MapPin, Calendar, IndianRupee, PowerOff, Palmtree, PauseCircle, PlayCircle } from 'lucide-react';
 
 function WorkerDetailPopup({ worker, onClose }) {
   if (!worker) return null;
@@ -58,7 +58,7 @@ function WorkerDetailPopup({ worker, onClose }) {
   );
 }
 
-export default function LabourTracker({ labourData = [], workers = [], dayStatuses = {} }) {
+export default function LabourTracker({ labourData = [], workers = [], dayStatuses = {}, idleSessions = [], activeIdleWorkerNames, onStartIdle, onEndIdle }) {
   const [now, setNow] = useState(new Date());
   const [showPopup, setShowPopup] = useState(false);
 
@@ -81,6 +81,11 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
 
   const shiftTime = isDayShift ? '9:00 AM – 9:00 PM' : '9:00 PM – 9:00 AM';
   const todayStr = now.toISOString().slice(0, 10);
+
+  const isWorkerIdle = activeIdleWorkerNames?.has(activeWorker);
+  const activeIdleSession = idleSessions.find(
+    s => s.labourName === activeWorker && s.businessDate === todayStr && !s.idleEnd
+  ) || null;
 
   const isAbsent = useMemo(() =>
     labourData.some(e => e.labourName === activeWorker && e.date === todayStr && e.isAbsent === true),
@@ -110,8 +115,8 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
   const dateStr = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-  const dotColor  = noWorkStatus ? 'bg-slate-400' : isAbsent ? 'bg-rose-500' : 'bg-emerald-500';
-  const pingColor = noWorkStatus ? 'bg-slate-300' : isAbsent ? 'bg-rose-400' : 'bg-emerald-400';
+  const dotColor  = noWorkStatus ? 'bg-slate-400' : isAbsent ? 'bg-rose-500' : isWorkerIdle ? 'bg-amber-400' : 'bg-emerald-500';
+  const pingColor = noWorkStatus ? 'bg-slate-300' : isAbsent ? 'bg-rose-400' : isWorkerIdle ? 'bg-amber-300' : 'bg-emerald-400';
 
   return (
     <>
@@ -178,6 +183,10 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
                   <AlertTriangle className="w-3 h-3" /> Absent
                 </span>
+              ) : isWorkerIdle ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300">
+                  <PauseCircle className="w-3 h-3" /> IDLE
+                </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300">
                   <Zap className="w-3 h-3" /> Working
@@ -195,8 +204,8 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
             <p className="text-[11px] text-slate-500 font-medium">{timeStr} · {dateStr}</p>
           </div>
 
-          {/* Right: Paid / Due stats */}
-          <div className="shrink-0 text-right space-y-1">
+          {/* Right: Paid / Due stats + IDLE button */}
+          <div className="shrink-0 text-right space-y-1.5">
             <div>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Paid</p>
               <p className="text-sm font-black text-emerald-700 leading-tight">₹{paidAmount.toLocaleString('en-IN')}</p>
@@ -208,6 +217,23 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
                   ₹{dueAmount.toLocaleString('en-IN')}
                 </p>
               </div>
+            )}
+            {!noWorkStatus && !isAbsent && (onStartIdle || onEndIdle) && (
+              isWorkerIdle ? (
+                <button
+                  onClick={() => onEndIdle && activeIdleSession && onEndIdle(activeIdleSession.id, activeWorker)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300 hover:bg-amber-200 active:scale-95 transition-all cursor-pointer"
+                >
+                  <PlayCircle className="w-3 h-3" /> Resume
+                </button>
+              ) : (
+                <button
+                  onClick={() => onStartIdle && onStartIdle(activeWorker)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200 active:scale-95 transition-all cursor-pointer"
+                >
+                  <PauseCircle className="w-3 h-3" /> IDLE
+                </button>
+              )
             )}
           </div>
 

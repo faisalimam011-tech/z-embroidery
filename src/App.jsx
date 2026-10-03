@@ -1377,7 +1377,15 @@ export default function App() {
         />
 
         {/* Labour Shift Tracker — just below Live Orders In Progress */}
-        <LabourTracker labourData={labourData} workers={activeWorkers} dayStatuses={dayStatuses} />
+        <LabourTracker
+          labourData={labourData}
+          workers={activeWorkers}
+          dayStatuses={dayStatuses}
+          idleSessions={idleSessions}
+          activeIdleWorkerNames={activeIdleWorkerNames}
+          onStartIdle={handleStartIdle}
+          onEndIdle={handleEndIdle}
+        />
 
         {/* Month Record Top Heading & Quick Navigation */}
         <MonthRecordBanner
@@ -1466,7 +1474,6 @@ export default function App() {
             settlementData={settlementData}
             idleSessions={idleSessions}
             activeIdleWorkerNames={activeIdleWorkerNames}
-            onStartIdle={handleStartIdle}
             onEditAbsent={(item) => { setEditingAbsentItem(item); setAbsentTargetName(item.labourName); setIsAbsentModalOpen(true); }}
             onEditBonus={(item) => { setEditingBonusItem(item); setIsBonusModalOpen(true); }}
             onEditIdleSession={(sess) => { setEditingIdleSession(sess); setIsEditIdleOpen(true); }}
