@@ -203,6 +203,10 @@ export default function App() {
   const [shiftToast, setShiftToast] = useState(null);
   const lastShiftRef = useRef(null); // null | 'day' | 'night'
 
+  // Auto-scroll: which section ID to scroll to after next render
+  const pendingScrollTab = useRef(null);
+  const [scrollVersion, setScrollVersion] = useState(0);
+
   // Modals
   const [isWorkModalOpen, setIsWorkModalOpen] = useState(false);
   const [editingWorkItem, setEditingWorkItem] = useState(null);
@@ -655,6 +659,29 @@ export default function App() {
     }
   }, [actionModalReason]);
 
+  // Scroll to target section after React renders the new activeMainTab
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const sectionId = pendingScrollTab.current;
+    if (!sectionId) return;
+    pendingScrollTab.current = null;
+    const el = document.getElementById(sectionId);
+    if (!el) return;
+    const header = document.querySelector('.sticky.top-0');
+    const headerH = header ? header.getBoundingClientRect().height : 64;
+    const y = el.getBoundingClientRect().top + window.scrollY - headerH - 16;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: Math.max(0, y), behavior: reduced ? 'auto' : 'smooth' });
+  }, [activeMainTab, scrollVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const navigateTo = (tab, opts = {}) => {
+    const isWorkerTab = activeWorkers.some(w => w.name.toLowerCase() === tab);
+    pendingScrollTab.current = (tab === 'labour-all' || isWorkerTab) ? 'section-labour' : `section-${tab}`;
+    setScrollVersion(v => v + 1);
+    setActiveMainTab(tab);
+    if (!opts.keepSidebar) setIsSidebarOpen(false);
+  };
+
   const runMutation = async (operation, successMessage, loadingTitle = 'Processing') => {
     if (busy.current) return false;
     if (!loaded.current) { showToast('Load cloud data first — tap Sync Now.'); return false; }
@@ -1073,7 +1100,7 @@ export default function App() {
       {/* Header / Navbar */}
       <Navbar
         activeMainTab={activeMainTab}
-        setActiveMainTab={setActiveMainTab}
+        setActiveMainTab={navigateTo}
         onOpenWorkModal={handleOpenAddWork}
         onOpenClientModal={() => setIsClientModalOpen(true)}
         onOpenLabourModal={() => handleOpenAddLabour('Dilshad')}
@@ -1112,8 +1139,8 @@ export default function App() {
         onClose={() => setIsSidebarOpen(false)}
         activeClientTab={activeClientTab}
         setActiveClientTab={(client) => {
-          setActiveMainTab('work');
           setActiveClientTab(client);
+          navigateTo('work');
         }}
         clientList={clientList}
         onOpenClientModal={() => {
@@ -1131,8 +1158,8 @@ export default function App() {
         workData={workData}
         paymentData={paymentData}
         workers={workers}
-        onOpenTrash={() => { setIsSidebarOpen(false); setActiveMainTab('trash'); }}
-        onOpenStorageOptimize={() => { setIsSidebarOpen(false); setActiveMainTab('storage-optimize'); }}
+        onOpenTrash={() => navigateTo('trash')}
+        onOpenStorageOptimize={() => navigateTo('storage-optimize')}
         onAddWorker={() => { setIsSidebarOpen(false); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
         onAddStitch={() => { setIsSidebarOpen(false); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
         onToggleWorker={toggleWorkerActive}
@@ -1206,17 +1233,17 @@ export default function App() {
           paymentData={filteredPaymentData}
           activeClientTab={activeClientTab}
           onStatusFilterClick={(status) => {
-            setActiveMainTab('work');
+            navigateTo('work');
             setStatusFilter(status);
           }}
-          onExpenseCardClick={() => setActiveMainTab('expense')}
-          onOpenInsights={() => setActiveMainTab('insights')}
+          onExpenseCardClick={() => navigateTo('expense')}
+          onOpenInsights={() => navigateTo('insights')}
           layout={activeLayout}
         />
 
         {/* Dynamic Section based on selected Tab */}
         {activeMainTab === 'work' && (
-          <WorkSection
+          <div id="section-work"><WorkSection
             workData={filteredWorkData}
             paymentData={filteredPaymentData}
             clientList={clientList}
@@ -1244,11 +1271,11 @@ export default function App() {
             onOpenKhata={() => { setLedgerInitialClient(activeClientTab !== 'All' ? activeClientTab : clientList[0] || ''); setActiveMainTab('client-ledger'); }}
             onOpenDesignLibrary={() => setActiveMainTab('design-library')}
             layout={activeLayout}
-          />
+          /></div>
         )}
 
         {(activeMainTab === 'labour-all' || activeWorkers.some(w => w.name.toLowerCase() === activeMainTab)) && (
-          <LabourSection
+          <div id="section-labour"><LabourSection
             labourData={filteredLabourData}
             onAddLabour={handleOpenAddLabour}
             onEditLabour={handleOpenEditLabour}
@@ -1270,21 +1297,21 @@ export default function App() {
             }}
             workers={activeWorkers}
             settlementData={settlementData}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'expense' && (
-          <ExpenseSection
+          <div id="section-expense"><ExpenseSection
             expenseData={filteredExpenseData}
             onAddExpense={handleOpenAddExpense}
             onEditExpense={handleOpenEditExpense}
             onDeleteExpense={handleDeleteExpense}
             onOpenExpenseReport={() => setActiveMainTab('expense-report')}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'settlement-history' && (
-          <SettlementHistoryPage
+          <div id="section-settlement-history"><SettlementHistoryPage
             settlementData={settlementData}
             workers={workers}
             labourData={filteredLabourData}
@@ -1295,11 +1322,11 @@ export default function App() {
             onClearFilter={handleClearDateFilter}
             isLoading={isFilterChanging}
             onBack={() => setActiveMainTab('labour-all')}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'stitch-history' && (
-          <StitchHistoryPage
+          <div id="section-stitch-history"><StitchHistoryPage
             stitchData={filteredStitchData}
             workers={activeWorkers}
             dateRange={dateRange}
@@ -1312,11 +1339,11 @@ export default function App() {
             onEdit={(entry) => { setEditingStitchItem(entry); setDefaultStitchWorker(entry.labourName || ''); setIsStitchModalOpen(true); }}
             onDelete={handleDeleteStitch}
             defaultWorkerName={stitchHistoryInitialWorker}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'client-ledger' && (
-          <ClientLedgerPage
+          <div id="section-client-ledger"><ClientLedgerPage
             workData={filteredWorkData}
             paymentData={filteredPaymentData}
             clientList={clientList}
@@ -1329,19 +1356,19 @@ export default function App() {
             isLoading={isFilterChanging}
             onBack={() => setActiveMainTab('work')}
             defaultClientName={ledgerInitialClient || activeClientTab}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'attendance' && (
-          <AttendanceCalendarPage
+          <div id="section-attendance"><AttendanceCalendarPage
             labourData={labourData}
             workers={activeWorkers}
             onBack={() => setActiveMainTab('labour-all')}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'design-library' && (
-          <DesignLibraryPage
+          <div id="section-design-library"><DesignLibraryPage
             workData={workData}
             clientList={clientList}
             onBack={() => setActiveMainTab('work')}
@@ -1349,11 +1376,11 @@ export default function App() {
             onDataRefresh={async () => {
               try { applySnapshot(await fetchAllFromSupabase()); } catch {}
             }}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'insights' && (
-          <InsightsPage
+          <div id="section-insights"><InsightsPage
             workData={workData}
             paymentData={paymentData}
             labourData={labourData}
@@ -1365,36 +1392,36 @@ export default function App() {
             selectedExpenseData={filteredExpenseData}
             dateRange={dateRange}
             onBack={() => setActiveMainTab('work')}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'expense-report' && (
-          <ExpenseReportPage
+          <div id="section-expense-report"><ExpenseReportPage
             expenseData={filteredExpenseData}
             onBack={() => setActiveMainTab('expense')}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'trash' && (
-          <TrashPage
+          <div id="section-trash"><TrashPage
             onBack={() => setActiveMainTab('work')}
             onFetchTrashed={handleFetchTrashed}
             onRestore={handleRestoreItem}
             onPermanentDelete={handlePermanentDelete}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'storage-optimize' && (
-          <StorageOptimizePage
+          <div id="section-storage-optimize"><StorageOptimizePage
             workData={workData}
             clientPhotos={clientPhotos}
             onBack={() => setActiveMainTab('work')}
             onRefreshData={refresh}
-          />
+          /></div>
         )}
 
         {activeMainTab === 'design-studio' && (
-          <DesignStudioPage
+          <div id="section-design-studio"><DesignStudioPage
             currentLayout={designLayout}
             previewLayout={previewLayout}
             onApply={(layoutId) => {
@@ -1404,7 +1431,7 @@ export default function App() {
             }}
             onPreview={(layoutId) => setPreviewLayout(layoutId)}
             onBack={() => setActiveMainTab('work')}
-          />
+          /></div>
         )}
       </main>
 
@@ -1674,15 +1701,15 @@ export default function App() {
         onNavigate={(tab, opts) => {
           if (tab === 'client-ledger') setLedgerInitialClient(opts?.client || '');
           if (tab === 'stitch-history') setStitchHistoryInitialWorker(opts?.worker || '');
-          setActiveMainTab(tab);
           setIsAskZOpen(false);
+          navigateTo(tab);
         }}
       />
 
       {/* Mobile Bottom Navigation for iPhone */}
       <MobileBottomNav
         activeMainTab={activeMainTab}
-        setActiveMainTab={setActiveMainTab}
+        setActiveMainTab={navigateTo}
         onOpenWorkModal={handleOpenAddWork}
         onOpenLabourModal={() => handleOpenAddLabour(activeWorkers[0]?.name || 'Dilshad')}
         onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
