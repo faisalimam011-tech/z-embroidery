@@ -49,6 +49,7 @@ import AskZPanel from './components/AskZPanel';
 import BonusModal from './components/BonusModal';
 import IdleTimerPanel from './components/IdleTimerPanel';
 import IdleConfirmModal from './components/IdleConfirmModal';
+import EditIdleSessionModal from './components/EditIdleSessionModal';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 import { getDayStatuses, setDayStatus } from './utils/dayStatus';
 
@@ -231,9 +232,15 @@ export default function App() {
   // Absent Modal (triggered from LabourSection or sidebar)
   const [isAbsentModalOpen, setIsAbsentModalOpen] = useState(false);
   const [absentTargetName, setAbsentTargetName] = useState('');
+  const [editingAbsentItem, setEditingAbsentItem] = useState(null);
 
   // Bonus / Incentive Modal
   const [isBonusModalOpen, setIsBonusModalOpen] = useState(false);
+  const [editingBonusItem, setEditingBonusItem] = useState(null);
+
+  // Edit Idle Session Modal
+  const [editingIdleSession, setEditingIdleSession] = useState(null);
+  const [isEditIdleOpen, setIsEditIdleOpen] = useState(false);
 
   // Labour Workers Management
   const { workers, activeWorkers, addWorker, updateWorker, toggleActive: toggleWorkerActive, removeWorker } = useLabourWorkers();
@@ -854,7 +861,7 @@ export default function App() {
   const handleOpenEditLabour = item => { setEditingLabourItem(item); setDefaultLabourForModal(item.labourName); setIsLabourModalOpen(true); };
   const handleSaveLabour = item => runMutation(db => db.save('labour', item, editingLabourItem), 'Labour entry saved.', editingLabourItem ? 'Updating Labour' : 'Adding Kharcha');
   const handleDeleteLabour = id => runMutation(db => db.remove('labour', labourData.find(w => w.id === id)), 'Labour entry deleted.', 'Deleting Labour');
-  const handleAddAbsent = ({ labourName, date, reason, dayType = 'FULL' }) => {
+  const handleAddAbsent = ({ labourName, date, reason, dayType = 'FULL', id: existingId }) => {
     if (dayType === 'MACHINE_CLOSED') {
       setDayStatus(date, 'MACHINE_CLOSED', reason);
       setDayStatusesState(getDayStatuses());
@@ -862,22 +869,30 @@ export default function App() {
       return Promise.resolve(true);
     }
     const isHoliday = dayType === 'HOLIDAY';
+    const previous = existingId ? labourData.find(e => e.id === existingId) || null : null;
     const item = {
-      id: `${labourName.toLowerCase()}-${isHoliday ? 'holiday' : 'absent'}-${crypto.randomUUID()}`,
+      id: existingId || `${labourName.toLowerCase()}-${isHoliday ? 'holiday' : 'absent'}-${crypto.randomUUID()}`,
       labourName,
       date,
       kharcha: 0,
       details: isHoliday
         ? `[HOLIDAY]${reason ? ' ' + reason : ''}`
         : `[ABSENT:${dayType}]${reason ? ' ' + reason : ''}`,
-      settled: false,
-      settledDate: null
+      settled: previous?.settled || false,
+      settledDate: previous?.settledDate || null,
     };
     const label = isHoliday ? 'holiday' : dayType === 'HALF' ? 'half day' : 'full day';
     const msg = isHoliday
+      ? `${labourName} — Holiday updated for ${date}.`
+      : `${labourName} absence updated (${label}) for ${date}.`;
+    if (existingId) {
+      return runMutation(db => db.save('labour', item, previous), msg, 'Updating Attendance');
+    }
+    const addLabel = isHoliday ? 'holiday' : dayType === 'HALF' ? 'half day' : 'full day';
+    const addMsg = isHoliday
       ? `${labourName} — Holiday marked on ${date}.`
-      : `${labourName} marked absent (${label}) on ${date}.`;
-    return runMutation(db => db.save('labour', item, null), msg, isHoliday ? 'Recording Holiday' : 'Recording Absence');
+      : `${labourName} marked absent (${addLabel}) on ${date}.`;
+    return runMutation(db => db.save('labour', item, null), addMsg, isHoliday ? 'Recording Holiday' : 'Recording Absence');
   };
   const handleOpenAddStitch = (workerName) => {
     setEditingStitchItem(null);
@@ -955,17 +970,39 @@ export default function App() {
       } catch (_) {}
     }, `${labourName}'s dues settled.`, 'Settling Dues');
   };
-  const handleAddBonus = ({ worker, date, amount, reason }) => {
+  const handleAddBonus = ({ worker, date, amount, reason, id: existingId }) => {
     if (!worker || !date || !amount || amount <= 0) return Promise.resolve(false);
+    const previous = existingId ? labourData.find(e => e.id === existingId) || null : null;
     const entry = {
-      id: `bonus-${Date.now()}`,
+      id: existingId || `bonus-${Date.now()}`,
       labourName: worker,
       date,
       kharcha: Number(amount),
       details: `[BONUS]${reason ? ' ' + reason : ''}`,
-      settled: false,
+      settled: previous?.settled || false,
+      settledDate: previous?.settledDate || null,
     };
+    if (existingId) {
+      return runMutation(db => db.save('labour', entry, previous), `Bonus updated to ₹${amount} for ${worker}.`, 'Updating Bonus');
+    }
     return runMutation(db => db.save('labour', entry, null), `Bonus of ₹${amount} added for ${worker}.`, 'Adding Bonus');
+  };
+
+  const handleSaveEditedIdle = async ({ id, idleStart, idleEnd, note }) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const now = new Date().toISOString();
+    const { data } = await supabase
+      .from('worker_idle_sessions')
+      .update({ idle_start: idleStart, idle_end: idleEnd, note: note || null, updated_at: now })
+      .eq('id', id)
+      .select()
+      .single();
+    if (data) {
+      setIdleSessions(prev => prev.map(s => s.id === id ? fromDbIdleSession(data) : s));
+    }
+    setIsEditIdleOpen(false);
+    setEditingIdleSession(null);
   };
 
   // IDLE Labour Tracking handlers
@@ -1414,6 +1451,9 @@ export default function App() {
             idleSessions={idleSessions}
             activeIdleWorkerNames={activeIdleWorkerNames}
             onStartIdle={handleStartIdle}
+            onEditAbsent={(item) => { setEditingAbsentItem(item); setAbsentTargetName(item.labourName); setIsAbsentModalOpen(true); }}
+            onEditBonus={(item) => { setEditingBonusItem(item); setIsBonusModalOpen(true); }}
+            onEditIdleSession={(sess) => { setEditingIdleSession(sess); setIsEditIdleOpen(true); }}
           /></div>
         )}
 
@@ -1859,18 +1899,28 @@ export default function App() {
 {/* Absent Modal (triggered from LabourSection) */}
       <AbsentModal
         isOpen={isAbsentModalOpen}
-        onClose={() => setIsAbsentModalOpen(false)}
+        onClose={() => { setIsAbsentModalOpen(false); setEditingAbsentItem(null); }}
         labourName={absentTargetName || activeWorkers[0]?.name || 'Dilshad'}
         workers={activeWorkers}
         onSave={handleAddAbsent}
+        editingItem={editingAbsentItem}
       />
 
       {/* Bonus / Incentive Modal */}
       <BonusModal
         isOpen={isBonusModalOpen}
-        onClose={() => setIsBonusModalOpen(false)}
+        onClose={() => { setIsBonusModalOpen(false); setEditingBonusItem(null); }}
         workers={activeWorkers}
         onSave={handleAddBonus}
+        editingItem={editingBonusItem}
+      />
+
+      {/* Edit Idle Session Modal */}
+      <EditIdleSessionModal
+        isOpen={isEditIdleOpen}
+        onClose={() => { setIsEditIdleOpen(false); setEditingIdleSession(null); }}
+        onSave={handleSaveEditedIdle}
+        session={editingIdleSession}
       />
 
       {/* IDLE Confirm Modal */}

@@ -2,9 +2,10 @@ import React, { useState, useMemo } from 'react';
 import {
   Edit2, Trash2, Calendar,
   Check, Clock, ChevronDown, Ban, Scissors, Receipt, CalendarDays,
-  X, Phone, MapPin, IndianRupee, Gift, PauseCircle
+  X, Phone, MapPin, IndianRupee, Gift, PauseCircle, Palmtree
 } from 'lucide-react';
 import SettleConfirmModal from './SettleConfirmModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import { useDeleteMode } from '../contexts/DeleteModeContext';
 
 function WorkerDetailPopup({ worker, onClose }) {
@@ -82,12 +83,16 @@ export default function LabourSection({
   idleSessions = [],
   activeIdleWorkerNames,
   onStartIdle,
+  onEditAbsent,
+  onEditBonus,
+  onEditIdleSession,
 }) {
   const deleteMode = useDeleteMode();
   const [settlementFilter, setSettlementFilter] = useState('due');
   const [isExpanded, setIsExpanded] = useState(false);
   const [showWorkerPopup, setShowWorkerPopup] = useState(false);
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState(null);
 
   const activeBaseItems = useMemo(() => {
     if (activeLabourTab === 'All') return labourData;
@@ -111,7 +116,7 @@ export default function LabourSection({
   const tabFiltered = useMemo(() => {
     if (settlementFilter === 'due') return activeBaseItems.filter(i => !i.settled && !i.isAbsent && !i.isHoliday);
     if (settlementFilter === 'settled') return activeBaseItems.filter(i => Boolean(i.settled) && !i.isHoliday);
-    return activeBaseItems.filter(i => !i.isHoliday);
+    return activeBaseItems; // 'all' includes holidays
   }, [activeBaseItems, settlementFilter]);
 
   const sortedItems = useMemo(() =>
@@ -385,15 +390,22 @@ export default function LabourSection({
                       ) : sortedItems.map(item => (
                         <tr
                           key={item.id}
-                          className={`hover:bg-slate-50/80 transition-colors ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/40' : item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''}`}
+                          className={`hover:bg-slate-50/80 transition-colors ${
+                            item.isHoliday ? 'bg-blue-50/20' :
+                            item.isAbsent && !item.settled ? 'bg-rose-50/30' :
+                            item.isAbsent && item.settled ? 'bg-slate-50/40' :
+                            item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''
+                          }`}
                         >
                           <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">{item.date}</td>
                           <td className="py-3 px-4 text-xs text-slate-700 font-medium">
                             {item.isBonus
                               ? <span className="flex items-center gap-1 font-bold text-emerald-700"><Gift className="w-3 h-3 shrink-0" />{item.bonusReason || 'Bonus'}</span>
-                              : item.isAbsent
-                                ? <span className={`font-bold ${item.settled ? 'text-slate-400' : 'text-rose-600'}`}>{item.absenceReason || 'Absent'}</span>
-                                : item.details || <span className="text-slate-400 italic">Daily wage</span>
+                              : item.isHoliday
+                                ? <span className="flex items-center gap-1 font-bold text-blue-600"><Palmtree className="w-3 h-3 shrink-0" />{item.holidayReason || 'Holiday'}</span>
+                                : item.isAbsent
+                                  ? <span className={`font-bold ${item.settled ? 'text-slate-400' : 'text-rose-600'}`}>{item.absenceReason || 'Absent'}</span>
+                                  : item.details || <span className="text-slate-400 italic">Daily wage</span>
                             }
                           </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
@@ -407,6 +419,10 @@ export default function LabourSection({
                                   <Gift className="w-3 h-3" /> Bonus
                                 </span>
                               )
+                            ) : item.isHoliday ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                <Palmtree className="w-3 h-3" /> Holiday
+                              </span>
                             ) : item.isAbsent ? (
                               item.settled ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200">
@@ -430,6 +446,8 @@ export default function LabourSection({
                           <td className="py-3 px-4 text-right font-bold whitespace-nowrap">
                             {item.isBonus ? (
                               <span className={item.settled ? 'text-slate-400 line-through' : 'text-emerald-600 font-black'}>+₹{(item.bonusAmount || 0).toLocaleString('en-IN')}</span>
+                            ) : item.isHoliday ? (
+                              <span className="text-blue-400 text-xs font-semibold">₹0 holiday</span>
                             ) : item.isAbsent ? (() => {
                               const ded = getAbsentDeduction(item);
                               return ded > 0
@@ -441,23 +459,20 @@ export default function LabourSection({
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              {!item.isAbsent && (
-                                <button
-                                  onClick={() => onEditLabour(item)}
-                                  title="Edit"
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                                >
-                                  <Edit2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                              <button
+                                onClick={() => {
+                                  if (item.isAbsent || item.isHoliday) onEditAbsent && onEditAbsent(item);
+                                  else if (item.isBonus) onEditBonus && onEditBonus(item);
+                                  else onEditLabour && onEditLabour(item);
+                                }}
+                                title="Edit"
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
                               {deleteMode && (
                                 <button
-                                  onClick={() => {
-                                    const msg = item.isAbsent
-                                      ? `Remove absent record for ${item.date}?`
-                                      : `Delete entry of ₹${item.kharcha}?`;
-                                    if (window.confirm(msg)) onDeleteLabour(item.id);
-                                  }}
+                                  onClick={() => setPendingDeleteItem(item)}
                                   title="Delete"
                                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                 >
@@ -493,7 +508,7 @@ export default function LabourSection({
                   ) : sortedItems.map(item => (
                     <div
                       key={item.id}
-                      className={`px-4 py-3 ${item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/60' : item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''}`}
+                      className={`px-4 py-3 ${item.isHoliday ? 'bg-blue-50/20' : item.isAbsent && !item.settled ? 'bg-rose-50/30' : item.isAbsent && item.settled ? 'bg-slate-50/60' : item.isBonus && !item.settled ? 'bg-emerald-50/30' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         {/* Left: Amount + date + notes + status */}
@@ -503,6 +518,8 @@ export default function LabourSection({
                               <span className={`font-black text-base ${item.settled ? 'text-slate-400 line-through' : 'text-emerald-600'}`}>
                                 +₹{(item.bonusAmount || 0).toLocaleString('en-IN')}
                               </span>
+                            ) : item.isHoliday ? (
+                              <span className="font-black text-base text-blue-500">₹0</span>
                             ) : item.isAbsent ? (() => {
                               const ded = getAbsentDeduction(item);
                               return (
@@ -525,6 +542,10 @@ export default function LabourSection({
                                   <Gift className="w-2.5 h-2.5" /> Bonus
                                 </span>
                               )
+                            ) : item.isHoliday ? (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                <Palmtree className="w-2.5 h-2.5" /> Holiday
+                              </span>
                             ) : item.isAbsent ? (
                               item.settled ? (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
@@ -544,33 +565,35 @@ export default function LabourSection({
                           <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                             <Calendar className="w-3 h-3 shrink-0" />{item.date}
                           </p>
-                          {(item.isBonus ? item.bonusReason : item.details || item.absenceReason) && (
+                          {item.isHoliday ? (
+                            (item.holidayReason || item.absenceReason) && (
+                              <p className="text-xs font-medium mt-0.5 truncate text-blue-600 flex items-center gap-1">
+                                <Palmtree className="w-3 h-3 shrink-0" />
+                                {item.holidayReason || item.absenceReason}
+                              </p>
+                            )
+                          ) : (item.isBonus ? item.bonusReason : item.details || item.absenceReason) ? (
                             <p className={`text-xs font-medium mt-0.5 truncate ${item.isAbsent ? 'text-rose-700' : item.isBonus ? 'text-emerald-700' : 'text-slate-500'}`}>
                               {item.isBonus ? (item.bonusReason || 'Bonus') : item.isAbsent ? (item.absenceReason || 'Absent') : item.details}
                             </p>
-                          )}
+                          ) : null}
                         </div>
 
                         {/* Right: Icon buttons + # */}
                         <div className="flex items-center gap-1 shrink-0">
-                          {!item.isAbsent && (
-                            <button
-                              onClick={() => onEditLabour(item)}
-                              className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            onClick={() => {
+                              if (item.isAbsent || item.isHoliday) onEditAbsent && onEditAbsent(item);
+                              else if (item.isBonus) onEditBonus && onEditBonus(item);
+                              else onEditLabour && onEditLabour(item);
+                            }}
+                            className="p-1.5 rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
                           {deleteMode && (
                             <button
-                              onClick={() => {
-                                const msg = item.isAbsent
-                                  ? `Remove absent for ${item.date}?`
-                                  : item.isBonus
-                                    ? `Delete bonus of +₹${item.bonusAmount}?`
-                                    : `Delete ₹${item.kharcha}?`;
-                                if (window.confirm(msg)) onDeleteLabour(item.id);
-                              }}
+                              onClick={() => setPendingDeleteItem(item)}
                               className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -589,6 +612,53 @@ export default function LabourSection({
                     </div>
                   )}
                 </div>
+
+                {/* Today's Completed IDLE Sessions */}
+                {activeLabourTab !== 'All' && (() => {
+                  const todayIdleSessions = idleSessions.filter(
+                    s => s.labourName === activeLabourTab && s.businessDate === today && s.idleEnd
+                  );
+                  if (todayIdleSessions.length === 0) return null;
+                  return (
+                    <div className="border-t border-slate-100">
+                      <div className="px-4 sm:px-5 py-2 bg-slate-50/60 flex items-center gap-2">
+                        <PauseCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Today&apos;s Idle Sessions</span>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                        {todayIdleSessions.map((sess, idx) => {
+                          const durSecs = Math.max(0, Math.floor((new Date(sess.idleEnd) - new Date(sess.idleStart)) / 1000));
+                          const dH = Math.floor(durSecs / 3600);
+                          const dM = Math.floor((durSecs % 3600) / 60);
+                          const dS = durSecs % 60;
+                          const durLabel = `${dH}h ${String(dM).padStart(2, '0')}m ${String(dS).padStart(2, '0')}s`;
+                          return (
+                            <div key={sess.id} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[10px] font-mono text-slate-400 shrink-0">#{idx + 1}</span>
+                                <div className="min-w-0">
+                                  <span className="text-xs font-bold text-slate-700">{durLabel}</span>
+                                  {sess.note && <span className="text-[11px] text-slate-400 ml-1.5">· {sess.note}</span>}
+                                  <p className="text-[10px] text-slate-400 mt-0.5">
+                                    {new Date(sess.idleStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    {' → '}
+                                    {new Date(sess.idleEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => onEditIdleSession && onEditIdleSession(sess)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors shrink-0"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Salary Due Summary */}
                 {activeLabourTab !== 'All' && activeWorker && activeWorker.salary > 0 && (
@@ -677,6 +747,16 @@ export default function LabourSection({
         previousCarryForward={previousCarryForward}
         defaultFromDate={unsettledFromDate}
         defaultToDate={today}
+      />
+
+      <DeleteConfirmModal
+        isOpen={!!pendingDeleteItem}
+        onClose={() => setPendingDeleteItem(null)}
+        onConfirm={() => {
+          if (pendingDeleteItem) onDeleteLabour && onDeleteLabour(pendingDeleteItem.id);
+          setPendingDeleteItem(null);
+        }}
+        item={pendingDeleteItem}
       />
     </>
   );

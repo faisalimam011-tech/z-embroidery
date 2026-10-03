@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Gift } from 'lucide-react';
+import { X, Gift, AlertTriangle } from 'lucide-react';
 
 const BOUNCE_CSS = `
 @keyframes modalBounce {
@@ -12,7 +12,7 @@ const BOUNCE_CSS = `
 .bonus-modal-bounce { animation: modalBounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 `;
 
-export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
+export default function BonusModal({ isOpen, onClose, onSave, workers = [], editingItem = null }) {
   const today = new Date().toISOString().slice(0, 10);
   const [worker, setWorker] = useState('');
   const [date, setDate] = useState(today);
@@ -22,13 +22,20 @@ export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
 
   useEffect(() => {
     if (isOpen) {
-      setWorker(workers[0]?.name || '');
-      setDate(today);
-      setAmount('');
-      setReason('');
+      if (editingItem) {
+        setWorker(editingItem.labourName || workers[0]?.name || '');
+        setDate(editingItem.date || today);
+        setAmount(String(editingItem.bonusAmount || ''));
+        setReason(editingItem.bonusReason || '');
+      } else {
+        setWorker(workers[0]?.name || '');
+        setDate(today);
+        setAmount('');
+        setReason('');
+      }
       setSaving(false);
     }
-  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, editingItem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
@@ -39,7 +46,7 @@ export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
     if (!canSave || saving) return;
     setSaving(true);
     try {
-      await onSave({ worker, date, amount: amountNum, reason: reason.trim() });
+      await onSave({ worker, date, amount: amountNum, reason: reason.trim(), ...(editingItem ? { id: editingItem.id } : {}) });
       onClose();
     } finally {
       setSaving(false);
@@ -62,7 +69,7 @@ export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
             <div className="p-1.5 bg-white/20 rounded-xl">
               <Gift className="w-4 h-4" />
             </div>
-            <h3 className="font-black text-base">Add Bonus / Incentive</h3>
+            <h3 className="font-black text-base">{editingItem ? 'Edit Bonus / Incentive' : 'Add Bonus / Incentive'}</h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer">
             <X className="w-4 h-4" />
@@ -71,9 +78,18 @@ export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
 
         {/* Body */}
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
-          <p className="text-xs text-slate-500 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
-            Bonus / Incentive <strong>adds</strong> to the worker's payable. It will appear as a green entry and be included in the next settlement.
-          </p>
+          {editingItem?.settled ? (
+            <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-amber-800 font-medium leading-snug">
+                This record is part of a settled period. Editing it may affect the outstanding balance but will not reverse any payment already made.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
+              Bonus / Incentive <strong>adds</strong> to the worker's payable. It will appear as a green entry and be included in the next settlement.
+            </p>
+          )}
 
           {/* Worker */}
           <div className="space-y-1.5">
@@ -139,7 +155,7 @@ export default function BonusModal({ isOpen, onClose, onSave, workers = [] }) {
             disabled={!canSave || saving}
             className="w-full py-3.5 rounded-2xl text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-lg shadow-emerald-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {saving ? 'Saving…' : `Add +₹${amountNum > 0 ? amountNum.toLocaleString('en-IN') : '0'} Bonus`}
+            {saving ? 'Saving…' : editingItem ? `Save Changes (+₹${amountNum > 0 ? amountNum.toLocaleString('en-IN') : '0'})` : `Add +₹${amountNum > 0 ? amountNum.toLocaleString('en-IN') : '0'} Bonus`}
           </button>
           <button
             onClick={onClose}

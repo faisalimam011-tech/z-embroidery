@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Ban, AlertCircle, User, Palmtree, PowerOff } from 'lucide-react';
+import { X, Ban, AlertCircle, User, Palmtree, PowerOff, AlertTriangle } from 'lucide-react';
 
-export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dilshad', workers = [] }) {
+export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dilshad', workers = [], editingItem = null }) {
   const today = new Date().toISOString().slice(0, 10);
   const [selectedWorker, setSelectedWorker] = useState(labourName);
   const [date, setDate] = useState(today);
@@ -12,14 +12,21 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedWorker(labourName);
-      setDate(today);
-      setReason('');
-      setDayType('FULL');
+      if (editingItem) {
+        setSelectedWorker(editingItem.labourName || labourName);
+        setDate(editingItem.date || today);
+        setReason(editingItem.absenceReason || editingItem.holidayReason || '');
+        setDayType(editingItem.isHoliday ? 'HOLIDAY' : editingItem.isHalfDay ? 'HALF' : 'FULL');
+      } else {
+        setSelectedWorker(labourName);
+        setDate(today);
+        setReason('');
+        setDayType('FULL');
+      }
       setErrors({});
       setIsSaving(false);
     }
-  }, [isOpen, labourName]);
+  }, [isOpen, labourName, editingItem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     const errs = {};
@@ -28,7 +35,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
     setIsSaving(true);
-    const result = await onSave({ labourName: selectedWorker, date, reason: reason.trim(), dayType });
+    const result = await onSave({ labourName: selectedWorker, date, reason: reason.trim(), dayType, ...(editingItem ? { id: editingItem.id } : {}) });
     setIsSaving(false);
     if (result !== false) onClose();
   };
@@ -51,7 +58,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
       ? <Palmtree className="w-4 h-4" />
       : <Ban className="w-4 h-4" />;
 
-  const headerTitle = isMachineClosed ? 'Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent';
+  const headerTitle = editingItem ? 'Edit Attendance' : isMachineClosed ? 'Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent';
   const headerSub = isMachineClosed ? 'Business-level status' : displayName;
 
   return (
@@ -75,6 +82,16 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
 
         {/* Body */}
         <div className="p-5 space-y-4">
+
+          {/* Settled-period warning when editing a settled record */}
+          {editingItem?.settled && (
+            <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-amber-800 font-medium leading-snug">
+                This record is part of a settled period. Editing it may affect the outstanding balance but will not reverse any payment already made.
+              </p>
+            </div>
+          )}
 
           {/* Machine Closed note */}
           {isMachineClosed && (
@@ -144,7 +161,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
               <option value="FULL">Full Day Absent</option>
               <option value="HALF">Half Day Absent</option>
               <option value="HOLIDAY">Holiday (₹0 deduction)</option>
-              <option value="MACHINE_CLOSED">Machine Closed</option>
+              {!editingItem && <option value="MACHINE_CLOSED">Machine Closed</option>}
             </select>
           </div>
 
@@ -189,7 +206,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
             }`}
           >
             {isMachineClosed ? <PowerOff className="w-4 h-4" /> : isHoliday ? <Palmtree className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
-            {isSaving ? 'Saving…' : isMachineClosed ? 'Mark Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent'}
+            {isSaving ? 'Saving…' : editingItem ? 'Save Changes' : isMachineClosed ? 'Mark Machine Closed' : isHoliday ? 'Mark Holiday' : 'Mark Absent'}
           </button>
         </div>
       </div>
