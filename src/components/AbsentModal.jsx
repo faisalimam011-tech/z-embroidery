@@ -144,7 +144,7 @@ export default function AbsentModal({ isOpen, onClose, onSave, labourName = 'Dil
               <option value="FULL">Full Day Absent</option>
               <option value="HALF">Half Day Absent</option>
               <option value="HOLIDAY">Holiday (₹0 deduction)</option>
-              <option value="MACHINE_CLOSED">Machine Closed — No Work</option>
+              <option value="MACHINE_CLOSED">Machine Closed</option>
             </select>
           </div>
 

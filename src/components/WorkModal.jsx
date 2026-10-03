@@ -151,61 +151,95 @@ export default function WorkModal({
   }, [isOpen, scrollToDesign]);
 
   const handleImageSelect = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    // Validate overall limit
+    if (files.length > 3) {
+      setImageError('You can upload up to 3 images for one work order.');
+      if (e.target) e.target.value = '';
+      return;
+    }
+
     setImageError('');
     setImageProcessing(true);
+
+    // Replacing a specific existing slot → only use first selected file
+    const isReplacing = targetSlot < imageUrls.length;
+    const slotsAvailable = 3 - imageUrls.length;
+    const filesToProcess = isReplacing ? [files[0]] : files.slice(0, Math.max(0, slotsAvailable));
+
+    if (!isReplacing && files.length > slotsAvailable && slotsAvailable > 0) {
+      setImageError(`Only ${slotsAvailable} slot${slotsAvailable === 1 ? '' : 's'} remaining. Adding first ${filesToProcess.length}.`);
+    } else if (!isReplacing && slotsAvailable <= 0) {
+      setImageError('Maximum 3 images already attached.');
+      setImageProcessing(false);
+      if (e.target) e.target.value = '';
+      return;
+    }
+
     try {
       const workId = editingItem?.id || `work-${draftId}`;
       const supabase = getSupabaseClient();
+      const collected = []; // { slot, url }
 
-      let imageUrl;
-      let storageOk = false;
-      if (supabase) {
-        try {
-          const { fullBlob, thumbBlob, mime } = await optimizeForUpload(file);
-          const { fullUrl } = await uploadDesignImage(supabase, workId, targetSlot, fullBlob, thumbBlob, mime);
-          imageUrl = fullUrl;
-          storageOk = true;
-        } catch (storageErr) {
-          console.warn('[WorkModal] Storage upload failed, using base64 fallback:', storageErr.message);
-        }
-      }
-      if (!storageOk) {
-        imageUrl = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
-      }
+      for (let i = 0; i < filesToProcess.length; i++) {
+        const file = filesToProcess[i];
+        const slot = isReplacing ? targetSlot : targetSlot + i;
 
-      // ── Duplicate detection (never blocks the upload) ──────────────────────
-      try {
-        const thumbForHash = getThumbUrl(imageUrl) || imageUrl;
-        const newHash = await safeComputeHash(thumbForHash);
-        if (newHash) {
-          // Store hash for this slot — used when saving the work order
-          imageHashesRef.current[targetSlot] = newHash;
-
-          const excludeId = editingItem?.id || null;
-          const matches = findSimilarDesigns(newHash, workData, excludeId);
-
-          if (matches.length > 0) {
-            // Show the warning modal — hold the image URL in pending state
-            pendingHashRef.current = newHash;
-            setPendingImageUrl(imageUrl);
-            setPendingSlot(targetSlot);
-            setDupMatches(matches);
-            return; // do NOT add to imageUrls yet — wait for user decision
+        let imageUrl;
+        let storageOk = false;
+        if (supabase) {
+          try {
+            const { fullBlob, thumbBlob, mime } = await optimizeForUpload(file);
+            const { fullUrl } = await uploadDesignImage(supabase, workId, slot, fullBlob, thumbBlob, mime);
+            imageUrl = fullUrl;
+            storageOk = true;
+          } catch (storageErr) {
+            console.warn('[WorkModal] Storage upload failed, using base64 fallback:', storageErr.message);
           }
         }
-      } catch {
-        // Hash comparison failed — continue normally, never block upload
-      }
-      // ──────────────────────────────────────────────────────────────────────
+        if (!storageOk) {
+          imageUrl = await compressImage(file, { maxWidth: 900, maxHeight: 900, quality: 0.72 });
+        }
 
-      setImageUrls(prev => {
-        const next = [...prev];
-        if (targetSlot < next.length) next[targetSlot] = imageUrl;
-        else next.push(imageUrl);
-        return next.slice(0, 3);
-      });
+        // ── Duplicate detection — only first file to keep multi-select flow smooth ──
+        if (i === 0) {
+          try {
+            const thumbForHash = getThumbUrl(imageUrl) || imageUrl;
+            const newHash = await safeComputeHash(thumbForHash);
+            if (newHash) {
+              imageHashesRef.current[slot] = newHash;
+              const excludeId = editingItem?.id || null;
+              const matches = findSimilarDesigns(newHash, workData, excludeId);
+              if (matches.length > 0) {
+                pendingHashRef.current = newHash;
+                setPendingImageUrl(imageUrl);
+                setPendingSlot(slot);
+                setDupMatches(matches);
+                return; // do NOT add yet — wait for user decision
+              }
+            }
+          } catch {
+            // Hash comparison failed — continue normally, never block upload
+          }
+        }
+        // ──────────────────────────────────────────────────────────────────────────
+
+        collected.push({ slot, url: imageUrl });
+      }
+
+      // Apply all collected images in one state update (avoids stale closure issues)
+      if (collected.length > 0) {
+        setImageUrls(prev => {
+          const next = [...prev];
+          for (const { slot, url } of collected) {
+            if (slot < next.length) next[slot] = url;
+            else next.push(url);
+          }
+          return next.slice(0, 3);
+        });
+      }
     } catch (err) {
       console.error('Error processing image:', err);
       setImageError(err.message || 'Failed to process image. Please try again.');
@@ -683,12 +717,13 @@ export default function WorkModal({
               className="hidden" 
               onChange={handleImageSelect} 
             />
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              accept="image/*" 
-              className="hidden" 
-              onChange={handleImageSelect} 
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={handleImageSelect}
             />
 
             <div className="mb-2.5">

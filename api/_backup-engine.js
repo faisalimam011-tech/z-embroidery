@@ -153,13 +153,24 @@ function describeImages(imageUrls, thumbnailIndex) {
 function parseLabourEntry(row) {
   const raw = String(row.details || '');
   const absentM = raw.match(/^\[ABSENT(?::(FULL|HALF))?\]\s*/);
+  const holidayM = raw.match(/^\[HOLIDAY\]\s*/);
+  const bonusM = raw.match(/^\[BONUS\]\s*/);
   const isAbsent = Boolean(absentM);
   const isHalfDay = isAbsent && absentM[1] === 'HALF';
-  const isSettled = row.settled === true || row.settled === 'true' || (!isAbsent && raw.includes('[SETTLED]'));
+  const isHoliday = !isAbsent && Boolean(holidayM);
+  const isBonus = !isAbsent && !isHoliday && Boolean(bonusM);
+  const isSettled = Boolean(
+    row.settled === true || row.settled === 'true' ||
+    (!isAbsent && !isHoliday && !isBonus && raw.includes('[SETTLED]'))
+  );
   const cleanDetails = isAbsent
     ? raw.slice(absentM[0].length).trim()
-    : raw.replace(/\s*\[SETTLED\]\s*/g, ' ').trim();
-  return { isAbsent, isHalfDay, isSettled, cleanDetails };
+    : isHoliday
+      ? raw.slice(holidayM[0].length).trim()
+      : isBonus
+        ? raw.slice(bonusM[0].length).trim()
+        : raw.replace(/\s*\[SETTLED\]\s*/g, ' ').trim();
+  return { isAbsent, isHalfDay, isHoliday, isBonus, isSettled, cleanDetails };
 }
 
 function istTimestamp() {
@@ -207,8 +218,8 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
   const deletedExp    = allExpenses.filter(r => r.deleted_at);
   const activePay     = allPayments.filter(r => !r.deleted_at);
   const deletedPay    = allPayments.filter(r => r.deleted_at);
-  const kharchaEntries    = activeLabour.filter(r => !parseLabourEntry(r).isAbsent);
-  const attendanceEntries = activeLabour.filter(r =>  parseLabourEntry(r).isAbsent);
+  const kharchaEntries    = activeLabour.filter(r => { const p = parseLabourEntry(r); return !p.isAbsent && !p.isHoliday; });
+  const attendanceEntries = activeLabour.filter(r => { const p = parseLabourEntry(r); return p.isAbsent || p.isHoliday; });
   const workerNames = [...new Set([
     ...allLabourEntries.map(r => r.labour_name),
     ...stitchRecords.map(r => r.labour_name),
@@ -257,26 +268,31 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
       ]),
     },
     'Labour Workers': {
-      headers: ['Worker Name', 'Kharcha/Advance Entries', 'Attendance Entries', 'Stitch Entries'],
-      rows: workerNames.map(name => [
-        name,
-        allLabourEntries.filter(r => r.labour_name === name && !r.deleted_at && !parseLabourEntry(r).isAbsent).length,
-        allLabourEntries.filter(r => r.labour_name === name && !r.deleted_at &&  parseLabourEntry(r).isAbsent).length,
-        stitchRecords.filter(r => r.labour_name === name).length,
-      ]),
+      headers: ['Worker Name', 'Kharcha/Advance Entries', 'Bonus Entries', 'Attendance Entries', 'Stitch Entries'],
+      rows: workerNames.map(name => {
+        const workerActive = allLabourEntries.filter(r => r.labour_name === name && !r.deleted_at);
+        return [
+          name,
+          workerActive.filter(r => { const p = parseLabourEntry(r); return !p.isAbsent && !p.isHoliday && !p.isBonus; }).length,
+          workerActive.filter(r => parseLabourEntry(r).isBonus).length,
+          workerActive.filter(r => { const p = parseLabourEntry(r); return p.isAbsent || p.isHoliday; }).length,
+          stitchRecords.filter(r => r.labour_name === name).length,
+        ];
+      }),
     },
     'Labour Kharcha': {
-      headers: ['Record ID', 'Worker Name', 'Date', 'Amount (INR)', 'Details/Reason', 'Settled', 'Settlement Date', 'Updated At'],
+      headers: ['Record ID', 'Worker Name', 'Date', 'Amount (INR)', 'Type', 'Details/Reason', 'Settled', 'Settlement Date', 'Updated At'],
       rows: kharchaEntries.map(r => {
-        const { cleanDetails, isSettled } = parseLabourEntry(r);
-        return [r.id, r.labour_name, r.date, r.kharcha || 0, cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
+        const { cleanDetails, isSettled, isBonus } = parseLabourEntry(r);
+        return [r.id, r.labour_name, r.date, r.kharcha || 0, isBonus ? 'Bonus/Incentive' : 'Advance/Kharcha', cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
       }),
     },
     'Attendance': {
       headers: ['Record ID', 'Worker Name', 'Date', 'Absence Type', 'Reason', 'Settled', 'Settlement Date', 'Updated At'],
       rows: attendanceEntries.map(r => {
-        const { isHalfDay, cleanDetails, isSettled } = parseLabourEntry(r);
-        return [r.id, r.labour_name, r.date, isHalfDay ? 'Half Day' : 'Full Day', cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
+        const { isHalfDay, isHoliday, cleanDetails, isSettled } = parseLabourEntry(r);
+        const absType = isHoliday ? 'Holiday' : isHalfDay ? 'Half Day Absent' : 'Full Day Absent';
+        return [r.id, r.labour_name, r.date, absType, cap(cleanDetails), isSettled ? 'Yes' : 'No', r.settled_date || '', r.updated_at || ''];
       }),
     },
     'Labour Stitch': {
@@ -284,13 +300,16 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
       rows: stitchRecords.map(r => [r.id, r.labour_name, r.date, r.stitch_count || 0, cap(r.reason), r.updated_at || '']),
     },
     'Labour Settlements': {
-      headers: ['Settlement ID', 'Worker Name', 'Settlement Date', 'Salary (INR)', 'Total Kharcha (INR)', 'Absent Deduction (INR)', 'Net Paid (INR)', 'Kharcha Entry Count', 'Absent Entry Count', 'Created At'],
+      headers: ['Settlement ID', 'Worker Name', 'Settlement Date', 'From Date', 'To Date', 'Description', 'Salary (INR)', 'Total Kharcha (INR)', 'Absent Deduction (INR)', 'Paid Amount (INR)', 'Carry Forward (INR)', 'Kharcha Entry Count', 'Absent Entry Count', 'Updated At'],
       rows: labourSettlements.map(r => [
         r.id, r.labour_name, r.settled_date,
-        r.salary || 0, r.total_kharcha || 0, r.absent_deduction || 0, r.net_paid || 0,
+        r.from_date || '', r.to_date || '', r.description || '',
+        r.salary || 0, r.total_kharcha || 0, r.absent_deduction || 0,
+        r.paid_amount != null ? r.paid_amount : (r.net_paid || 0),
+        r.carry_forward || 0,
         Array.isArray(r.kharcha_entries) ? r.kharcha_entries.length : 0,
         Array.isArray(r.absent_entries) ? r.absent_entries.length : 0,
-        r.created_at || '',
+        r.updated_at || '',
       ]),
     },
     'Expenses': {
