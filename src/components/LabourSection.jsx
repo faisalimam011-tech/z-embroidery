@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Edit2, Trash2, Calendar,
   Check, Clock, ChevronDown, Ban, Scissors, Receipt, CalendarDays,
-  X, Phone, MapPin, IndianRupee, Gift
+  X, Phone, MapPin, IndianRupee, Gift, PauseCircle
 } from 'lucide-react';
 import SettleConfirmModal from './SettleConfirmModal';
 import { useDeleteMode } from '../contexts/DeleteModeContext';
@@ -79,6 +79,9 @@ export default function LabourSection({
   setActiveLabourTab,
   workers = [{ name: 'Dilshad', isActive: true }, { name: 'Sahil', isActive: true }],
   settlementData = [],
+  idleSessions = [],
+  activeIdleWorkerNames,
+  onStartIdle,
 }) {
   const deleteMode = useDeleteMode();
   const [settlementFilter, setSettlementFilter] = useState('due');
@@ -238,29 +241,45 @@ export default function LabourSection({
                   const palette = palettes[idx % palettes.length];
                   const isActive = activeLabourTab === worker.name;
                   const total = workerTotals[worker.name] || 0;
+                  const isWorkerIdle = activeIdleWorkerNames?.has(worker.name);
                   return (
-                    <button
-                      key={worker.name}
-                      onClick={() => setActiveLabourTab(worker.name)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm ${
-                        isActive ? palette.active : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-5 h-5 rounded-full overflow-hidden shrink-0 border border-white/40">
-                          {worker.profilePicture
-                            ? <img src={worker.profilePicture} alt="" className="w-full h-full object-cover" />
-                            : <div className={`w-full h-full flex items-center justify-center text-[10px] font-black ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>{worker.name.charAt(0)}</div>
-                          }
+                    <div key={worker.name} className="flex items-stretch gap-1">
+                      <button
+                        onClick={() => setActiveLabourTab(worker.name)}
+                        className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm ${
+                          isWorkerIdle
+                            ? 'bg-slate-100 text-slate-500 border-slate-200'
+                            : isActive ? palette.active : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-5 h-5 rounded-full overflow-hidden shrink-0 border border-white/40">
+                            {worker.profilePicture
+                              ? <img src={worker.profilePicture} alt="" className="w-full h-full object-cover" />
+                              : <div className={`w-full h-full flex items-center justify-center text-[10px] font-black ${
+                                  isWorkerIdle ? 'bg-slate-200 text-slate-500' : isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
+                                }`}>{worker.name.charAt(0)}</div>
+                            }
+                          </div>
+                          <span className="truncate">{worker.name}</span>
                         </div>
-                        <span className="truncate">{worker.name}</span>
-                      </div>
-                      <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-lg shrink-0 ${
-                        isActive ? palette.badge : 'bg-slate-200 text-slate-700'
-                      }`}>
-                        ₹{total.toLocaleString('en-IN')}
-                      </span>
-                    </button>
+                        <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-lg shrink-0 ${
+                          isWorkerIdle ? 'bg-slate-200 text-slate-400' : isActive ? palette.badge : 'bg-slate-200 text-slate-700'
+                        }`}>
+                          {isWorkerIdle ? 'IDLE' : `₹${total.toLocaleString('en-IN')}`}
+                        </span>
+                      </button>
+                      {/* IDLE button — only for non-idle workers when handler is provided */}
+                      {onStartIdle && !isWorkerIdle && (
+                        <button
+                          onClick={() => onStartIdle(worker.name)}
+                          title={`Mark ${worker.name} as IDLE`}
+                          className="px-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-400 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600 transition-all shrink-0 cursor-pointer"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>

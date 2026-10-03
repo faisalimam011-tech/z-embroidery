@@ -11,6 +11,7 @@ export const MANAGED_SHEETS = [
   'Attendance',
   'Labour Stitch',
   'Labour Settlements',
+  'Worker Idle Sessions',
   'Expenses',
   'Deleted Records',
 ];
@@ -185,7 +186,7 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
   // STEP 1: Read all Supabase tables in parallel
   const db = makeSupabaseClient(sbUrl, sbKey);
   console.log(`${tag} Step 1: Reading Supabase tables…`);
-  let allWorkOrders, allLabourEntries, allExpenses, allPayments, stitchRecords, clients, labourSettlements;
+  let allWorkOrders, allLabourEntries, allExpenses, allPayments, stitchRecords, clients, labourSettlements, idleSessions;
   try {
     [
       allWorkOrders,
@@ -195,6 +196,7 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
       stitchRecords,
       clients,
       labourSettlements,
+      idleSessions,
     ] = await Promise.all([
       db.fetchAllRows('work_orders', 'date'),
       db.fetchAllRows('labour_entries', 'date'),
@@ -203,6 +205,7 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
       db.fetchAllRows('stitch_records', 'date'),
       db.fetchAllRows('clients', 'name'),
       db.fetchAllRows('labour_settlements', 'settled_date').catch(() => []),
+      db.fetchAllRows('worker_idle_sessions', 'idle_start').catch(() => []),
     ]);
   } catch (err) {
     throw new Error(`Supabase backup read failed — ${err.message}`);
@@ -311,6 +314,15 @@ export async function runBackup({ credentials, sheetId, sbUrl, sbKey, triggeredB
         Array.isArray(r.absent_entries) ? r.absent_entries.length : 0,
         r.updated_at || '',
       ]),
+    },
+    'Worker Idle Sessions': {
+      headers: ['Session ID', 'Worker Name', 'Business Date', 'Idle Start', 'Idle End', 'Duration (mins)', 'Note', 'Created At'],
+      rows: idleSessions.map(r => {
+        const durationMins = r.idle_end
+          ? Math.round((new Date(r.idle_end) - new Date(r.idle_start)) / 60000)
+          : '';
+        return [r.id, r.labour_name, r.business_date, r.idle_start, r.idle_end || '', durationMins, r.note || '', r.created_at || ''];
+      }),
     },
     'Expenses': {
       headers: ['Expense ID', 'Date', 'Category', 'Product/Item Name', 'Quantity', 'Unit Price (INR)', 'Total (INR)', 'Updated At'],

@@ -47,6 +47,8 @@ import StorageOptimizePage from './components/StorageOptimizePage';
 import DesignStudioPage from './components/DesignStudioPage';
 import AskZPanel from './components/AskZPanel';
 import BonusModal from './components/BonusModal';
+import IdleTimerPanel from './components/IdleTimerPanel';
+import IdleConfirmModal from './components/IdleConfirmModal';
 import { createReadGate, validateSettlement, billedAmount, canOrderBeSettled } from './utils/dataIntegrity';
 import { getDayStatuses, setDayStatus } from './utils/dayStatus';
 
@@ -206,6 +208,11 @@ export default function App() {
   // Auto-scroll: which section ID to scroll to after next render
   const pendingScrollTab = useRef(null);
   const [scrollVersion, setScrollVersion] = useState(0);
+
+  // IDLE Labour Sessions
+  const [idleSessions, setIdleSessions] = useState([]);
+  const [idleConfirmData, setIdleConfirmData] = useState(null); // { mode:'start'|'end', workerName, sessionId? }
+  const [isIdleConfirmOpen, setIsIdleConfirmOpen] = useState(false);
 
   // Modals
   const [isWorkModalOpen, setIsWorkModalOpen] = useState(false);
@@ -514,6 +521,16 @@ export default function App() {
     });
   }, [paymentData, dateRange]);
 
+  // Workers currently IDLE (active session for today with no idleEnd)
+  const activeIdleWorkerNames = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return new Set(
+      idleSessions
+        .filter(sess => sess.businessDate === today && !sess.idleEnd)
+        .map(sess => sess.labourName)
+    );
+  }, [idleSessions]);
+
   // Toast notifications
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -535,6 +552,29 @@ export default function App() {
   // Keep refs in sync with state so the touchend handler reads current values
   useEffect(() => { deleteModeRef.current = deleteMode; }, [deleteMode]);
   useEffect(() => { checkboxModeRef.current = checkboxMode; }, [checkboxMode]);
+
+  const fromDbIdleSession = (row) => ({
+    id: row.id,
+    labourName: row.labour_name,
+    businessDate: row.business_date,
+    idleStart: row.idle_start,
+    idleEnd: row.idle_end || null,
+    note: row.note || null,
+  });
+
+  const fetchIdleSessionsForToday = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const { data } = await supabase
+        .from('worker_idle_sessions')
+        .select('*')
+        .eq('business_date', today)
+        .order('idle_start', { ascending: true });
+      if (data) setIdleSessions(data.map(fromDbIdleSession));
+    } catch (_) {}
+  };
 
   const fetchSettlements = async () => {
     try {
@@ -626,6 +666,30 @@ export default function App() {
       if (channel) supabase.removeChannel(channel);
     };
   }, [databaseRevision]);
+
+  // IDLE sessions: initial fetch + realtime subscription (separate from main channel)
+  useEffect(() => {
+    fetchIdleSessionsForToday();
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const idleChannel = supabase
+      .channel('idle-sessions-' + crypto.randomUUID())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'worker_idle_sessions' }, (payload) => {
+        const today = new Date().toISOString().slice(0, 10);
+        if (payload.eventType === 'INSERT' && payload.new?.business_date === today) {
+          setIdleSessions(prev => {
+            const without = prev.filter(s => s.id !== payload.new.id);
+            return [...without, fromDbIdleSession(payload.new)];
+          });
+        } else if (payload.eventType === 'UPDATE' && payload.new?.business_date === today) {
+          setIdleSessions(prev => prev.map(s => s.id === payload.new.id ? fromDbIdleSession(payload.new) : s));
+        } else if (payload.eventType === 'DELETE') {
+          setIdleSessions(prev => prev.filter(s => s.id !== payload.old.id));
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(idleChannel); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Triple-tap anywhere → action picker (biometric required to turn ON, not to hide)
   useEffect(() => {
@@ -902,6 +966,49 @@ export default function App() {
       settled: false,
     };
     return runMutation(db => db.save('labour', entry, null), `Bonus of ₹${amount} added for ${worker}.`, 'Adding Bonus');
+  };
+
+  // IDLE Labour Tracking handlers
+  const handleStartIdle = (workerName) => {
+    setIdleConfirmData({ mode: 'start', workerName });
+    setIsIdleConfirmOpen(true);
+  };
+
+  const handleEndIdle = (sessionId, workerName) => {
+    setIdleConfirmData({ mode: 'end', workerName, sessionId });
+    setIsIdleConfirmOpen(true);
+  };
+
+  const handleConfirmIdle = async () => {
+    setIsIdleConfirmOpen(false);
+    if (!idleConfirmData) return;
+    const { mode, workerName, sessionId } = idleConfirmData;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    try {
+      if (mode === 'start') {
+        const today = new Date().toISOString().slice(0, 10);
+        const id = `idle-${workerName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+        const now = new Date().toISOString();
+        const { data } = await supabase
+          .from('worker_idle_sessions')
+          .insert({ id, labour_name: workerName, business_date: today, idle_start: now, idle_end: null })
+          .select()
+          .single();
+        if (data) setIdleSessions(prev => [...prev.filter(s => s.id !== data.id), fromDbIdleSession(data)]);
+      } else {
+        const now = new Date().toISOString();
+        const { data } = await supabase
+          .from('worker_idle_sessions')
+          .update({ idle_end: now, updated_at: now })
+          .eq('id', sessionId)
+          .select()
+          .single();
+        if (data) setIdleSessions(prev => prev.map(s => s.id === sessionId ? fromDbIdleSession(data) : s));
+      }
+    } catch (err) {
+      console.error('[IDLE] Failed to update idle session:', err.message);
+    }
   };
 
   const handleBulkSettle = (items) => {
@@ -1200,6 +1307,13 @@ export default function App() {
           </button>
         </div>
 
+        {/* IDLE Labour Timer Panel — workers currently idle */}
+        <IdleTimerPanel
+          idleSessions={idleSessions}
+          activeWorkers={activeWorkers}
+          onEndIdle={handleEndIdle}
+        />
+
         {/* Top In-Progress Live Banner (Maal chal raha hai item status) */}
         <InProgressBanner
           workData={workData}
@@ -1297,6 +1411,9 @@ export default function App() {
             }}
             workers={activeWorkers}
             settlementData={settlementData}
+            idleSessions={idleSessions}
+            activeIdleWorkerNames={activeIdleWorkerNames}
+            onStartIdle={handleStartIdle}
           /></div>
         )}
 
@@ -1754,6 +1871,15 @@ export default function App() {
         onClose={() => setIsBonusModalOpen(false)}
         workers={activeWorkers}
         onSave={handleAddBonus}
+      />
+
+      {/* IDLE Confirm Modal */}
+      <IdleConfirmModal
+        isOpen={isIdleConfirmOpen}
+        onClose={() => setIsIdleConfirmOpen(false)}
+        onConfirm={handleConfirmIdle}
+        mode={idleConfirmData?.mode}
+        workerName={idleConfirmData?.workerName || ''}
       />
 
       {/* Floating mode indicators */}
