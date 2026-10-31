@@ -1,4 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="40" fill="#4f46e5"/>
-  <text x="96" y="138" font-size="112" text-anchor="middle" font-family="Apple Color Emoji, Noto Color Emoji, Segoe UI Emoji, sans-serif">🧵</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#13102a"/>
+    </linearGradient>
+    <clipPath id="frame">
+      <rect width="192" height="192" rx="40"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect width="192" height="192" rx="40" fill="url(#bg)"/>
+
+  <!-- Z letter: top bar + diagonal + bottom bar, clipped to icon frame -->
+  <g clip-path="url(#frame)" fill="white">
+    <rect x="28" y="28" width="136" height="26"/>
+    <line x1="164" y1="54" x2="28" y2="138"
+          stroke="white" stroke-width="26" stroke-linecap="butt"/>
+    <rect x="28" y="138" width="136" height="26"/>
+  </g>
+
+  <!-- Gold needle threading through the Z, corner to corner -->
+  <g clip-path="url(#frame)">
+    <line x1="165" y1="27" x2="27" y2="165"
+          stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+    <!-- Needle eye near the tip -->
+    <ellipse cx="160" cy="33" rx="7" ry="3.5"
+             transform="rotate(-45,160,33)"
+             fill="#1a1638" stroke="#f59e0b" stroke-width="2.5"/>
+  </g>
 </svg>
