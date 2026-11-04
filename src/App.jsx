@@ -19,7 +19,7 @@ import ExpenseSection from './components/ExpenseSection';
 import ExpenseModal from './components/ExpenseModal';
 import DateFilterModal from './components/DateFilterModal';
 import MonthRecordBanner from './components/MonthRecordBanner';
-import { getMonthRange, getShiftedMonthRange, getMonthRangeFromParts, identifyMonthFromRange, formatRangeLabel } from './utils/dateHelper';
+import { getMonthRange, getShiftedMonthRange, getMonthRangeFromParts, identifyMonthFromRange, formatRangeLabel, resolveSubmittedDate } from './utils/dateHelper';
 import IPhoneInstallGuideModal from './components/IPhoneInstallGuideModal';
 import MobileBottomNav from './components/MobileBottomNav';
 import ClientSidebarDrawer from './components/ClientSidebarDrawer';
@@ -30,6 +30,7 @@ import GlobalProcessingOverlay from './components/GlobalProcessingOverlay';
 import AbsentModal from './components/AbsentModal';
 import DataCleanupModal from './components/DataCleanupModal';
 import InProgressBanner from './components/InProgressBanner';
+import AddaCuttingBanner from './components/AddaCuttingBanner';
 import SupabaseModal from './components/SupabaseModal';
 import NotificationPermissionPrompt from './components/NotificationPermissionPrompt';
 import ShiftNotificationToast from './components/ShiftNotificationToast';
@@ -42,6 +43,7 @@ import AttendanceCalendarPage from './components/AttendanceCalendarPage';
 import DesignLibraryPage from './components/DesignLibraryPage';
 import InsightsPage from './components/InsightsPage';
 import ExpenseReportPage from './components/ExpenseReportPage';
+import WorkCalculationPage from './components/WorkCalculationPage';
 import TrashPage from './components/TrashPage';
 import StorageOptimizePage from './components/StorageOptimizePage';
 import DesignStudioPage from './components/DesignStudioPage';
@@ -64,20 +66,12 @@ import {
   getSheetConfig, saveSheetConfig,
   createBackupSnapshot
 } from './utils/storage';
-import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet, LayoutTemplate, Gift } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, CheckCircle, ShieldCheck, ShoppingBag, Calendar, Filter, X, Trash2, CheckSquare, Palette, Check, UserPlus, Scissors, ListChecks, UserX, Settings2, Archive, Database, Eraser, CalendarX, Wallet, ArrowUp, FileSpreadsheet, LayoutTemplate, Gift, Sparkles, ChevronRight, Shirt, Type, Minus, Plus } from 'lucide-react';
 
-const THEMES = [
-  { id: 'professional-blue', name: 'Professional Blue', desc: 'Clean & Corporate',  color: '#2563eb', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
-  { id: 'emerald',           name: 'Emerald',           desc: 'Fresh & Premium',    color: '#059669', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
-  { id: 'indigo',            name: 'Indigo',             desc: 'Modern & Tech',      color: '#4f46e5', bgColor: '#f8fafc', borderColor: '#e2e8f0' },
-  { id: 'graphite',          name: 'Graphite',           desc: 'Minimal & Elegant',  color: '#374151', bgColor: '#f1f5f9', borderColor: '#d1d5db' },
-  { id: 'warm-sand',         name: 'Warm Sand',          desc: 'Soft & Professional',color: '#b45309', bgColor: '#fafaf9', borderColor: '#e7e5e4' },
-  { id: 'amber',             name: 'Amber',              desc: 'Warm & Golden',      color: '#d97706', bgColor: '#fdfcf5', borderColor: '#e9e2c8' },
-  { id: 'diamond',           name: 'Diamond',            desc: 'Icy & Premium',      color: '#0284c7', bgColor: '#f0f9ff', borderColor: '#bae6fd' },
-  { id: 'neon',              name: 'Neon',               desc: 'Electric Dark',      color: '#06b6d4', bgColor: '#111827', borderColor: '#1f2937' },
-  { id: 'night',             name: 'Night',              desc: 'Deep Navy',          color: '#60a5fa', bgColor: '#162033', borderColor: '#243654' },
-  { id: 'dark',              name: 'Dark',               desc: 'Neutral Dark Mode',  color: '#818cf8', bgColor: '#1c1c1c', borderColor: '#2e2e2e' },
-];
+import {
+  THEMES, THEME_STORAGE_KEY, applyTheme, readStoredTheme,
+  FONT_SCALE_KEY, applyFontScale, readStoredFontScale, stepFontScale,
+} from './utils/themes';
 import { DeleteModeContext } from './contexts/DeleteModeContext';
 
 // Biometric (Face ID / Touch ID) auth via WebAuthn platform authenticator
@@ -184,7 +178,7 @@ export default function App() {
 
   // Navigation & Filtering
   const [activeMainTab, setActiveMainTab] = useState('work'); // 'work' | 'dilshad' | 'sahil' | 'labour-all' | 'expense'
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('Active');
   const [activeClientTab, setActiveClientTab] = useState('All'); // 'All' | 'Munna Bhai' | 'Guddu Bhai' | 'Shanu Bhai' | 'Shera'
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // Scroll-to-order: {id, ts} triggers WorkSection to scroll+highlight that order
@@ -212,6 +206,7 @@ export default function App() {
 
   // IDLE Labour Sessions
   const [idleSessions, setIdleSessions] = useState([]);
+  const idleSessionsRef = useRef([]);
   const [idleConfirmData, setIdleConfirmData] = useState(null); // { mode:'start'|'end', workerName, sessionId? }
   const [isIdleConfirmOpen, setIsIdleConfirmOpen] = useState(false);
 
@@ -319,9 +314,19 @@ export default function App() {
       if (lastShiftRef.current !== null && lastShiftRef.current !== current) {
         lastShiftRef.current = current;
         const isDay = current === 'day';
-        const activeWorkersList = activeWorkers.length > 0 ? activeWorkers : [{ name: 'Dilshad' }, { name: 'Sahil' }];
-        const dayWorkerName = (activeWorkersList[1] || activeWorkersList[0])?.name || 'Sahil';
-        const nightWorkerName = activeWorkersList[0]?.name || 'Dilshad';
+        const activeWorkersList = activeWorkers.length > 0 ? activeWorkers : [{ name: 'Dilshad', shift: 'night' }, { name: 'Sahil', shift: 'day' }];
+        const dayWorkerName   = (activeWorkersList.find(w => w.shift === 'day')   ?? activeWorkersList[1] ?? activeWorkersList[0])?.name || 'Sahil';
+        const nightWorkerName = (activeWorkersList.find(w => w.shift === 'night') ?? activeWorkersList[0])?.name || 'Dilshad';
+
+        // Auto-close any IDLE session belonging to the shift that just ended.
+        // The ended shift's worker is the OPPOSITE of the new (current) shift.
+        const endedWorker = isDay ? nightWorkerName : dayWorkerName;
+        // Use the precise boundary time (9 AM or 9 PM today), not Date.now(), so that
+        // session duration is correct even if the check fires a few seconds late.
+        const boundary = new Date();
+        if (isDay) { boundary.setHours(9, 0, 0, 0); } else { boundary.setHours(21, 0, 0, 0); }
+        autoCloseIdleForWorker(endedWorker, boundary.toISOString()); // fire-and-forget
+
         const workerName = isDay ? dayWorkerName : nightWorkerName;
         const shiftLabel = isDay ? 'Morning Shift' : 'Evening Shift';
         const shiftEmoji = isDay ? '🌅' : '🌙';
@@ -353,8 +358,8 @@ export default function App() {
   // Re-sync shift config when workers change and notifications are granted
   useEffect(() => {
     if (notifPermission !== 'granted' || activeWorkers.length === 0) return;
-    const dayWorkerName = (activeWorkers[1] || activeWorkers[0])?.name || 'Sahil';
-    const nightWorkerName = activeWorkers[0]?.name || 'Dilshad';
+    const dayWorkerName   = (activeWorkers.find(w => w.shift === 'day')   ?? activeWorkers[1] ?? activeWorkers[0])?.name || 'Sahil';
+    const nightWorkerName = (activeWorkers.find(w => w.shift === 'night') ?? activeWorkers[0])?.name || 'Dilshad';
     syncShiftConfig({ dayWorkerName, nightWorkerName });
   }, [activeWorkers, notifPermission]); // eslint-disable-line
 
@@ -459,21 +464,33 @@ export default function App() {
   const [isIPhoneGuideOpen, setIsIPhoneGuideOpen] = useState(false);
 
   // Theme
-  const [theme, setTheme] = useState(() => localStorage.getItem('zemb-theme') || 'professional-blue');
+  const [theme, setTheme] = useState(readStoredTheme);
   const [isThemeOpen, setIsThemeOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('zemb-theme', theme);
-    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    applyTheme(theme);
   }, [theme]);
 
-  // Design Layout — independent of theme, controls structure & spacing
-  const [designLayout, setDesignLayout] = useState(() => localStorage.getItem('zemb-layout') || 'classic');
+  // Text size for the whole app (A- / A+)
+  const [fontScale, setFontScale] = useState(readStoredFontScale);
+  useEffect(() => {
+    localStorage.setItem(FONT_SCALE_KEY, String(fontScale));
+    applyFontScale(fontScale);
+  }, [fontScale]);
+  const changeFontScale = (direction) => setFontScale(current => stepFontScale(current, direction));
+
+  // Design Layout — independent of theme, controls structure & spacing.
+  // 'studio' is the flat default; stored values from retired layouts (e.g. glass) fall back to it.
+  const [designLayout, setDesignLayout] = useState(() => {
+    const stored = localStorage.getItem('zemb-layout-v2');
+    return ['studio', 'classic', 'modern', 'executive', 'compact'].includes(stored) ? stored : 'studio';
+  });
   const [previewLayout, setPreviewLayout] = useState(null);
   const activeLayout = previewLayout ?? designLayout;
 
   useEffect(() => {
-    localStorage.setItem('zemb-layout', designLayout);
+    localStorage.setItem('zemb-layout-v2', designLayout);
     document.documentElement.setAttribute('data-layout', activeLayout);
   }, [designLayout, activeLayout]);
 
@@ -568,6 +585,93 @@ export default function App() {
     idleEnd: row.idle_end || null,
     note: row.note || null,
   });
+
+  // Keep ref in sync so shift-change handler can read current sessions without stale closure
+  useEffect(() => { idleSessionsRef.current = idleSessions; }, [idleSessions]);
+
+  // Auto-close active IDLE sessions for a worker at the precise shift boundary.
+  // Called when a shift transition is detected while the app is open.
+  const autoCloseIdleForWorker = async (workerName, boundaryISO) => {
+    const toClose = idleSessionsRef.current.filter(
+      s => s.labourName === workerName && !s.idleEnd
+    );
+    if (toClose.length === 0) return;
+
+    // Optimistically update UI immediately
+    setIdleSessions(prev => prev.map(s =>
+      (s.labourName === workerName && !s.idleEnd) ? { ...s, idleEnd: boundaryISO } : s
+    ));
+
+    // Persist to Supabase (idempotent: only updates rows still open)
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const updatedAt = new Date().toISOString();
+    for (const sess of toClose) {
+      try {
+        await supabase
+          .from('worker_idle_sessions')
+          .update({ idle_end: boundaryISO, updated_at: updatedAt })
+          .eq('id', sess.id)
+          .is('idle_end', null);
+      } catch (err) {
+        console.warn('[IDLE] Auto-close (shift change) failed for', sess.id, err.message);
+      }
+    }
+  };
+
+  // On app open: close any sessions whose shift ended while the app was closed.
+  // Fetches ALL open sessions (not just today) and closes those started before the
+  // current shift began, using the shift boundary as idle_end.
+  const reconcileOrphanedIdleSessions = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    try {
+      const { data: orphans } = await supabase
+        .from('worker_idle_sessions')
+        .select('*')
+        .is('idle_end', null)
+        .is('deleted_at', null);
+
+      if (!orphans || orphans.length === 0) return;
+
+      // Calculate when the current shift started
+      const now = new Date();
+      const hour = now.getHours();
+      const isDay = hour >= 9 && hour < 21;
+      const shiftStart = new Date(now);
+      if (isDay) {
+        // Day shift started at 9 AM today
+        shiftStart.setHours(9, 0, 0, 0);
+      } else if (hour >= 21) {
+        // Night shift started at 9 PM today
+        shiftStart.setHours(21, 0, 0, 0);
+      } else {
+        // Early morning (0–8): Night shift started at 9 PM yesterday
+        shiftStart.setDate(shiftStart.getDate() - 1);
+        shiftStart.setHours(21, 0, 0, 0);
+      }
+      const shiftStartISO = shiftStart.toISOString();
+
+      // Any session that started before the current shift start belongs to the previous shift
+      const stale = orphans.filter(row => row.idle_start < shiftStartISO);
+      if (stale.length === 0) return;
+
+      const updatedAt = new Date().toISOString();
+      for (const row of stale) {
+        try {
+          await supabase
+            .from('worker_idle_sessions')
+            .update({ idle_end: shiftStartISO, updated_at: updatedAt })
+            .eq('id', row.id)
+            .is('idle_end', null);
+        } catch (err) {
+          console.warn('[IDLE] Reconcile failed for', row.id, err.message);
+        }
+      }
+    } catch (err) {
+      console.warn('[IDLE] Reconcile error:', err.message);
+    }
+  };
 
   const fetchIdleSessionsForToday = async () => {
     try {
@@ -677,7 +781,8 @@ export default function App() {
 
   // IDLE sessions: initial fetch + realtime subscription (separate from main channel)
   useEffect(() => {
-    fetchIdleSessionsForToday();
+    // Reconcile any sessions whose shift ended while the app was closed, then fetch fresh state
+    reconcileOrphanedIdleSessions().finally(() => fetchIdleSessionsForToday());
     const supabase = getSupabaseClient();
     if (!supabase) return;
     const idleChannel = supabase
@@ -758,7 +863,7 @@ export default function App() {
     if (!opts.keepSidebar) setIsSidebarOpen(false);
   };
 
-  const runMutation = async (operation, successMessage, loadingTitle = 'Processing') => {
+  const runMutation = async (operation, successMessage, loadingTitle = 'Processing', applyLocally = null) => {
     if (busy.current) return false;
     if (!loaded.current) { showToast('Load cloud data first — tap Sync Now.'); return false; }
     busy.current = true;
@@ -768,12 +873,17 @@ export default function App() {
     let committed = false;
     try {
       createBackupSnapshot(workData, labourData, 'Before ' + successMessage, {}, expenseData, paymentData);
-      await operation(repository());
-      // A failed refresh does not mean a confirmed insert should be retried.
-      try { applySnapshot(await fetchAllFromSupabase()); fetchSettlements(); }
-      catch (error) {
-        setSyncError('Changes saved, but refresh failed. Use Sync Now. ' + error.message);
-        setIsSupabaseConnected(false);
+      const savedItem = await operation(repository());
+      if (applyLocally && savedItem) {
+        // Fast path: update only the relevant slice of state, no full re-fetch.
+        applyLocally(savedItem);
+      } else {
+        // A failed refresh does not mean a confirmed insert should be retried.
+        try { applySnapshot(await fetchAllFromSupabase()); fetchSettlements(); }
+        catch (error) {
+          setSyncError('Changes saved, but refresh failed. Use Sync Now. ' + error.message);
+          setIsSupabaseConnected(false);
+        }
       }
       committed = true;
       showSuccess(successMessage.replace(/\.$/, ''));
@@ -810,21 +920,41 @@ export default function App() {
     // Use the freshest copy from workData as `previous` — intermediate saves (thumbnail, status)
     // update the DB's updated_at, making editingWorkItem stale and causing false conflict errors.
     const previous = editingWorkItem ? (workData.find(w => w.id === item.id) ?? editingWorkItem) : null;
-    return runMutation(db => db.save('work', item, previous), 'Work order saved.', editingWorkItem ? 'Updating Work' : 'Adding Work');
+    const isNew = !previous;
+    return runMutation(
+      db => db.save('work', item, previous),
+      'Work order saved.',
+      editingWorkItem ? 'Updating Work' : 'Adding Work',
+      (saved) => setWorkData(prev => {
+        const next = isNew ? [...prev, saved] : prev.map(w => w.id === saved.id ? saved : w);
+        saveWorkData(next);
+        return next;
+      })
+    );
   };
   const handleSetWorkThumbnail = (orderId, thumbIdx, imageUrls) => {
     const currentItem = workData.find(w => w.id === orderId);
     if (!currentItem) return;
     const thumbnailUrl = imageUrls[thumbIdx] || imageUrls[0] || '';
     const updated = { ...currentItem, thumbnailIndex: thumbIdx, imageUrl: thumbnailUrl, imageUrls };
-    runMutation(db => db.save('work', updated, currentItem), 'Thumbnail Updated', 'Updating Thumbnail');
+    runMutation(
+      db => db.save('work', updated, currentItem),
+      'Thumbnail Updated',
+      'Updating Thumbnail',
+      (saved) => setWorkData(prev => { const next = prev.map(w => w.id === saved.id ? saved : w); saveWorkData(next); return next; })
+    );
   };
   const handleDeleteWork = id => runMutation(db => db.remove('work', workData.find(w => w.id === id)), 'Work order deleted.', 'Deleting Work');
   const handleUpdateProgress = async (orderId, completedPieces) => {
     const current = workData.find(w => w.id === orderId);
     if (!current) return false;
     const updated = { ...current, completedPieces };
-    return runMutation(db => db.save('work', updated, current), 'Progress Updated', 'Updating Progress');
+    return runMutation(
+      db => db.save('work', updated, current),
+      'Progress Updated',
+      'Updating Progress',
+      (saved) => setWorkData(prev => { const next = prev.map(w => w.id === saved.id ? saved : w); saveWorkData(next); return next; })
+    );
   };
   const handleRepeatWork = (item) => {
     setRepeatWorkValues({
@@ -842,7 +972,17 @@ export default function App() {
   };
   const handleQuickStatusChange = (id, status) => {
     const item = workData.find(w => w.id === id);
-    return runMutation(db => db.save('work', { ...item, status }, item), 'Work status saved.', 'Updating Status');
+    const submittedDate = resolveSubmittedDate({
+      status,
+      previousStatus: item.status,
+      previousSubmittedDate: item.submittedDate
+    });
+    return runMutation(
+      db => db.save('work', { ...item, status, submittedDate }, item),
+      'Work status saved.',
+      'Updating Status',
+      (saved) => setWorkData(prev => { const next = prev.map(w => w.id === saved.id ? saved : w); saveWorkData(next); return next; })
+    );
   };
   const handleSettle = item => {
     if (!canOrderBeSettled(item)) {
@@ -855,6 +995,12 @@ export default function App() {
   const handleUnsettle = item => {
     return runMutation(db => db.setSettlement([item], false, null), 'Order moved to Unsettled.', 'Moving to Unsettled');
   };
+  const handleToggleCleared = item =>
+    runMutation(
+      db => db.save('work', { ...item, isCleared: !item.isCleared }, item),
+      item.isCleared ? 'Amount marked as Unpaid.' : 'Amount marked as Paid / Cleared.',
+      'Updating'
+    );
   const handleOpenAddPayment = clientName => {
     setEditingPaymentItem(null);
     setDefaultClientForModal(clientName && clientName !== 'All' ? clientName : activeClientTab !== 'All' ? activeClientTab : clientList[0] || '');
@@ -1223,23 +1369,28 @@ export default function App() {
 
       {/* Design Layout Preview Banner */}
       {previewLayout && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[45] animate-slide-up">
-          <div className="bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3 px-4 py-2.5 max-w-[340px]">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider leading-none mb-0.5">Previewing</span>
-              <span className="text-[13px] font-bold leading-tight truncate">
-                {({ classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro', glass: 'Glass' })[previewLayout] || previewLayout}
+        <div className="fixed bottom-24 left-4 right-4 z-[45] animate-slide-up pointer-events-none">
+          <div className="pointer-events-auto mx-auto w-full max-w-[420px] bg-hero text-hero-text rounded-3xl shadow-lg flex items-center gap-3 pl-4 pr-3 py-3">
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-t11 font-semibold text-white/70 leading-none mb-1">Previewing</span>
+              <span className="text-sm font-bold leading-tight truncate">
+                {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[previewLayout] || previewLayout}
               </span>
             </div>
             <div className="flex gap-2 ml-auto shrink-0">
               <button
                 onClick={() => setPreviewLayout(null)}
-                className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-semibold active:scale-95 transition-all">
+                className="min-h-[40px] px-4 rounded-full bg-white/10 text-hero-text text-xs font-semibold active:scale-95 transition-all">
                 Cancel
               </button>
               <button
-                onClick={() => { setDesignLayout(previewLayout); setPreviewLayout(null); }}
-                className="px-3 py-1.5 rounded-xl bg-accent hover:opacity-90 text-white text-[11px] font-semibold active:scale-95 transition-all">
+                onClick={() => {
+                  const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[previewLayout] || previewLayout;
+                  setDesignLayout(previewLayout);
+                  setPreviewLayout(null);
+                  showToast(`Design updated: ${layoutName} is now applied to the whole app`);
+                }}
+                className="min-h-[40px] px-4 rounded-full bg-pop text-white text-xs font-semibold active:scale-95 transition-all">
                 Keep Design
               </button>
             </div>
@@ -1249,9 +1400,11 @@ export default function App() {
 
       {/* Info Toast */}
       {toastMessage && (
-        <div className="fixed top-4 right-4 z-[500] animate-in fade-in slide-in-from-top-4 duration-200">
-          <div className="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 max-w-xs">
-            <span className="shrink-0">✨</span>
+        <div className="fixed top-4 right-4 z-[500] ze-toast-enter">
+          <div className="bg-hero text-hero-text text-xs sm:text-sm font-medium pl-3 pr-5 py-3 rounded-3xl shadow-lg flex items-center gap-3 max-w-xs">
+            <span className="w-8 h-8 rounded-xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </span>
             <span>{toastMessage}</span>
           </div>
         </div>
@@ -1285,7 +1438,7 @@ export default function App() {
 
       {/* Notification permission prompt */}
       {showNotifPrompt && notifPermission === 'default' && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-1">
           <NotificationPermissionPrompt
             onEnable={handleEnableNotifications}
             onDismiss={handleDismissNotifPrompt}
@@ -1332,30 +1485,32 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 pb-24 md:pb-10">
         {/* Real-time Cloud Sync Live Connected Banner */}
-        <div className="mb-4 px-3.5 py-2.5 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-50 border border-emerald-200/90 rounded-2xl flex items-center justify-between text-xs text-emerald-950 shadow-xs">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+        <div className="mb-4 p-3 bg-emerald-50 rounded-2xl flex items-center justify-between gap-2 text-xs text-emerald-900">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="relative w-10 h-10 rounded-xl bg-app-surface text-emerald-600 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
             </span>
-            <span className="font-black text-slate-800 tracking-tight text-xs sm:text-sm">
-              Cloud Sync Live Connected
-            </span>
-            {lastSyncTime && (
-              <span className="text-emerald-700 text-[11px] hidden sm:inline font-semibold opacity-90">
-                (Auto-synced: {lastSyncTime})
+            <div className="min-w-0">
+              <span className="block font-bold text-t-primary text-sm leading-tight">
+                Cloud Sync Live Connected
               </span>
-            )}
+              {lastSyncTime && (
+                <span className="text-emerald-700 text-t11 hidden sm:block font-medium mt-0.5">
+                  (Auto-synced: {lastSyncTime})
+                </span>
+              )}
+            </div>
           </div>
 
           <button
             onClick={handleHardRefresh}
             disabled={isCloudSyncing}
-            className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 font-bold rounded-xl border border-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-2xs"
+            className="min-h-[40px] px-4 py-2 bg-app-surface text-emerald-700 text-xs font-semibold rounded-full flex items-center gap-1.5 shrink-0 transition-all active:scale-95 disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
             <span>{isCloudSyncing ? 'Syncing...' : 'Sync Now'}</span>
           </button>
         </div>
@@ -1385,6 +1540,12 @@ export default function App() {
           activeIdleWorkerNames={activeIdleWorkerNames}
           onStartIdle={handleStartIdle}
           onEndIdle={handleEndIdle}
+        />
+
+        {/* Adda Cutting live queue — orders currently in Cutting status */}
+        <AddaCuttingBanner
+          workData={workData}
+          onNavigateToOrder={handleNavigateToOrder}
         />
 
         {/* Month Record Top Heading & Quick Navigation */}
@@ -1421,6 +1582,9 @@ export default function App() {
           <div id="section-work"><WorkSection
             workData={filteredWorkData}
             paymentData={filteredPaymentData}
+            allWorkData={workData}
+            allPaymentData={paymentData}
+            dateRange={dateRange}
             clientList={clientList}
             onAddWork={handleOpenAddWork}
             onEditWork={handleOpenEditWork}
@@ -1445,8 +1609,18 @@ export default function App() {
             onRepeatWork={handleRepeatWork}
             onOpenKhata={() => { setLedgerInitialClient(activeClientTab !== 'All' ? activeClientTab : clientList[0] || ''); setActiveMainTab('client-ledger'); }}
             onOpenDesignLibrary={() => setActiveMainTab('design-library')}
+            onOpenCalculation={() => setActiveMainTab('work-calculation')}
             layout={activeLayout}
+            clientMeta={clientMeta}
           /></div>
+        )}
+
+        {activeMainTab === 'work-calculation' && (
+          <WorkCalculationPage
+            workData={workData}
+            clientList={clientList}
+            onBack={() => setActiveMainTab('work')}
+          />
         )}
 
         {(activeMainTab === 'labour-all' || activeWorkers.some(w => w.name.toLowerCase() === activeMainTab)) && (
@@ -1537,6 +1711,9 @@ export default function App() {
             isLoading={isFilterChanging}
             onBack={() => setActiveMainTab('work')}
             defaultClientName={ledgerInitialClient || activeClientTab}
+            onToggleCleared={handleToggleCleared}
+            allWorkData={workData}
+            allPaymentData={paymentData}
           /></div>
         )}
 
@@ -1609,9 +1786,14 @@ export default function App() {
               setDesignLayout(layoutId);
               setPreviewLayout(null);
               setActiveMainTab('work');
+              const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[layoutId] || layoutId;
+              showToast(`Design updated: ${layoutName} is now applied to the whole app`);
             }}
             onPreview={(layoutId) => setPreviewLayout(layoutId)}
             onBack={() => setActiveMainTab('work')}
+            fontScale={fontScale}
+            onFontScaleChange={changeFontScale}
+            onFontScaleReset={() => setFontScale(1)}
           /></div>
         )}
       </main>
@@ -1738,36 +1920,38 @@ export default function App() {
       {/* Google Sheets sync confirmation */}
       {isSyncSheetConfirmOpen && (
         <div
-          className="fixed inset-0 z-[9990] flex items-end justify-center"
-          style={{ background: 'rgba(0,0,0,0.38)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
+          className="fixed inset-0 z-[9990] flex items-end justify-center bg-black/40"
           onClick={() => setIsSyncSheetConfirmOpen(false)}
         >
           <div
-            className="bg-app-surface w-full max-w-sm rounded-t-3xl px-6 pt-6 pb-10 shadow-2xl"
+            className="bg-app-surface w-full max-w-sm rounded-t-3xl px-5 pt-3 pb-8 shadow-lg animate-slide-up"
             onClick={e => e.stopPropagation()}
           >
+            <div className="flex justify-center pb-4">
+              <div className="w-10 h-1 rounded-full bg-field" />
+            </div>
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-[15px] font-semibold text-t-primary leading-snug">Sync Data to Google Sheet?</p>
-                <p className="text-[12px] text-t-muted leading-snug">Create/update a Google Sheets backup</p>
+                <p className="text-base font-bold text-t-primary leading-snug">Sync Data to Google Sheet?</p>
+                <p className="text-xs text-t-muted leading-snug">Create/update a Google Sheets backup</p>
               </div>
             </div>
-            <p className="text-[12px] text-t-secondary mb-5 leading-relaxed">
+            <p className="text-sm text-t-secondary mb-5 leading-relaxed">
               Your latest Z. Embroidery business data will be synced to Google Sheets. Supabase data will not be changed.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setIsSyncSheetConfirmOpen(false)}
-                className="flex-1 py-3 rounded-xl text-[13px] font-semibold text-t-secondary border border-app-border hover:bg-app-bg transition-colors"
+                className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold text-t-primary bg-field active:scale-95 transition-all"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSyncToGoogleSheet}
-                className="flex-1 py-3 rounded-xl text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors"
+                className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all"
               >
                 Sync Now
               </button>
@@ -1796,38 +1980,36 @@ export default function App() {
 
       {/* App Footer */}
       <footer
-        className="border-t border-app-border bg-app-surface md:pb-6"
+        className="bg-app-surface rounded-t-3xl md:pb-6"
         style={{ paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="max-w-7xl mx-auto px-5 py-5 md:py-6">
+        <div className="max-w-7xl mx-auto px-5 py-6">
 
           {/* Brand + version row */}
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-accent flex items-center justify-center text-base shrink-0">
-                🧵
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+                <Shirt className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-[14px] font-semibold text-t-primary leading-tight">Z. Embroidery</p>
-                <p className="text-[11px] text-t-secondary font-medium mt-0.5">Pro Management System</p>
+                <p className="text-sm font-bold text-t-primary leading-tight">Z. Embroidery</p>
+                <p className="text-xs text-t-secondary font-medium mt-0.5">Pro Management System</p>
               </div>
             </div>
-            <span className="text-[10px] font-medium text-t-muted bg-app-bg border border-app-border px-2 py-1 rounded-lg shrink-0">
+            <span className="text-xs font-semibold text-pop-dark bg-pop-soft px-2.5 py-0.5 rounded-full shrink-0">
               v{appVersion}
             </span>
           </div>
 
           {/* Tagline */}
-          <p className="mt-3 text-[10px] text-t-muted tracking-wide">
+          <p className="mt-4 text-xs text-t-muted">
             Work · Labour · Expense Management
           </p>
 
-          {/* Divider + copyright */}
-          <div className="mt-4 pt-3 border-t border-app-border">
-            <p className="text-[10px] text-t-muted">
-              © {new Date().getFullYear()} Z. Embroidery · All rights reserved
-            </p>
-          </div>
+          {/* Copyright */}
+          <p className="mt-1 text-xs text-t-muted">
+            © {new Date().getFullYear()} Z. Embroidery · All rights reserved
+          </p>
 
         </div>
       </footer>
@@ -1842,21 +2024,11 @@ export default function App() {
       <button
         aria-label="Scroll to top"
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        className="w-11 h-11 rounded-full bg-accent text-accent-text shadow-lg flex items-center justify-center cursor-pointer"
         style={{
           position: 'fixed',
           right: 16,
-          bottom: 'calc(72px + env(safe-area-inset-bottom, 0px) + 12px)',
-          width: 42,
-          height: 42,
-          borderRadius: '50%',
-          background: 'var(--accent)',
-          color: 'var(--accent-text)',
-          border: 'none',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+          bottom: 'calc(84px + env(safe-area-inset-bottom, 0px) + 12px)',
           zIndex: 38,
           opacity: showScrollTop ? 1 : 0,
           transform: showScrollTop ? 'scale(1) translateY(0)' : 'scale(0.75) translateY(8px)',
@@ -1958,91 +2130,98 @@ export default function App() {
 
       {/* Floating mode indicators */}
       {deleteMode && (
-        <div className="fixed bottom-20 right-4 z-[150] bg-rose-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
-          <Trash2 className="w-3 h-3" /> Delete Mode ON
+        <div className="fixed bottom-24 right-4 z-[150] bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
+          <Trash2 className="w-3.5 h-3.5" /> Delete Mode ON
         </div>
       )}
       {checkboxMode && (
-        <div className="fixed bottom-20 right-4 z-[150] bg-indigo-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
-          <CheckSquare className="w-3 h-3" /> Settlement Mode ON
+        <div className="fixed bottom-24 right-4 z-[90] bg-accent text-accent-text text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-1.5 pointer-events-none">
+          <CheckSquare className="w-3.5 h-3.5" /> Settlement Mode ON
         </div>
       )}
 
       {/* Admin Tools bottom sheet (triple-tap → biometric → here) */}
       {actionModalReason === 'pick' && (
         <div
-          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
           onClick={() => setActionModalReason(null)}
         >
           <div
-            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl border border-app-border animate-bounce-in flex flex-col max-h-[82vh] sm:max-h-[80vh]"
+            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-lg animate-bounce-in flex flex-col max-h-[88vh] sm:max-h-[80vh]"
             onClick={e => e.stopPropagation()}
           >
             {/* Drag handle (mobile only) */}
-            <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0">
-              <div className="w-8 h-1 bg-slate-300 rounded-full" />
+            <div className="flex justify-center pt-3 pb-1 sm:hidden shrink-0">
+              <div className="w-10 h-1 bg-field rounded-full" />
             </div>
 
-            {/* Header — compact */}
-            <div className="px-4 py-3 flex items-center justify-between border-b border-app-border shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4 text-white" />
+            {/* Header */}
+            <div className="px-5 pt-3 pb-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-[15px] font-semibold text-t-primary leading-tight">Admin Tools</h3>
-                  <p className="text-[11px] text-t-muted font-normal leading-tight">Administrative actions</p>
+                  <h3 className="text-base font-bold text-t-primary leading-tight">Admin Tools</h3>
+                  <p className="text-xs text-t-muted font-normal leading-tight mt-0.5">Administrative actions</p>
                 </div>
               </div>
               <button
                 onClick={() => setActionModalReason(null)}
-                className="p-1.5 rounded-lg hover:bg-app-bg transition-colors"
+                className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-muted transition-colors"
               >
-                <X className="w-4 h-4 text-t-muted" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Scrollable sections */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4 min-h-0">
+            <div
+              className="flex-1 overflow-y-auto px-5 space-y-5 min-h-0"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 24px)' }}
+            >
 
               {/* CREATE */}
               <div>
-                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Create</p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="mb-3">
+                  <p className="text-base font-bold text-t-primary">Create</p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
                   <button
                     onClick={() => { setActionModalReason(null); setEditingClient(null); setIsClientModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-tint active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <UserPlus className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <UserPlus className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Client</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Add Client</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setEditingWorker(null); setIsLabourWorkerModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-tint active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <UserPlus className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <UserPlus className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Labour</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Add Labour</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); handleOpenAddStitch(activeWorkers[0]?.name || ''); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-tint active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <Scissors className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Scissors className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Add Stitch</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Add Stitch</span>
                   </button>
                 </div>
               </div>
 
               {/* WORK MANAGEMENT */}
               <div>
-                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Work Management</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="mb-3">
+                  <p className="text-base font-bold text-t-primary">Work Management</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
                   <button
                     onClick={() => {
                       setCheckboxMode(true);
@@ -2050,31 +2229,31 @@ export default function App() {
                       setActionModalReason(null);
                       if (activeMainTab !== 'work') setActiveMainTab('work');
                     }}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all active:scale-95 text-left ${
+                    className={`flex items-center gap-3 p-3 rounded-2xl transition-all active:scale-95 text-left ${
                       checkboxMode
-                        ? 'bg-accent border-accent'
-                        : 'bg-app-surface border-app-border hover:bg-app-bg'
+                        ? 'bg-accent text-accent-text'
+                        : 'bg-field'
                     }`}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${checkboxMode ? 'bg-white/20' : 'bg-accent-soft'}`}>
-                      <ListChecks className={`w-4 h-4 ${checkboxMode ? 'text-white' : 'text-accent'}`} />
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${checkboxMode ? 'bg-white/20 text-accent-text' : 'bg-app-surface text-accent'}`}>
+                      <ListChecks className="w-5 h-5" />
                     </div>
-                    <span className={`text-[12px] font-medium leading-tight ${checkboxMode ? 'text-white' : 'text-t-primary'}`}>
+                    <span className={`text-xs font-semibold leading-tight ${checkboxMode ? 'text-accent-text' : 'text-t-primary'}`}>
                       {checkboxMode ? 'Settlement ON' : 'Settle Work'}
                     </span>
                   </button>
                   <button
                     onClick={() => { setDeleteMode(true); setCheckboxMode(false); setActionModalReason(null); }}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border transition-all active:scale-95 text-left ${
+                    className={`flex items-center gap-3 p-3 rounded-2xl transition-all active:scale-95 text-left ${
                       deleteMode
-                        ? 'bg-rose-600 border-rose-500'
-                        : 'bg-app-surface border-app-border hover:bg-rose-50/50'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-rose-50'
                     }`}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${deleteMode ? 'bg-white/20' : 'bg-rose-50'}`}>
-                      <Trash2 className={`w-4 h-4 ${deleteMode ? 'text-white' : 'text-rose-500'}`} />
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${deleteMode ? 'bg-white/20 text-white' : 'bg-app-surface text-rose-600'}`}>
+                      <Trash2 className="w-5 h-5" />
                     </div>
-                    <span className={`text-[12px] font-medium leading-tight ${deleteMode ? 'text-white' : 'text-t-primary'}`}>
+                    <span className={`text-xs font-semibold leading-tight ${deleteMode ? 'text-white' : 'text-t-primary'}`}>
                       {deleteMode ? 'Delete Mode ON' : 'Delete Controls'}
                     </span>
                   </button>
@@ -2083,150 +2262,188 @@ export default function App() {
 
               {/* LABOUR */}
               <div>
-                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Labour</p>
+                <div className="mb-3">
+                  <p className="text-base font-bold text-t-primary">Labour</p>
+                </div>
                 <div className="grid grid-cols-4 gap-2">
                   <button
                     onClick={() => { setActionModalReason(null); setAbsentTargetName(activeWorkers[0]?.name || ''); setIsAbsentModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-amber-50/50 active:scale-95 transition-all text-center"
+                    className="flex flex-col items-center gap-2 px-1.5 py-3 rounded-2xl bg-tint active:scale-95 transition-all text-center"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
-                      <CalendarX className="w-4 h-4 text-amber-600" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+                      <CalendarX className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary leading-tight">Mark Absent</span>
+                    <span className="text-t11 font-semibold text-t-primary leading-tight">Mark Absent</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); handleOpenAddLabour(activeWorkers[0]?.name || 'Dilshad'); }}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-amber-50/50 active:scale-95 transition-all text-center"
+                    className="flex flex-col items-center gap-2 px-1.5 py-3 rounded-2xl bg-tint active:scale-95 transition-all text-center"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
-                      <Wallet className="w-4 h-4 text-amber-600" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+                      <Wallet className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary leading-tight">Add Kharcha</span>
+                    <span className="text-t11 font-semibold text-t-primary leading-tight">Add Kharcha</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setIsBonusModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-emerald-50/50 active:scale-95 transition-all text-center"
+                    className="flex flex-col items-center gap-2 px-1.5 py-3 rounded-2xl bg-tint active:scale-95 transition-all text-center"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
-                      <Gift className="w-4 h-4 text-emerald-600" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-emerald-600 flex items-center justify-center shrink-0">
+                      <Gift className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary leading-tight">Add Bonus</span>
+                    <span className="text-t11 font-semibold text-t-primary leading-tight">Add Bonus</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setActiveMainTab('labour-all'); }}
-                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-center"
+                    className="flex flex-col items-center gap-2 px-1.5 py-3 rounded-2xl bg-tint active:scale-95 transition-all text-center"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <Settings2 className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Settings2 className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary leading-tight">Manage Labour</span>
+                    <span className="text-t11 font-semibold text-t-primary leading-tight">Manage Labour</span>
                   </button>
                 </div>
               </div>
 
               {/* APPEARANCE */}
               <div>
-                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">Appearance</p>
-                <div className="space-y-2">
+                <div className="mb-3">
+                  <p className="text-base font-bold text-t-primary">Appearance</p>
+                </div>
+                <div className="space-y-3">
                   <button
                     onClick={() => { setActionModalReason(null); setIsThemeOpen(true); }}
-                    className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl bg-field active:scale-95 transition-all text-left"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <Palette className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Palette className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-[12px] font-medium text-t-primary block leading-tight">Change Theme</span>
-                      <span className="text-[11px] text-t-muted block">{THEMES.find(t => t.id === theme)?.name || 'Professional Blue'}</span>
+                      <span className="text-sm font-semibold text-t-primary block leading-tight">Change Theme</span>
+                      <span className="text-xs text-t-muted block mt-0.5">{THEMES.find(t => t.id === theme)?.name || 'Navy & Amber'}</span>
                     </div>
-                    <div className="w-3.5 h-3.5 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.color || '#2563eb' }} />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.primary || '#1F4A5F' }} />
+                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: THEMES.find(t => t.id === theme)?.pop || '#F2A950' }} />
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-t-muted shrink-0" />
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setActiveMainTab('design-studio'); }}
-                    className="w-full flex items-center gap-2.5 p-3 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all text-left"
+                    className="w-full flex items-center gap-3 p-3 rounded-2xl bg-field active:scale-95 transition-all text-left"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <LayoutTemplate className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <LayoutTemplate className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-[12px] font-medium text-t-primary block leading-tight">Design Studio</span>
-                      <span className="text-[11px] text-t-muted block">
-                        {({ classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro', glass: 'Glass' })[designLayout] || 'Classic'} layout
+                      <span className="text-sm font-semibold text-t-primary block leading-tight">Design Studio</span>
+                      <span className="text-xs text-t-muted block mt-0.5">
+                        {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[designLayout] || 'Flat Studio'} layout
                       </span>
                     </div>
-                    <div className="flex gap-0.5 shrink-0">
+                    <div className="flex gap-1 shrink-0">
                       {['accent', 'emerald', 'rose'].map((c, i) => (
-                        <div key={i} className={`w-2 h-2 rounded-full ${i===0?'bg-accent':i===1?'bg-emerald-500':'bg-rose-500'}`} />
+                        <div key={i} className={`w-2.5 h-2.5 rounded-full ${i===0?'bg-accent':i===1?'bg-emerald-500':'bg-rose-500'}`} />
                       ))}
                     </div>
+                    <ChevronRight className="w-4 h-4 text-t-muted shrink-0" />
                   </button>
+                  <div className="w-full flex items-center gap-3 p-3 rounded-2xl bg-field">
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Type className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm font-semibold text-t-primary block leading-tight">Text Size</span>
+                      <span className="text-xs text-t-muted block mt-0.5">{Math.round(fontScale * 100)}% of normal</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => changeFontScale(-1)}
+                        aria-label="Decrease text size"
+                        className="w-9 h-9 rounded-full bg-app-surface text-accent flex items-center justify-center active:scale-90 transition-transform"
+                      >
+                        <Minus className="w-4 h-4" strokeWidth={2.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => changeFontScale(1)}
+                        aria-label="Increase text size"
+                        className="w-9 h-9 rounded-full bg-accent text-accent-text flex items-center justify-center active:scale-90 transition-transform"
+                      >
+                        <Plus className="w-4 h-4" strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* SYSTEM */}
               <div>
-                <p className="text-[10px] font-semibold text-t-muted uppercase tracking-wider mb-2">System</p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="mb-3">
+                  <p className="text-base font-bold text-t-primary">System</p>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
                   <button
                     onClick={() => { setActionModalReason(null); setIsCleanupModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-rose-50/40 active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-rose-50 active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center shrink-0">
-                      <Eraser className="w-4 h-4 text-rose-500" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-rose-600 flex items-center justify-center shrink-0">
+                      <Eraser className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Cleanup</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Cleanup</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setIsBackupModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-tint active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <Archive className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Archive className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Backup</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Backup</span>
                   </button>
                   <button
                     onClick={() => { setActionModalReason(null); setIsSupabaseModalOpen(true); }}
-                    className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl bg-app-surface border border-app-border hover:bg-app-bg active:scale-95 transition-all"
+                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-tint active:scale-95 transition-all"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                      <Database className="w-4 h-4 text-accent" />
+                    <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                      <Database className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-medium text-t-primary text-center leading-tight">Database</span>
+                    <span className="text-xs font-semibold text-t-primary text-center leading-tight">Database</span>
                   </button>
                 </div>
                 {/* Google Sheets backup card */}
-                <div className="mt-2 p-3 rounded-xl bg-app-surface border border-app-border">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                <div className="mt-3 p-4 rounded-3xl bg-hero text-hero-text">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="text-[12px] font-medium text-t-primary leading-tight">Sync Data to Google Sheet</p>
-                      <p className="text-[11px] text-t-muted leading-tight">Backup current business data</p>
+                      <p className="text-sm font-bold text-hero-text leading-tight">Sync Data to Google Sheet</p>
+                      <p className="text-xs text-white/70 leading-tight mt-0.5">Backup current business data</p>
                     </div>
                   </div>
-                  <div className="pl-11 space-y-0.5 mb-2.5">
+                  <div className="space-y-0.5 mb-3.5">
                     {backupStatus?.lastSyncISO ? (
                       <>
-                        <p className="text-[11px] text-t-muted leading-snug">
-                          <span className="font-medium text-t-secondary">Last Backup: </span>
+                        <p className="text-xs text-white/70 leading-snug">
+                          <span className="font-semibold text-hero-text">Last Backup: </span>
                           {formatBackupTime(backupStatus.lastSyncISO)}
-                          {backupStatus.triggeredBy ? <span className="text-t-muted"> · {backupStatus.triggeredBy}</span> : null}
+                          {backupStatus.triggeredBy ? <span className="text-white/70"> · {backupStatus.triggeredBy}</span> : null}
                         </p>
-                        <p className="text-[11px] text-t-muted leading-snug">
-                          <span className="font-medium text-t-secondary">Next Automatic: </span>
+                        <p className="text-xs text-white/70 leading-snug">
+                          <span className="font-semibold text-hero-text">Next Automatic: </span>
                           {getNextBackupLabel()}
                         </p>
                       </>
                     ) : (
-                      <p className="text-[11px] text-t-muted">No backup on record</p>
+                      <p className="text-xs text-white/70">No backup on record</p>
                     )}
                   </div>
                   <button
                     onClick={() => setIsSyncSheetConfirmOpen(true)}
                     disabled={isSyncing}
-                    className="w-full py-2 rounded-lg bg-emerald-600 text-white text-[12px] font-semibold hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full min-h-[44px] py-2.5 rounded-full bg-pop text-white text-sm font-semibold active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {isSyncing ? 'Syncing...' : 'Sync Now'}
                   </button>
@@ -2242,25 +2459,25 @@ export default function App() {
       {/* Hide delete buttons confirmation */}
       {actionModalReason === 'hide-delete' && (
         <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40"
           onClick={() => setActionModalReason(null)}
         >
           <div
-            className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-bounce-in"
+            className="bg-app-surface rounded-3xl p-5 max-w-xs w-full shadow-lg animate-bounce-in"
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 flex items-center justify-center mx-auto mb-4">
-              <Trash2 className="w-7 h-7 text-rose-500" />
+            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-7 h-7" />
             </div>
-            <h3 className="text-base font-black text-slate-800 text-center mb-1">Hide Delete Buttons?</h3>
-            <p className="text-xs text-slate-500 text-center mb-5">Delete buttons will be hidden again for safety.</p>
+            <h3 className="text-base font-bold text-t-primary text-center mb-1">Hide Delete Buttons?</h3>
+            <p className="text-xs text-t-muted text-center mb-5">Delete buttons will be hidden again for safety.</p>
             <div className="flex gap-2">
-              <button onClick={() => setActionModalReason(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors border border-slate-200">
+              <button onClick={() => setActionModalReason(null)} className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold text-t-primary bg-field active:scale-95 transition-all">
                 Cancel
               </button>
               <button
                 onClick={() => { setDeleteMode(false); setActionModalReason(null); }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-700 hover:bg-slate-800 transition-colors"
+                className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all"
               >
                 Hide
               </button>
@@ -2272,57 +2489,62 @@ export default function App() {
       {/* Theme Selector bottom sheet */}
       {isThemeOpen && (
         <div
-          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
           onClick={() => setIsThemeOpen(false)}
         >
           <div
-            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl border border-app-border animate-bounce-in flex flex-col max-h-[82vh]"
+            className="bg-app-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-lg animate-bounce-in flex flex-col max-h-[88vh]"
             onClick={e => e.stopPropagation()}
           >
             {/* Drag handle */}
-            <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0">
-              <div className="w-8 h-1 bg-slate-300 rounded-full" />
+            <div className="flex justify-center pt-3 pb-1 sm:hidden shrink-0">
+              <div className="w-10 h-1 bg-field rounded-full" />
             </div>
 
             {/* Header */}
-            <div className="px-4 py-3 flex items-center justify-between border-b border-app-border shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shrink-0">
-                  <Palette className="w-4 h-4 text-white" />
+            <div className="px-5 pt-3 pb-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+                  <Palette className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-[15px] font-semibold text-t-primary leading-tight">Choose Theme</h3>
-                  <p className="text-[11px] text-t-muted font-normal leading-tight">Changes instantly</p>
+                  <h3 className="text-base font-bold text-t-primary leading-tight">Choose Theme</h3>
+                  <p className="text-xs text-t-muted font-normal leading-tight mt-0.5">Changes instantly</p>
                 </div>
               </div>
-              <button onClick={() => setIsThemeOpen(false)} className="p-1.5 rounded-lg hover:bg-app-bg transition-colors">
-                <X className="w-4 h-4 text-t-muted" />
+              <button onClick={() => setIsThemeOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-muted transition-colors">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Theme grid — 2 columns */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 min-h-0">
-              <div className="grid grid-cols-2 gap-2">
+            <div
+              className="flex-1 overflow-y-auto px-5 min-h-0"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 24px)' }}
+            >
+              <div className="grid grid-cols-2 gap-3">
                 {THEMES.map(t => (
                   <button
                     key={t.id}
                     onClick={() => setTheme(t.id)}
-                    className={`flex flex-col gap-2 p-3 rounded-xl border transition-all active:scale-[0.97] text-left ${
-                      theme === t.id
-                        ? 'border-accent bg-accent-soft'
-                        : 'border-app-border bg-app-surface hover:bg-app-bg'
+                    className={`flex flex-col gap-3 p-3.5 rounded-2xl transition-all active:scale-[0.97] text-left ${
+                      theme === t.id ? 'bg-tint' : 'bg-field'
                     }`}
                   >
-                    {/* Palette preview dots */}
-                    <div className="flex items-center gap-1">
-                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.color }} />
-                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.bgColor }} />
-                      <div className="w-4 h-4 rounded-full border border-black/10 shrink-0" style={{ backgroundColor: t.borderColor }} />
-                      {theme === t.id && <Check className="w-3 h-3 text-accent ml-auto" />}
+                    {/* Palette preview swatches: primary / pop / tint */}
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-6 h-6 rounded-full shrink-0" style={{ backgroundColor: t.primary }} />
+                      <div className="w-6 h-6 rounded-full shrink-0" style={{ backgroundColor: t.pop }} />
+                      <div className="w-6 h-6 rounded-full shrink-0 border border-slate-300" style={{ backgroundColor: t.tint }} data-keep-border />
+                      {theme === t.id && (
+                        <span className="w-6 h-6 rounded-full bg-accent text-accent-text flex items-center justify-center ml-auto shrink-0">
+                          <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                        </span>
+                      )}
                     </div>
                     <div>
-                      <p className={`text-[12px] font-medium leading-tight ${theme === t.id ? 'text-accent' : 'text-t-primary'}`}>{t.name}</p>
-                      <p className="text-[10px] text-t-muted mt-0.5">{t.desc}</p>
+                      <p className={`text-sm font-semibold leading-tight ${theme === t.id ? 'text-accent' : 'text-t-primary'}`}>{t.name}</p>
+                      <p className="text-xs text-t-muted mt-0.5">{t.desc}</p>
                     </div>
                   </button>
                 ))}
@@ -2335,25 +2557,25 @@ export default function App() {
       {/* Hide checkbox / settlement mode confirmation */}
       {actionModalReason === 'hide-checkbox' && (
         <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/40"
           onClick={() => setActionModalReason(null)}
         >
           <div
-            className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-bounce-in"
+            className="bg-app-surface rounded-3xl p-5 max-w-xs w-full shadow-lg animate-bounce-in"
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto mb-4">
-              <CheckSquare className="w-7 h-7 text-indigo-500" />
+            <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-4">
+              <CheckSquare className="w-7 h-7" />
             </div>
-            <h3 className="text-base font-black text-slate-800 text-center mb-1">Exit Settlement Mode?</h3>
-            <p className="text-xs text-slate-500 text-center mb-5">Checkboxes will be hidden and selection will be cleared.</p>
+            <h3 className="text-base font-bold text-t-primary text-center mb-1">Exit Settlement Mode?</h3>
+            <p className="text-xs text-t-muted text-center mb-5">Checkboxes will be hidden and selection will be cleared.</p>
             <div className="flex gap-2">
-              <button onClick={() => setActionModalReason(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors border border-slate-200">
+              <button onClick={() => setActionModalReason(null)} className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold text-t-primary bg-field active:scale-95 transition-all">
                 Cancel
               </button>
               <button
                 onClick={() => { setCheckboxMode(false); setActionModalReason(null); }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+                className="flex-1 min-h-[44px] py-2.5 rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all"
               >
                 Exit
               </button>

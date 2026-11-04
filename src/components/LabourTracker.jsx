@@ -1,56 +1,57 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Sun, Moon, AlertTriangle, Zap, X, Phone, MapPin, Calendar, IndianRupee, PowerOff, Palmtree, PauseCircle, PlayCircle } from 'lucide-react';
 
+function PopupInfoRow({ icon: Icon, children }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="w-9 h-9 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+        <Icon className="w-4 h-4" />
+      </div>
+      <span className="text-sm font-semibold text-t-primary">{children}</span>
+    </div>
+  );
+}
+
 function WorkerDetailPopup({ worker, onClose }) {
   if (!worker) return null;
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-app-surface rounded-3xl p-5 max-w-xs w-full shadow-lg animate-bounce-in"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex justify-end mb-1">
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 transition-colors cursor-pointer">
+        <div className="flex justify-end">
+          <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-full bg-field text-t-secondary active:scale-95 transition-all cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="w-24 h-24 rounded-full overflow-hidden mx-auto border-4 border-amber-200 shadow-lg mb-3">
+        <div className="w-24 h-24 rounded-3xl overflow-hidden mx-auto bg-tint mb-3 -mt-2">
           {worker.profilePicture
             ? <img src={worker.profilePicture} alt="" className="w-full h-full object-cover" />
-            : <div className="w-full h-full flex items-center justify-center bg-amber-100 text-amber-700 font-black text-4xl">{worker.name.charAt(0)}</div>
+            : <div className="w-full h-full flex items-center justify-center text-accent font-bold text-4xl">{worker.name.charAt(0)}</div>
           }
         </div>
-        <h3 className="text-xl font-black text-slate-800 text-center mb-1">{worker.name}</h3>
-        <p className={`text-xs font-bold text-center mb-4 ${worker.isActive ? 'text-emerald-600' : 'text-slate-400'}`}>
-          {worker.isActive ? '● Active' : '● Inactive'}
-        </p>
-        <div className="space-y-2.5">
+        <h3 className="text-xl font-bold text-t-primary text-center mb-1.5">{worker.name}</h3>
+        <div className="flex justify-center mb-5">
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${worker.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-field text-t-muted'}`}>
+            {worker.isActive ? '● Active' : '● Inactive'}
+          </span>
+        </div>
+        <div className="space-y-3">
           {worker.phone && (
-            <div className="flex items-center gap-2.5 text-sm">
-              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="font-semibold text-slate-700">{worker.phone}</span>
-            </div>
+            <PopupInfoRow icon={Phone}>{worker.phone}</PopupInfoRow>
           )}
           {worker.city && (
-            <div className="flex items-center gap-2.5 text-sm">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="font-semibold text-slate-700">{worker.city}</span>
-            </div>
+            <PopupInfoRow icon={MapPin}>{worker.city}</PopupInfoRow>
           )}
           {worker.joiningDate && (
-            <div className="flex items-center gap-2.5 text-sm">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="font-semibold text-slate-700">Joined: {worker.joiningDate}</span>
-            </div>
+            <PopupInfoRow icon={Calendar}>Joined: {worker.joiningDate}</PopupInfoRow>
           )}
           {worker.salary > 0 && (
-            <div className="flex items-center gap-2.5 text-sm">
-              <IndianRupee className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="font-semibold text-slate-700">₹{worker.salary.toLocaleString('en-IN')} / month</span>
-            </div>
+            <PopupInfoRow icon={IndianRupee}>₹{worker.salary.toLocaleString('en-IN')} / month</PopupInfoRow>
           )}
         </div>
       </div>
@@ -73,8 +74,8 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
   const activeWorkersList = workers.length > 0 ? workers.filter(w => w.isActive) : [
     { name: 'Sahil', salary: 0 }, { name: 'Dilshad', salary: 0 }
   ];
-  const dayWorker   = activeWorkersList[1] || activeWorkersList[0] || { name: 'Sahil', salary: 0 };
-  const nightWorker = activeWorkersList[0] || { name: 'Dilshad', salary: 0 };
+  const dayWorker   = activeWorkersList.find(w => w.shift === 'day')   ?? activeWorkersList[1] ?? activeWorkersList[0] ?? { name: 'Sahil', salary: 0 };
+  const nightWorker = activeWorkersList.find(w => w.shift === 'night') ?? activeWorkersList.find(w => w !== dayWorker) ?? activeWorkersList[0] ?? { name: 'Dilshad', salary: 0 };
   const activeWorkerObj = isDayShift ? dayWorker : nightWorker;
   const activeWorker = activeWorkerObj.name;
   const workerSalary = Number(activeWorkerObj.salary) || 0;
@@ -115,63 +116,62 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
   const dateStr = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-  const dotColor  = noWorkStatus ? 'bg-slate-400' : isAbsent ? 'bg-rose-500' : isWorkerIdle ? 'bg-amber-400' : 'bg-emerald-500';
-  const pingColor = noWorkStatus ? 'bg-slate-300' : isAbsent ? 'bg-rose-400' : isWorkerIdle ? 'bg-amber-300' : 'bg-emerald-400';
+  const dotColor = noWorkStatus ? 'bg-slate-400' : isAbsent ? 'bg-rose-500' : isWorkerIdle ? 'bg-amber-400' : 'bg-emerald-500';
+
+  const showStats = !isWorkerIdle;
+  const showIdleButton = !noWorkStatus && !isAbsent && (onStartIdle || onEndIdle);
+
+  const chipBase = 'inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full';
 
   return (
     <>
-      <div className={`rounded-2xl border shadow-sm px-4 py-3 mb-3 sm:mb-4 ${
+      <div className={`rounded-2xl p-4 mb-3 sm:mb-4 space-y-3 sm:space-y-0 sm:flex sm:items-center sm:gap-4 ${
         noWorkStatus
-          ? 'bg-slate-50 border-slate-300 ring-2 ring-slate-100'
-          : isAbsent
-            ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-100'
-            : 'bg-green-50 border-emerald-400 ring-2 ring-emerald-100 shadow-emerald-100'
+          ? 'bg-field'
+          : isAbsent || isWorkerIdle
+            ? 'bg-rose-50'
+            : 'bg-tint'
       }`}>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 sm:flex-1 min-w-0">
 
           {/* Profile pic (clickable) */}
           <button
             type="button"
             onClick={() => setShowPopup(true)}
-            className="shrink-0 cursor-pointer group"
+            className="relative shrink-0 cursor-pointer group"
           >
-            <div className={`w-14 h-14 rounded-full overflow-hidden border-2 shadow-sm transition-transform group-active:scale-95 ${
-              noWorkStatus ? 'border-slate-300' : isAbsent ? 'border-rose-300' : 'border-emerald-300'
-            }`}>
+            <div className="w-14 h-14 rounded-2xl overflow-hidden bg-app-surface transition-transform group-active:scale-95">
               {activeWorkerObj.profilePicture
                 ? <img src={activeWorkerObj.profilePicture} alt="" className="w-full h-full object-cover" />
                 : (
-                  <div className={`w-full h-full flex items-center justify-center font-black text-xl ${
-                    noWorkStatus ? 'bg-slate-100 text-slate-500' : isAbsent ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                  <div className={`w-full h-full flex items-center justify-center font-bold text-xl ${
+                    noWorkStatus ? 'text-t-muted' : isAbsent || isWorkerIdle ? 'text-rose-600' : 'text-accent'
                   }`}>
                     {activeWorker.charAt(0)}
                   </div>
                 )
               }
             </div>
-            {/* Blinking dot badge on profile */}
-            <span className={`relative -mt-2.5 ml-10 flex h-2.5 w-2.5`}>
-              <span className={`absolute animate-ping inline-flex h-full w-full rounded-full opacity-60 ${pingColor}`} />
-              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${dotColor}`} />
-            </span>
+            {/* Status dot on the avatar */}
+            <span className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ${dotColor}`} />
           </button>
 
-          {/* Left: Info */}
-          <div className="flex-1 min-w-0 space-y-0.5">
-            {/* Row 1: Name (clickable) + Working badge */}
+          {/* Info */}
+          <div className="flex-1 min-w-0 space-y-1">
+            {/* Row 1: Name (clickable) + status chip */}
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setShowPopup(true)}
-                className="text-base font-black text-slate-800 leading-none hover:text-indigo-700 transition-colors cursor-pointer"
+                className="text-base font-bold text-t-primary leading-tight cursor-pointer"
               >
                 {activeWorker}
               </button>
               {noWorkStatus ? (
-                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                <span className={`${chipBase} ${
                   noWorkStatus.type === 'HOLIDAY'
-                    ? 'bg-blue-50 text-blue-600 border-blue-200'
-                    : 'bg-slate-100 text-slate-500 border-slate-200'
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-app-surface text-t-muted'
                 }`}>
                   {noWorkStatus.type === 'HOLIDAY'
                     ? <Palmtree className="w-3 h-3" />
@@ -180,64 +180,70 @@ export default function LabourTracker({ labourData = [], workers = [], dayStatus
                   {noWorkStatus.type === 'HOLIDAY' ? 'Holiday' : 'Machine Closed'}
                 </span>
               ) : isAbsent ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
+                <span className={`${chipBase} bg-rose-100 text-rose-700`}>
                   <AlertTriangle className="w-3 h-3" /> Absent
                 </span>
               ) : isWorkerIdle ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300">
+                <span className={`${chipBase} bg-rose-100 text-rose-700`}>
                   <PauseCircle className="w-3 h-3" /> IDLE
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300">
+                <span className={`${chipBase} bg-emerald-100 text-emerald-700`}>
                   <Zap className="w-3 h-3" /> Working
                 </span>
               )}
             </div>
 
             {/* Row 2: Shift info */}
-            <p className={`text-[11px] font-bold flex items-center gap-1 ${isDayShift ? 'text-sky-700' : 'text-indigo-700'}`}>
-              {isDayShift ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
+            <p className="text-xs font-semibold flex items-center gap-1.5 text-t-secondary">
+              {isDayShift ? <Sun className="w-3.5 h-3.5 text-pop-dark" /> : <Moon className="w-3.5 h-3.5 text-accent" />}
               {isDayShift ? 'Day Shift' : 'Night Shift'} · {shiftTime}
             </p>
 
             {/* Row 3: Live time */}
-            <p className="text-[11px] text-slate-500 font-medium">{timeStr} · {dateStr}</p>
+            <p className="text-xs text-t-muted font-medium">{timeStr} · {dateStr}</p>
           </div>
+        </div>
 
-          {/* Right: Paid / Due stats + IDLE button */}
-          <div className="shrink-0 text-right space-y-1.5">
-            <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Paid</p>
-              <p className="text-sm font-black text-emerald-700 leading-tight">₹{paidAmount.toLocaleString('en-IN')}</p>
-            </div>
-            {workerSalary > 0 && (
-              <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Due</p>
-                <p className={`text-sm font-black leading-tight ${dueAmount > 0 ? 'text-amber-700' : 'text-emerald-600'}`}>
-                  ₹{dueAmount.toLocaleString('en-IN')}
-                </p>
-              </div>
+        {/* Paid / Due stats + IDLE button */}
+        {(showStats || showIdleButton) && (
+          <div className="flex items-stretch gap-2 sm:shrink-0">
+            {/* Hide Paid/Due while IDLE; show normally when active */}
+            {showStats && (
+              <>
+                <div className="flex-1 sm:flex-none sm:min-w-[130px] min-w-0 rounded-2xl bg-app-surface px-3.5 py-2">
+                  <p className="text-t10 font-semibold text-t-muted uppercase tracking-wider leading-none">Paid</p>
+                  <p className="text-sm font-bold text-emerald-600 leading-tight mt-1">₹{paidAmount.toLocaleString('en-IN')}</p>
+                </div>
+                {workerSalary > 0 && (
+                  <div className="flex-1 sm:flex-none sm:min-w-[130px] min-w-0 rounded-2xl bg-app-surface px-3.5 py-2">
+                    <p className="text-t10 font-semibold text-t-muted uppercase tracking-wider leading-none">Due</p>
+                    <p className={`text-sm font-bold leading-tight mt-1 ${dueAmount > 0 ? 'text-pop-dark' : 'text-emerald-600'}`}>
+                      ₹{dueAmount.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
-            {!noWorkStatus && !isAbsent && (onStartIdle || onEndIdle) && (
+            {showIdleButton && (
               isWorkerIdle ? (
                 <button
                   onClick={() => onEndIdle && activeIdleSession && onEndIdle(activeIdleSession.id, activeWorker)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300 hover:bg-amber-200 active:scale-95 transition-all cursor-pointer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 min-h-[44px] rounded-full text-sm font-semibold bg-pop text-white active:scale-95 transition-all cursor-pointer"
                 >
-                  <PlayCircle className="w-3 h-3" /> Resume
+                  <PlayCircle className="w-4 h-4" /> Resume Work
                 </button>
               ) : (
                 <button
                   onClick={() => onStartIdle && onStartIdle(activeWorker)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200 active:scale-95 transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 min-h-[44px] rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all cursor-pointer shrink-0"
                 >
-                  <PauseCircle className="w-3 h-3" /> IDLE
+                  <PauseCircle className="w-4 h-4" /> IDLE
                 </button>
               )
             )}
           </div>
-
-        </div>
+        )}
       </div>
 
       {showPopup && (

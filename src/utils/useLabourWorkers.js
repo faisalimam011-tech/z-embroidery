@@ -4,8 +4,8 @@ const STORAGE_KEY = 'ze_labour_workers_v1';
 const DELETED_BACKUP_KEY = 'ze_labour_workers_deleted_backup_v1';
 
 const DEFAULT_WORKERS = [
-  { id: 'dilshad', name: 'Dilshad', isActive: true, salary: 0, phone: '' },
-  { id: 'sahil',   name: 'Sahil',   isActive: true, salary: 0, phone: '' }
+  { id: 'dilshad', name: 'Dilshad', isActive: true, salary: 0, phone: '', shift: 'night' },
+  { id: 'sahil',   name: 'Sahil',   isActive: true, salary: 0, phone: '', shift: 'day'   }
 ];
 
 function loadFromStorage() {
@@ -15,7 +15,7 @@ function loadFromStorage() {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_WORKERS;
     // Migrate old entries — add any missing fields
-    return parsed.map(w => ({ salary: 0, phone: '', city: '', joiningDate: '', profilePicture: '', ...w }));
+    return parsed.map(w => ({ salary: 0, phone: '', city: '', joiningDate: '', profilePicture: '', shift: '', ...w }));
   } catch {
     return DEFAULT_WORKERS;
   }
@@ -29,7 +29,7 @@ export function useLabourWorkers() {
   }, [workers]);
 
   const addWorker = (data) => {
-    const { name, isActive = true, salary = 0, phone = '', city = '', joiningDate = '', profilePicture = '' } =
+    const { name, isActive = true, salary = 0, phone = '', city = '', joiningDate = '', profilePicture = '', shift = '' } =
       typeof data === 'string' ? { name: data } : (data || {});
     const trimmed = (name || '').trim();
     if (!trimmed) return false;
@@ -37,7 +37,8 @@ export function useLabourWorkers() {
     const id = `${trimmed.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
     setWorkers(prev => [...prev, {
       id, name: trimmed, phone: (phone || '').trim(), isActive, salary: Number(salary) || 0,
-      city: (city || '').trim(), joiningDate: joiningDate || '', profilePicture: profilePicture || ''
+      city: (city || '').trim(), joiningDate: joiningDate || '', profilePicture: profilePicture || '',
+      shift: shift || ''
     }]);
     return true;
   };
