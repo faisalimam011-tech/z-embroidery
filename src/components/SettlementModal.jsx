@@ -92,22 +92,22 @@ export default function SettlementModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4">
-      <div 
-        className="bg-white rounded-3xl w-full max-w-xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200"
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 flex items-start sm:items-center justify-center p-3 sm:p-4">
+      <div
+        className="bg-app-surface rounded-3xl w-full max-w-xl shadow-lg overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-white/10 rounded-xl backdrop-blur-xs">
-              <Calculator className="w-5 h-5 text-amber-300" />
+        <div className="bg-hero text-hero-text p-4 sm:p-5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+              <Calculator className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black">
+              <h2 className="text-base sm:text-lg font-bold">
                 Settle / Clear Bill ({clientName})
               </h2>
-              <p className="text-xs text-indigo-200">
+              <p className="text-xs text-white/70">
                 Mark only the selected orders as settled
               </p>
             </div>
@@ -115,7 +115,8 @@ export default function SettlementModal({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/10 text-white/90 hover:text-white transition-colors"
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-hero-text flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -124,37 +125,37 @@ export default function SettlementModal({
         {/* Content Body */}
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
           {/* Summary Box */}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200/90 rounded-2xl text-center">
-            <div className="p-2 bg-white rounded-xl shadow-2xs border border-slate-100">
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">Selected Orders</span>
-              <span className="text-xs sm:text-sm font-black text-slate-800">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="p-3 bg-tint rounded-2xl">
+              <span className="text-t10 font-semibold text-t-muted uppercase block">Selected Orders</span>
+              <span className="text-xs sm:text-sm font-bold text-t-primary">
                 ₹{totalBilledSelected.toLocaleString('en-IN')}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">({selectedIds.size} orders)</span>
+              <span className="text-t10 text-t-muted block mt-0.5">({selectedIds.size} orders)</span>
             </div>
 
-            <div className="p-2 bg-white rounded-xl shadow-2xs border border-slate-100">
-              <span className="text-[10px] font-bold text-emerald-600 uppercase block">Total Payment</span>
-              <span className="text-xs sm:text-sm font-black text-emerald-700">
+            <div className="p-3 bg-emerald-50 rounded-2xl">
+              <span className="text-t10 font-semibold text-emerald-600 uppercase block">Total Payment</span>
+              <span className="text-xs sm:text-sm font-bold text-emerald-700">
                 ₹{totalPaymentsReceived.toLocaleString('en-IN')}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">({clientPayments.length} entries)</span>
+              <span className="text-t10 text-t-muted block mt-0.5">({clientPayments.length} entries)</span>
             </div>
 
-            <div className={`p-2 rounded-xl shadow-2xs border ${
-              balanceDifference > 0 
-                ? 'bg-amber-50/80 border-amber-200 text-amber-900' 
-                : balanceDifference < 0 
-                  ? 'bg-blue-50/80 border-blue-200 text-blue-900'
-                  : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+            <div className={`p-3 rounded-2xl ${
+              balanceDifference > 0
+                ? 'bg-rose-50 text-rose-700'
+                : balanceDifference < 0
+                  ? 'bg-blue-50 text-blue-800'
+                  : 'bg-emerald-50 text-emerald-800'
             }`}>
-              <span className="text-[10px] font-bold uppercase block opacity-80">
+              <span className="text-t10 font-semibold uppercase block opacity-80">
                 {balanceDifference > 0 ? 'Account Balance Due' : balanceDifference < 0 ? 'Advance Surplus' : 'Fully Cleared (₹0)'}
               </span>
-              <span className="text-xs sm:text-sm font-black">
+              <span className="text-xs sm:text-sm font-bold">
                 ₹{Math.abs(balanceDifference).toLocaleString('en-IN')}
               </span>
-              <span className="text-[10px] block opacity-80 mt-0.5">
+              <span className="text-t10 block opacity-80 mt-0.5">
                 {'unchanged by settlement'}
               </span>
             </div>
@@ -162,22 +163,21 @@ export default function SettlementModal({
 
           {/* Selection Actions */}
           <div className="flex items-center justify-between text-xs px-1">
-            <span className="font-bold text-slate-600">
+            <span className="font-bold text-t-primary">
               Select orders to mark as settled:
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleSelectAll}
-                className="text-indigo-600 hover:text-indigo-800 font-bold"
+                className="px-3 py-1.5 rounded-full bg-accent text-accent-text font-semibold active:scale-95 transition-all"
               >
                 Select All
               </button>
-              <span className="text-slate-300">|</span>
               <button
                 type="button"
                 onClick={handleDeselectAll}
-                className="text-slate-500 hover:text-slate-700 font-medium"
+                className="px-3 py-1.5 rounded-full bg-field text-t-secondary font-semibold active:scale-95 transition-all"
               >
                 Deselect All
               </button>
@@ -186,13 +186,15 @@ export default function SettlementModal({
 
           {/* Unpriced Orders Alert (₹0 or not decided) */}
           {unpricedOrders.length > 0 && (
-            <div className="p-3 bg-amber-50/90 border border-amber-300/80 rounded-2xl text-xs text-amber-900 flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
+            <div className="p-3.5 bg-pop-soft rounded-2xl text-xs text-pop-dark flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="pt-0.5">
                 <strong className="font-bold block">
                   {unpricedOrders.length} Order(s) Have Price ₹0 (Not Decided)
                 </strong>
-                <p className="text-[11px] text-amber-800 mt-0.5">
+                <p className="text-t11 mt-0.5">
                   Orders without a decided rate cannot be settled. They safely remain in <strong>Unsettled</strong> until priced.
                 </p>
               </div>
@@ -201,21 +203,23 @@ export default function SettlementModal({
 
           {/* Orders Checklist */}
           {sortedOrders.length === 0 ? (
-            <div className="py-8 text-center bg-slate-50 rounded-2xl border border-slate-200/80 text-slate-400 text-xs">
-              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500 mb-1.5" />
-              <p className="font-bold text-slate-700">
+            <div className="py-8 text-center bg-tint rounded-2xl text-t-muted text-xs">
+              <div className="w-12 h-12 mx-auto mb-2 rounded-xl bg-app-surface text-emerald-600 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <p className="font-bold text-t-primary">
                 {unpricedOrders.length > 0
                   ? `No settleable priced orders found for ${clientName}`
                   : 'All orders are already settled!'}
               </p>
-              <p className="mt-0.5 text-slate-500">
+              <p className="mt-0.5 text-t-secondary">
                 {unpricedOrders.length > 0
                   ? 'All remaining orders are currently unpriced (₹0). Please edit and set their price first to settle.'
                   : 'No unsettled orders remaining.'}
               </p>
             </div>
           ) : (
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
               {sortedOrders.map((order, idx) => {
                 const isSelected = selectedIds.has(order.id);
                 const orderAmt = Number(order.totalPrice) || (Number(order.pieces) * Number(order.price)) || 0;
@@ -223,33 +227,33 @@ export default function SettlementModal({
                   <div
                     key={order.id}
                     onClick={() => handleToggleOrder(order.id)}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between text-xs ${
+                    className={`p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between text-xs ${
                       isSelected
-                        ? 'bg-indigo-50/60 border-indigo-300 shadow-2xs'
-                        : 'bg-white border-slate-200 hover:bg-slate-50 opacity-70'
+                        ? 'bg-tint'
+                        : 'bg-field opacity-70'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="text-indigo-600">
-                        {isSelected ? <CheckSquare className="w-4 h-4 text-indigo-600" /> : <Square className="w-4 h-4 text-slate-400" />}
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-app-surface text-accent' : 'bg-app-surface text-t-muted'}`}>
+                        {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5" />}
                       </div>
                       <div>
-                        <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                        <div className="flex items-center gap-1.5 font-bold text-t-primary flex-wrap">
                           <span>#{idx + 1}</span>
                           <span>{order.date}</span>
                           {order.addaNumber && (
-                            <span className="bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded text-[10px] font-bold">
+                            <span className="bg-pop-soft text-pop-dark px-2 py-0.5 rounded-full text-t10 font-semibold">
                               Adda #{order.addaNumber}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-t11 text-t-secondary mt-0.5">
                           {order.pieces} pcs × ₹{order.price} {order.designNumber ? `· Design: ${order.designNumber}` : ''}
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right font-black text-indigo-900 text-sm">
+                    <div className="text-right font-bold text-t-primary text-sm">
                       ₹{orderAmt.toLocaleString('en-IN')}
                     </div>
                   </div>
@@ -259,20 +263,22 @@ export default function SettlementModal({
           )}
 
           {/* How this works explanation banner */}
-          <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-2xl text-[11px] text-amber-900 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <strong className="font-bold">Automated Ledger Balance:</strong> Selected orders will be marked as "Settled". Settlement changes only the selected orders’ label. Your invoices and payments keep the outstanding balance; no duplicate bill or payment is created.
+          <div className="p-3.5 bg-tint rounded-2xl text-t11 text-t-secondary flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="pt-0.5">
+              <strong className="font-bold text-t-primary">Automated Ledger Balance:</strong> Selected orders will be marked as "Settled". Settlement changes only the selected orders’ label. Your invoices and payments keep the outstanding balance; no duplicate bill or payment is created.
             </div>
           </div>
         </div>
 
         {/* Action Buttons Footer */}
-        <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200 transition-colors"
+            className="px-5 py-2.5 rounded-full bg-field text-xs sm:text-sm font-semibold text-t-primary active:scale-95 transition-all"
           >
             Cancel
           </button>
@@ -281,7 +287,7 @@ export default function SettlementModal({
             type="button"
             onClick={handleConfirm}
             disabled={isSubmitting || selectedIds.size === 0}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-200 flex items-center gap-1.5 transition-all disabled:opacity-50"
+            className="px-5 py-2.5 rounded-full bg-accent text-accent-text active:scale-95 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all disabled:opacity-50"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>Confirm & Settle ({selectedIds.size} Orders)</span>

@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, IndianRupee, Calendar, CreditCard, FileText, Check, AlertCircle } from 'lucide-react';
+import { X, IndianRupee, Calendar, CreditCard, FileText, Check, AlertCircle, ChevronDown } from 'lucide-react';
 import { CLIENT_LIST } from '../utils/sampleData';
+
+// Flat form styling shared by every field in this sheet.
+const LABEL_CLS = 'block text-xs font-semibold text-t-secondary mb-1.5';
+const FIELD_CLS = 'w-full bg-field text-t-primary rounded-xl px-4 py-3 text-sm placeholder:text-t-muted focus:outline-none transition-colors';
+const FIELD_ERR_CLS = ' outline outline-2 outline-rose-300';
 
 const PAYMENT_MODES = [
   'Cash',
@@ -89,62 +94,73 @@ export default function PaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4">
-      <div 
-        className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-200"
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div
+        className="bg-app-surface rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-lg max-h-[94dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
+
         {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-white/15 rounded-xl backdrop-blur-xs">
-              <IndianRupee className="w-5 h-5 text-white" />
+        <div className="px-5 pt-4 pb-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <IndianRupee className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-t-primary leading-tight truncate">
                 {editingItem ? 'Edit Payment Record' : 'Record Client Payment'}
               </h2>
-              <p className="text-xs text-emerald-100">
+              <p className="text-xs text-t-muted truncate">
                 Payment received from {formData.clientName}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/20 text-white/90 hover:text-white transition-colors"
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-2 pb-4 space-y-4">
           {/* Client Selection */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label className={LABEL_CLS}>
               Client Name *
             </label>
-            <select
-              value={formData.clientName}
-              onChange={e => setFormData(prev => ({ ...prev, clientName: e.target.value }))}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            >
-              {clientList.map(c => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={formData.clientName}
+                onChange={e => setFormData(prev => ({ ...prev, clientName: e.target.value }))}
+                className={`${FIELD_CLS} appearance-none pr-10 font-semibold`}
+              >
+                {clientList.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-t-muted absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
 
           {/* Amount & Date in 2 columns */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Amount */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label className={LABEL_CLS}>
                 Amount Received (₹) *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-t-muted font-bold text-sm">
                   ₹
                 </span>
                 <input
@@ -154,16 +170,12 @@ export default function PaymentModal({
                   placeholder="e.g. 25000"
                   value={formData.amount}
                   onChange={e => setFormData(prev => ({ ...prev, amount: e.target.value }))}
-                  className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl border text-sm font-black text-emerald-700 focus:outline-none focus:ring-2 ${
-                    errors.amount 
-                      ? 'border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-100' 
-                      : 'border-slate-200 bg-slate-50/50 focus:bg-white focus:border-emerald-500 focus:ring-emerald-100'
-                  }`}
+                  className={`${FIELD_CLS} pl-9 font-extrabold text-emerald-700${errors.amount ? FIELD_ERR_CLS : ''}`}
                 />
               </div>
               {errors.amount && (
-                <p className="text-xs text-rose-600 mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" />
+                <p className="text-xs text-rose-600 mt-1.5 flex items-center gap-1 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" />
                   <span>{errors.amount}</span>
                 </p>
               )}
@@ -171,7 +183,7 @@ export default function PaymentModal({
 
             {/* Date */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label className={LABEL_CLS}>
                 Payment Date *
               </label>
               <div className="relative">
@@ -179,7 +191,7 @@ export default function PaymentModal({
                   type="date"
                   value={formData.date}
                   onChange={e => setFormData(prev => ({ ...prev, date: e.target.value }))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  className={`${FIELD_CLS} font-medium`}
                 />
               </div>
             </div>
@@ -187,10 +199,10 @@ export default function PaymentModal({
 
           {/* Payment Mode */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label className={LABEL_CLS}>
               Payment Method
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap gap-2">
               {PAYMENT_MODES.map(mode => {
                 const isSelected = formData.paymentMode === mode;
                 return (
@@ -198,13 +210,13 @@ export default function PaymentModal({
                     key={mode}
                     type="button"
                     onClick={() => setFormData(prev => ({ ...prev, paymentMode: mode }))}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all flex items-center gap-2 border ${
+                    className={`px-4 py-2.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 ${
                       isSelected
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold shadow-xs'
-                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                        ? 'bg-accent text-accent-text'
+                        : 'bg-field text-t-secondary'
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-emerald-600' : 'bg-slate-300'}`}></span>
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                     <span className="truncate">{mode}</span>
                   </button>
                 );
@@ -214,7 +226,7 @@ export default function PaymentModal({
 
           {/* Notes / Reference */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label className={LABEL_CLS}>
               Notes / Reference (Optional)
             </label>
             <textarea
@@ -222,24 +234,25 @@ export default function PaymentModal({
               placeholder="e.g. UTR #123456, cheque no, advance payment, etc."
               value={formData.notes}
               onChange={e => setFormData(prev => ({ ...prev, notes: e.target.value }))}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-700 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className={`${FIELD_CLS} resize-none`}
             />
+          </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 shrink-0">
+          <div className="px-5 pt-3 pb-safe-bottom flex items-center gap-3 sm:justify-end shrink-0 bg-app-surface">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+              className="shrink-0 px-6 py-3 rounded-full bg-field text-t-primary text-sm font-semibold text-center active:scale-95 transition-all"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`px-5 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition-all ${
-                isSubmitting ? 'bg-emerald-400 cursor-not-allowed opacity-75' : 'bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-emerald-200'
+              className={`flex-1 sm:flex-none px-7 py-3 rounded-full bg-accent text-accent-text text-sm font-semibold whitespace-nowrap flex items-center justify-center gap-2 transition-all ${
+                isSubmitting ? 'cursor-not-allowed opacity-60' : 'active:scale-95'
               }`}
             >
               <Check className="w-4 h-4" />

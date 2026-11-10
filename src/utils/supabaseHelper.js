@@ -22,7 +22,9 @@ export const toDbWorkOrder = (w) => {
     comp_design_number: String(w.compDesignNumber || ''),
     notes: packNotesWithImage(w.notes, w.imageUrl, w.imageUrls, w.thumbnailIndex || 0),
     completed_pieces: w.completedPieces != null ? Number(w.completedPieces) : null,
+    submitted_date: w.status === 'Submitted' && w.submittedDate ? String(w.submittedDate) : null,
     image_hashes: Array.isArray(w.imageHashes) ? w.imageHashes : null,
+    is_cleared: Boolean(w.isCleared) || false,
     updated_at: new Date().toISOString()
   };
 };
@@ -54,8 +56,10 @@ export const fromDbWorkOrder = (row) => {
     imageUrls,
     thumbnailIndex,
     completedPieces: row.completed_pieces != null ? Number(row.completed_pieces) : null,
+    submittedDate: row.submitted_date || null,
     // image_hashes: added by migration 035 — safely null if column not yet present
     imageHashes: Array.isArray(row.image_hashes) ? row.image_hashes : null,
+    isCleared: Boolean(row.is_cleared) || false,
     deletedAt: row.deleted_at || null
   };
 };
@@ -249,11 +253,14 @@ create table if not exists public.work_orders (
   settled boolean default false,
   settled_date text,
   settlement_batch_id text,
+  submitted_date text,
   design_number text,
   comp_design_number text,
   notes text,
   updated_at timestamptz default now()
 );
+-- If work_orders already exists, run this in Supabase SQL editor:
+-- ALTER TABLE public.work_orders ADD COLUMN IF NOT EXISTS submitted_date text;
 
 -- 2. Labour Entries Table (Dilshad, Sahil, etc.)
 create table if not exists public.labour_entries (

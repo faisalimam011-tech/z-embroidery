@@ -1,26 +1,28 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, Tag, TrendingDown } from 'lucide-react';
+import { ChevronLeft, Tag, TrendingDown, PieChart, CalendarDays } from 'lucide-react';
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
+// Navy + amber first, with soft accents for the rest (flat fills, no gradients)
 const CATEGORY_COLORS = {
-  'Thread / Material': 'bg-violet-400',
+  'Thread / Material': 'bg-blue-600',
   'Electricity':       'bg-amber-400',
-  'Rent':              'bg-sky-400',
-  'Labour':            'bg-orange-400',
+  'Rent':              'bg-blue-300',
+  'Labour':            'bg-amber-600',
   'Machine Repair':    'bg-rose-400',
   'Transport':         'bg-emerald-400',
   'Other':             'bg-slate-400',
 };
 
+// Chips sit on tinted rows, so they are white pills with a darker text of the same hue
 const CATEGORY_BG = {
-  'Thread / Material': 'bg-violet-50 text-violet-700 border-violet-200',
-  'Electricity':       'bg-amber-50 text-amber-700 border-amber-200',
-  'Rent':              'bg-sky-50 text-sky-700 border-sky-200',
-  'Labour':            'bg-orange-50 text-orange-700 border-orange-200',
-  'Machine Repair':    'bg-rose-50 text-rose-700 border-rose-200',
-  'Transport':         'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Other':             'bg-slate-50 text-slate-600 border-slate-200',
+  'Thread / Material': 'bg-app-surface text-blue-700',
+  'Electricity':       'bg-app-surface text-amber-800',
+  'Rent':              'bg-app-surface text-blue-500',
+  'Labour':            'bg-app-surface text-amber-800',
+  'Machine Repair':    'bg-app-surface text-rose-600',
+  'Transport':         'bg-app-surface text-emerald-700',
+  'Other':             'bg-app-surface text-slate-600',
 };
 
 function formatCurrency(val) {
@@ -88,38 +90,38 @@ export default function ExpenseReportPage({ expenseData = [], onBack }) {
   return (
     <div className="min-h-screen bg-app-bg pb-28">
       {/* Header */}
-      <div className="bg-app-surface border-b border-app-border sticky top-0 z-20 px-4 py-3">
+      <div className="bg-app-bg sticky top-0 z-20 px-4 pt-3 pb-3">
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onBack} className="p-2 rounded-xl hover:bg-app-bg transition-colors cursor-pointer">
-              <ChevronLeft className="w-5 h-5 text-t-secondary" />
+            <button type="button" onClick={onBack} className="w-10 h-10 rounded-full bg-app-surface text-accent flex items-center justify-center active:scale-95 transition-all cursor-pointer">
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h2 className="text-[15px] font-bold text-t-primary">Expense Report</h2>
-              <p className="text-[11px] text-t-muted">Category breakdown · Monthly totals</p>
+              <h2 className="text-lg font-bold text-t-primary leading-tight">Expense Report</h2>
+              <p className="text-xs text-t-muted">Category breakdown · Monthly totals</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+      <div className="max-w-2xl mx-auto px-4 pt-1 space-y-5">
         {/* Grand total */}
-        <div className="bg-app-surface border border-app-border rounded-2xl px-4 py-3 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-            <TrendingDown className="w-5 h-5 text-rose-600" />
+        <div className="bg-hero text-hero-text rounded-3xl p-5 flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+            <TrendingDown className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] text-t-muted font-medium">Total Expenses</p>
-            <p className="text-[22px] font-bold text-rose-700 leading-tight">{formatCurrency(grandTotal)}</p>
+            <p className="text-xs text-white/70 font-medium">Total Expenses</p>
+            <p className="text-2xl font-bold leading-tight">{formatCurrency(grandTotal)}</p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-[11px] text-t-muted">{expenseData.length} entries</p>
-            <p className="text-[11px] text-t-muted">{byCategory.length} categories</p>
+            <p className="text-xs text-white/70">{expenseData.length} entries</p>
+            <p className="text-xs text-white/70">{byCategory.length} categories</p>
           </div>
         </div>
 
         {/* View toggle */}
-        <div className="flex gap-2 p-1 bg-app-surface border border-app-border rounded-xl">
+        <div className="flex gap-1 p-1 bg-field rounded-full">
           {[
             { id: 'category', label: 'By Category' },
             { id: 'monthly',  label: 'Monthly'     },
@@ -128,8 +130,8 @@ export default function ExpenseReportPage({ expenseData = [], onBack }) {
               key={id}
               type="button"
               onClick={() => setViewMode(id)}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                viewMode === id ? 'bg-accent text-white' : 'text-t-secondary hover:text-t-primary'
+              className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-all active:scale-95 cursor-pointer ${
+                viewMode === id ? 'bg-accent text-accent-text' : 'text-t-secondary'
               }`}
             >
               {label}
@@ -139,21 +141,26 @@ export default function ExpenseReportPage({ expenseData = [], onBack }) {
 
         {/* Category View */}
         {viewMode === 'category' && (
-          <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-              <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Breakdown by Category</p>
+          <div className="bg-app-surface rounded-3xl p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <PieChart className="w-5 h-5" />
+              </div>
+              <p className="text-base font-bold text-t-primary">Breakdown by Category</p>
             </div>
 
             {byCategory.length === 0 ? (
-              <div className="py-10 text-center text-[12px] text-t-muted">
-                <Tag className="w-6 h-6 mx-auto mb-2 opacity-40" />
+              <div className="py-8 text-center text-xs text-t-muted">
+                <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                  <Tag className="w-6 h-6" />
+                </div>
                 No categorised expenses yet. Add categories when recording expenses.
               </div>
             ) : (
               <>
                 {/* Stacked total bar */}
-                <div className="px-4 pt-3 pb-2">
-                  <div className="h-4 w-full rounded-full overflow-hidden flex">
+                <div className="pt-4 pb-3">
+                  <div className="h-3 w-full rounded-full overflow-hidden flex bg-field">
                     {byCategory.map(({ cat, total }) => (
                       <div
                         key={cat}
@@ -164,35 +171,35 @@ export default function ExpenseReportPage({ expenseData = [], onBack }) {
                     ))}
                   </div>
                   {/* Legend */}
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-3">
                     {byCategory.map(({ cat, total }) => (
-                      <div key={cat} className="flex items-center gap-1">
-                        <span className={`w-2 h-2 rounded-full ${CATEGORY_COLORS[cat] || 'bg-slate-400'}`} />
-                        <span className="text-[10px] text-t-muted">{cat}: {Math.round((total / grandTotal) * 100)}%</span>
+                      <div key={cat} className="flex items-center gap-1.5">
+                        <span className={`w-2.5 h-2.5 rounded-full ${CATEGORY_COLORS[cat] || 'bg-slate-400'}`} />
+                        <span className="text-xs text-t-secondary">{cat}: {Math.round((total / grandTotal) * 100)}%</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="divide-y divide-app-border">
+                <div className="space-y-2">
                   {byCategory.map(({ cat, total, count }) => (
-                    <div key={cat} className="px-4 py-3">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${CATEGORY_BG[cat] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                    <div key={cat} className="bg-tint rounded-2xl p-3.5">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${CATEGORY_BG[cat] || 'bg-app-surface text-slate-600'}`}>
                             {cat}
                           </span>
-                          <span className="text-[10px] text-t-muted">{count} entries</span>
+                          <span className="text-xs text-t-muted">{count} entries</span>
                         </div>
-                        <span className="text-[13px] font-bold text-t-primary">{formatCurrency(total)}</span>
+                        <span className="text-sm font-bold text-t-primary shrink-0">{formatCurrency(total)}</span>
                       </div>
-                      <div className="h-2 bg-app-bg rounded-full overflow-hidden border border-app-border">
+                      <div className="h-2 bg-app-surface rounded-full overflow-hidden">
                         <div
                           className={`h-full ${CATEGORY_COLORS[cat] || 'bg-slate-400'} rounded-full`}
                           style={{ width: `${Math.max((total / maxCatTotal) * 100, 2)}%` }}
                         />
                       </div>
-                      <p className="text-[10px] text-t-muted mt-1 text-right">
+                      <p className="text-t11 text-t-muted mt-1.5 text-right">
                         {Math.round((total / grandTotal) * 100)}% of total
                       </p>
                     </div>
@@ -205,38 +212,46 @@ export default function ExpenseReportPage({ expenseData = [], onBack }) {
 
         {/* Monthly View */}
         {viewMode === 'monthly' && (
-          <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-              <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Monthly Expense Totals</p>
+          <div className="bg-app-surface rounded-3xl p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </div>
+              <p className="text-base font-bold text-t-primary">Monthly Expense Totals</p>
             </div>
 
             {byMonth.length === 0 ? (
-              <div className="py-10 text-center text-[12px] text-t-muted">No expense data yet.</div>
+              <div className="py-8 text-center text-xs text-t-muted">
+                <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                  <CalendarDays className="w-6 h-6" />
+                </div>
+                No expense data yet.
+              </div>
             ) : (
-              <div className="divide-y divide-app-border">
+              <div className="space-y-2 mt-4">
                 {byMonth.map(m => (
-                  <div key={m.ym} className="px-4 py-3">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <p className="text-[13px] font-semibold text-t-primary">{m.label}</p>
+                  <div key={m.ym} className="bg-tint rounded-2xl p-3.5">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm font-bold text-t-primary">{m.label}</p>
                       <div className="text-right">
-                        <p className="text-[13px] font-bold text-rose-700">{formatCurrency(m.total)}</p>
-                        <p className="text-[10px] text-t-muted">{m.count} entries</p>
+                        <p className="text-sm font-bold text-t-primary">{formatCurrency(m.total)}</p>
+                        <p className="text-t11 text-t-muted">{m.count} entries</p>
                       </div>
                     </div>
                     {/* bar */}
-                    <div className="h-2.5 bg-app-bg rounded-full overflow-hidden border border-app-border mb-2">
+                    <div className="h-2.5 bg-app-surface rounded-full overflow-hidden mb-2.5">
                       <div
-                        className="h-full bg-rose-400 rounded-full"
+                        className="h-full bg-pop rounded-full"
                         style={{ width: `${Math.max((m.total / maxMonthTotal) * 100, 2)}%` }}
                       />
                     </div>
                     {/* category mini-tags for this month */}
                     {Object.keys(m.cats).length > 0 && (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {Object.entries(m.cats)
                           .sort(([, a], [, b]) => b - a)
                           .map(([cat, val]) => (
-                            <span key={cat} className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border ${CATEGORY_BG[cat] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                            <span key={cat} className={`text-t11 font-semibold px-2.5 py-0.5 rounded-full ${CATEGORY_BG[cat] || 'bg-app-surface text-slate-600'}`}>
                               {cat}: ₹{Math.round(val).toLocaleString('en-IN')}
                             </span>
                           ))

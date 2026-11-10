@@ -101,24 +101,29 @@ export default function ClientModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
         <div
-          className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-2xl border border-app-border w-full max-w-md overflow-hidden animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
+          className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full max-w-md max-h-[94dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden animate-slide-up"
           onClick={e => e.stopPropagation()}
         >
+          {/* Drag handle (mobile bottom sheet) */}
+          <div className="sm:hidden flex justify-center pt-3 shrink-0">
+            <span className="w-10 h-1 rounded-full bg-field" />
+          </div>
+
           {/* ── Modal Header ── */}
-          <div className="px-5 py-4 border-b border-app-border flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+          <div className="px-5 pt-4 pb-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
                 {isEditMode
-                  ? <Edit2 className="w-4 h-4 text-accent" />
-                  : <UserPlus className="w-4 h-4 text-accent" />}
+                  ? <Edit2 className="w-5 h-5" />
+                  : <UserPlus className="w-5 h-5" />}
               </div>
-              <div>
-                <h3 className="text-[17px] font-semibold text-t-primary leading-tight">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-t-primary leading-tight truncate">
                   {isEditMode ? `Edit: ${editClient.name}` : 'Add New Client'}
                 </h3>
-                <p className="text-[11px] text-t-muted font-normal mt-0.5">
+                <p className="text-xs text-t-muted mt-0.5">
                   {isEditMode ? 'Update client profile' : 'Create client profile'}
                 </p>
               </div>
@@ -126,50 +131,52 @@ export default function ClientModal({
             <button
               onClick={onClose}
               type="button"
-              className="p-2 rounded-xl hover:bg-app-bg text-t-muted hover:text-t-primary transition-colors"
+              aria-label="Close"
+              className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform"
             >
-              <X className="w-4.5 h-4.5" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* ── Form Body ── */}
-          <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-2 pb-4 space-y-4">
 
             {/* Error banner */}
             {error && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[12px] flex items-center gap-2 animate-in fade-in duration-150">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+              <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
             {/* ── Profile Photo ── */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 bg-tint rounded-2xl p-4">
               <div className="relative shrink-0">
-                <div className="w-[76px] h-[76px] rounded-full overflow-hidden bg-app-bg border-2 border-app-border flex items-center justify-center">
+                <div className="w-[72px] h-[72px] rounded-full overflow-hidden bg-app-surface text-t-muted flex items-center justify-center">
                   {photo ? (
                     <img src={photo} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <User className="w-7 h-7 text-t-muted" />
+                    <User className="w-7 h-7" />
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   title={photo ? 'Change photo' : 'Add photo'}
-                  className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-accent hover:bg-accent-dark text-accent-text flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                  className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-pop text-white flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                 >
-                  <Camera className="w-3.5 h-3.5" />
+                  <Camera className="w-4 h-4" />
                 </button>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-medium text-t-primary">Add client photo</p>
-                <p className="text-[11px] text-t-muted mt-0.5">Optional</p>
+                <p className="text-sm font-bold text-t-primary">Add client photo</p>
+                <p className="text-xs text-t-muted mt-0.5">Optional</p>
                 {photo && (
                   <button
                     type="button"
                     onClick={() => setPhoto('')}
-                    className="mt-1.5 text-[11px] font-medium text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer"
+                    className="mt-2 px-3 py-1.5 rounded-full bg-rose-50 text-rose-600 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <ImageOff className="w-3 h-3" /> Remove photo
                   </button>
@@ -186,7 +193,7 @@ export default function ClientModal({
 
             {/* ── Client Name ── */}
             <div>
-              <label className="block text-[13px] font-medium text-t-primary mb-1.5">
+              <label className="block text-xs font-semibold text-t-secondary mb-1.5">
                 Client Name <span className="text-rose-500">*</span>
               </label>
               <input
@@ -199,15 +206,15 @@ export default function ClientModal({
                   setClientName(e.target.value);
                   if (error) setError('');
                 }}
-                className="w-full px-4 h-[48px] rounded-xl border border-app-border bg-app-bg text-[14px] text-t-primary font-medium placeholder:text-t-muted placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                className="w-full bg-field rounded-xl px-4 py-3 text-sm text-t-primary font-medium placeholder:text-t-muted placeholder:font-normal focus:outline-none transition-colors"
               />
             </div>
 
             {/* ── Mobile / Contact ── */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-[13px] font-medium text-t-primary">Mobile / Contact</label>
-                <span className="text-[11px] text-t-muted font-normal">Optional</span>
+                <label className="text-xs font-semibold text-t-secondary">Mobile / Contact</label>
+                <span className="text-t10 font-medium text-t-muted">Optional</span>
               </div>
               <input
                 type="tel"
@@ -215,53 +222,55 @@ export default function ClientModal({
                 placeholder="e.g. 9876543210"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 h-[48px] rounded-xl border border-app-border bg-app-bg text-[14px] text-t-primary placeholder:text-t-muted placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                className="w-full bg-field rounded-xl px-4 py-3 text-sm text-t-primary placeholder:text-t-muted focus:outline-none transition-colors"
               />
             </div>
 
             {/* ── Notes / Details ── */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-[13px] font-medium text-t-primary">Notes / Details</label>
-                <span className="text-[11px] text-t-muted font-normal">Optional</span>
+                <label className="text-xs font-semibold text-t-secondary">Notes / Details</label>
+                <span className="text-t10 font-medium text-t-muted">Optional</span>
               </div>
               <textarea
                 rows={3}
                 placeholder="Address, market or other details..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-app-border bg-app-bg text-[14px] text-t-primary placeholder:text-t-muted placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all resize-none"
+                className="w-full bg-field rounded-xl px-4 py-3 text-sm text-t-primary placeholder:text-t-muted focus:outline-none transition-colors resize-none"
               />
             </div>
 
             {/* ── Registered Clients ── */}
             {!isEditMode && existingClients.length > 0 && (
-              <div className="border-t border-app-border pt-4">
+              <div className="pt-1">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[13px] font-medium text-t-primary flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-t-muted" />
+                  <span className="text-base font-bold text-t-primary flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-xl bg-pop-soft text-pop-dark flex items-center justify-center shrink-0">
+                      <Users className="w-4 h-4" />
+                    </span>
                     Registered Clients
                   </span>
-                  <span className="text-[12px] font-medium text-t-muted">{existingClients.length}</span>
+                  <span className="text-xs font-semibold text-pop-dark bg-pop-soft px-2.5 py-0.5 rounded-full">{existingClients.length}</span>
                 </div>
 
                 {/* Inline delete confirmation */}
                 {pendingDeleteName && (
-                  <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 animate-in fade-in duration-150">
-                    <p className="text-[13px] font-semibold text-rose-800">Delete {pendingDeleteName}?</p>
-                    <p className="text-[11px] text-rose-600 mt-0.5">This action may affect related records.</p>
-                    <div className="flex items-center gap-2 mt-2.5">
+                  <div className="mb-3 p-4 rounded-2xl bg-rose-50">
+                    <p className="text-sm font-bold text-rose-600">Delete {pendingDeleteName}?</p>
+                    <p className="text-xs text-rose-600/80 mt-0.5">This action may affect related records.</p>
+                    <div className="flex items-center gap-2 mt-3">
                       <button
                         type="button"
                         onClick={() => setPendingDeleteName('')}
-                        className="px-3 py-1.5 rounded-lg text-[12px] font-medium text-t-secondary hover:bg-app-bg border border-app-border transition-colors"
+                        className="px-4 py-2 rounded-full bg-app-surface text-t-primary text-xs font-semibold active:scale-95 transition-all"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={handleConfirmDelete}
-                        className="px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 transition-colors"
+                        className="px-4 py-2 rounded-full bg-app-surface text-rose-600 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Delete
@@ -270,25 +279,25 @@ export default function ClientModal({
                   </div>
                 )}
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {existingClients.map(c => (
                     <div
                       key={c}
-                      className={`flex items-center justify-between px-3 py-2.5 rounded-xl border transition-colors ${
+                      className={`flex items-center justify-between gap-3 pl-4 pr-2 py-2 min-h-[48px] rounded-2xl transition-colors ${
                         pendingDeleteName === c
-                          ? 'bg-rose-50 border-rose-200'
-                          : 'bg-app-bg border-app-border'
+                          ? 'bg-rose-50'
+                          : 'bg-field'
                       }`}
                     >
-                      <span className="text-[13px] text-t-primary font-medium">{c}</span>
+                      <span className="text-sm text-t-primary font-semibold truncate">{c}</span>
                       {onDeleteClient && !pendingDeleteName && (
                         <button
                           type="button"
                           onClick={() => setPendingDeleteName(c)}
                           title={`Delete "${c}"`}
-                          className="p-1.5 rounded-lg text-t-muted hover:text-rose-500 hover:bg-rose-50 transition-colors"
+                          className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -296,20 +305,21 @@ export default function ClientModal({
                 </div>
               </div>
             )}
+            </div>
 
             {/* ── Action Buttons ── */}
-            <div className="pt-2 flex items-center gap-3 justify-end">
+            <div className="px-5 pt-3 pb-safe-bottom flex items-center gap-3 sm:justify-end shrink-0 bg-app-surface">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 h-[46px] rounded-xl text-[13px] font-medium text-t-secondary hover:bg-app-bg border border-app-border transition-colors"
+                className="shrink-0 px-6 py-3 rounded-full bg-field text-t-primary text-sm font-semibold text-center active:scale-95 transition-all"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="h-[46px] px-5 rounded-xl text-[13px] font-semibold bg-accent hover:bg-accent-dark active:scale-95 text-accent-text flex items-center gap-2 transition-all disabled:opacity-60 shadow-sm"
+                className="flex-1 sm:flex-none px-7 py-3 rounded-full text-sm font-semibold whitespace-nowrap bg-accent text-accent-text active:scale-95 flex items-center justify-center gap-2 transition-all disabled:opacity-60"
               >
                 {isEditMode ? <Edit2 className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
                 <span>{isEditMode ? 'Save Changes' : 'Add Client'}</span>

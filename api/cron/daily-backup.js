@@ -1,4 +1,14 @@
 import { runBackup } from '../_backup-engine.js';
+import { sendPushAlert } from '../_push-alert.js';
+
+async function failWithAlert(res, status, error, reason) {
+  await sendPushAlert({
+    title: 'Auto-backup failed',
+    body: `${reason}. Open the app and tap Sync Now to retry.`.slice(0, 200),
+    tag: 'backup-failed',
+  });
+  return res.status(status).json({ error });
+}
 
 export default async function handler(req, res) {
   // Vercel sends Authorization: Bearer <CRON_SECRET> when invoking cron jobs.
@@ -20,7 +30,7 @@ export default async function handler(req, res) {
 
   if (!GOOG_JSON || !SHEET_ID || !SB_URL || !SB_KEY) {
     console.error('[daily-backup] Missing required environment variables — skipping');
-    return res.status(503).json({ error: 'Backup not configured' });
+    return failWithAlert(res, 503, 'Backup not configured', 'Backup settings are missing on the server');
   }
 
   let credentials;
@@ -29,7 +39,7 @@ export default async function handler(req, res) {
     if (!credentials.client_email || !credentials.private_key) throw new Error('Missing fields');
   } catch {
     console.error('[daily-backup] GOOGLE_SERVICE_ACCOUNT_JSON is invalid');
-    return res.status(503).json({ error: 'Invalid service account configuration' });
+    return failWithAlert(res, 503, 'Invalid service account configuration', 'Google service account key is invalid');
   }
 
   try {
@@ -45,6 +55,6 @@ export default async function handler(req, res) {
   } catch (err) {
     // Log the error but do not update Google Sheets — previous snapshot remains intact.
     console.error('[daily-backup] Failed (previous snapshot preserved):', err.message);
-    return res.status(500).json({ error: err.message });
+    return failWithAlert(res, 500, err.message, err.message || 'Unknown error');
   }
 }

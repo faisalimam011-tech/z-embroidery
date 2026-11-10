@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getMonthRange, getShiftedMonthRange, identifyMonthFromRange, formatRangeLabel } from '../src/utils/dateHelper.js';
+import { getMonthRange, getShiftedMonthRange, identifyMonthFromRange, formatRangeLabel, resolveSubmittedDate } from '../src/utils/dateHelper.js';
 
 test('getMonthRange accurately returns 1st to 30th/31st of the month', () => {
   // September 2026 (30 days)
@@ -54,4 +54,22 @@ test('identifyMonthFromRange identifies complete month or returns null for parti
 test('formatRangeLabel formats cleanly', () => {
   assert.equal(formatRangeLabel('', ''), 'All Records');
   assert.equal(formatRangeLabel('2026-09-01', '2026-09-30'), '01 Sep 2026 – 30 Sep 2026');
+});
+
+test('resolveSubmittedDate stamps the first submission and preserves its original date', () => {
+  const now = new Date(2026, 9, 31, 23, 30);
+
+  assert.equal(resolveSubmittedDate({ status: 'Submitted', previousStatus: 'Complete', now }), '2026-10-31');
+  assert.equal(resolveSubmittedDate({
+    status: 'Submitted',
+    previousStatus: 'Submitted',
+    previousSubmittedDate: '2026-10-20',
+    now
+  }), '2026-10-20');
+  assert.equal(resolveSubmittedDate({
+    status: 'In Progress',
+    previousStatus: 'Submitted',
+    previousSubmittedDate: '2026-10-20',
+    now
+  }), null);
 });

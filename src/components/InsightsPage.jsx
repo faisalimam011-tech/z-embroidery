@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, TrendingUp, IndianRupee, Users, ShoppingBag, BarChart3, Star, Award } from 'lucide-react';
+import { ChevronLeft, TrendingUp, IndianRupee, Users, ShoppingBag, BarChart3, Star, Award, CalendarDays, Wallet } from 'lucide-react';
 import { billedAmount } from '../utils/dataIntegrity';
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -21,22 +21,65 @@ function labelFromYYYYMM(yyyymm) {
   return `${MONTH_SHORT[Number(m) - 1]} ${y.slice(2)}`;
 }
 
-// Simple horizontal bar using CSS
+// Simple horizontal bar using CSS (navy / amber fill on a filled track)
 function Bar({ value, max, color = 'bg-accent', label, sublabel }) {
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
     <div className="flex items-center gap-3 py-1.5">
-      <div className="w-16 text-[11px] text-t-muted font-medium text-right shrink-0">{label}</div>
-      <div className="flex-1 h-5 bg-app-bg rounded-lg overflow-hidden border border-app-border relative">
+      <div className="w-12 text-xs text-t-muted font-medium shrink-0">{label}</div>
+      <div className="flex-1 h-3 bg-field rounded-full overflow-hidden">
         <div
-          className={`h-full ${color} rounded-lg transition-all duration-500`}
+          className={`h-full ${color} rounded-full transition-all duration-500`}
           style={{ width: `${Math.max(pct, 2)}%` }}
         />
-        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-t-muted">
-          {formatCurrency(value)}
-        </span>
       </div>
-      {sublabel && <div className="w-10 text-[10px] text-t-muted text-right shrink-0">{sublabel}</div>}
+      <div className="w-[72px] text-xs font-semibold text-t-primary text-right shrink-0">{formatCurrency(value)}</div>
+      {sublabel && <div className="w-9 text-t11 font-semibold text-t-muted text-right shrink-0">{sublabel}</div>}
+    </div>
+  );
+}
+
+// Section title: icon tile + bold title
+function SectionTitle({ icon: Icon, title }) {
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+        <Icon className="w-5 h-5" />
+      </div>
+      <p className="text-base font-bold text-t-primary truncate">{title}</p>
+    </div>
+  );
+}
+
+// Empty note with an icon tile
+function EmptyNote({ icon: Icon, text }) {
+  return (
+    <div className="py-6 text-center">
+      <div className="w-12 h-12 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-2">
+        <Icon className="w-5 h-5" />
+      </div>
+      <p className="text-xs text-t-muted">{text}</p>
+    </div>
+  );
+}
+
+// Client row: rank chip, name + orders, amount, then a full-width bar (top client in amber)
+function ClientBar({ rank, name, orders, revenue, pct }) {
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-1.5">
+        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-t11 font-bold shrink-0 ${rank === 0 ? 'bg-pop text-white' : 'bg-field text-t-secondary'}`}>
+          #{rank + 1}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-t-primary truncate">{name}</p>
+          <p className="text-t11 text-t-muted">{orders} orders</p>
+        </div>
+        <span className="text-sm font-bold text-t-primary shrink-0">{formatCurrency(revenue)}</span>
+      </div>
+      <div className="h-2 bg-field rounded-full overflow-hidden">
+        <div className={`h-full rounded-full transition-all duration-500 ${rank === 0 ? 'bg-pop' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }
@@ -175,43 +218,46 @@ export default function InsightsPage({
   return (
     <div className="min-h-screen bg-app-bg pb-28">
       {/* Header */}
-      <div className="bg-app-surface border-b border-app-border sticky top-0 z-20 px-4 py-3">
+      <div className="bg-app-bg sticky top-0 z-20 px-4 pt-3 pb-3">
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onBack} className="p-2 rounded-xl hover:bg-app-bg transition-colors cursor-pointer">
-              <ChevronLeft className="w-5 h-5 text-t-secondary" />
+            <button type="button" onClick={onBack} className="w-10 h-10 rounded-full bg-app-surface text-accent flex items-center justify-center active:scale-95 transition-all cursor-pointer">
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h2 className="text-[15px] font-bold text-t-primary">Dashboard Insights</h2>
-              <p className="text-[11px] text-t-muted">{periodLabel_} · Revenue · Profit · Trends</p>
+              <h2 className="text-lg font-bold text-t-primary leading-tight">Dashboard Insights</h2>
+              <p className="text-xs text-t-muted">{periodLabel_} · Revenue · Profit · Trends</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+      <div className="max-w-2xl mx-auto px-4 pt-1 space-y-5">
 
         {/* Selected Period Summary */}
         {periodLabel_ !== 'All Time' && (
-          <div className="bg-accent/5 border border-accent/20 rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-accent/15 bg-accent/5">
-              <p className="text-[12px] font-semibold text-accent uppercase tracking-wider">Period: {periodLabel_}</p>
+          <div className="bg-tint rounded-3xl p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </div>
+              <p className="text-base font-bold text-t-primary">Period: {periodLabel_}</p>
             </div>
-            <div className="grid grid-cols-3 gap-0 divide-x divide-accent/10">
-              <div className="px-4 py-3">
-                <p className="text-[10px] text-t-muted font-medium uppercase tracking-wide">Revenue</p>
-                <p className="text-[16px] font-bold text-t-primary mt-0.5">{formatCurrency(periodWork.reduce((s, w) => s + billedAmount(w), 0))}</p>
-                <p className="text-[10px] text-t-muted mt-0.5">{periodWork.length} orders</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="bg-app-surface rounded-2xl p-3">
+                <p className="text-t11 text-t-muted font-medium">Revenue</p>
+                <p className="text-base font-bold text-t-primary mt-0.5 leading-tight">{formatCurrency(periodWork.reduce((s, w) => s + billedAmount(w), 0))}</p>
+                <p className="text-t11 text-t-muted mt-0.5">{periodWork.length} orders</p>
               </div>
-              <div className="px-4 py-3">
-                <p className="text-[10px] text-t-muted font-medium uppercase tracking-wide">Collected</p>
-                <p className="text-[16px] font-bold text-emerald-600 mt-0.5">{formatCurrency(periodPayment.reduce((s, p) => s + (Number(p.amount) || 0), 0))}</p>
-                <p className="text-[10px] text-t-muted mt-0.5">{periodPayment.length} payments</p>
+              <div className="bg-app-surface rounded-2xl p-3">
+                <p className="text-t11 text-t-muted font-medium">Collected</p>
+                <p className="text-base font-bold text-emerald-600 mt-0.5 leading-tight">{formatCurrency(periodPayment.reduce((s, p) => s + (Number(p.amount) || 0), 0))}</p>
+                <p className="text-t11 text-t-muted mt-0.5">{periodPayment.length} payments</p>
               </div>
-              <div className="px-4 py-3">
-                <p className="text-[10px] text-t-muted font-medium uppercase tracking-wide">Expenses</p>
-                <p className="text-[16px] font-bold text-rose-600 mt-0.5">{formatCurrency(periodExpense.reduce((s, e) => s + (Number(e.total) || Number(e.price) || 0), 0))}</p>
-                <p className="text-[10px] text-t-muted mt-0.5">{periodExpense.length} items</p>
+              <div className="bg-app-surface rounded-2xl p-3">
+                <p className="text-t11 text-t-muted font-medium">Expenses</p>
+                <p className="text-base font-bold text-rose-600 mt-0.5 leading-tight">{formatCurrency(periodExpense.reduce((s, e) => s + (Number(e.total) || Number(e.price) || 0), 0))}</p>
+                <p className="text-t11 text-t-muted mt-0.5">{periodExpense.length} items</p>
               </div>
             </div>
           </div>
@@ -233,23 +279,11 @@ export default function InsightsPage({
           if (topPeriodClients.length === 0) return null;
           const maxRev = Math.max(...topPeriodClients.map(c => c.revenue), 1);
           return (
-            <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-                <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Top Clients — {periodLabel_}</p>
-              </div>
-              <div className="px-4 py-3 space-y-1">
+            <div className="bg-app-surface rounded-3xl p-4">
+              <SectionTitle icon={Users} title={`Top Clients — ${periodLabel_}`} />
+              <div className="space-y-3 mt-3">
                 {topPeriodClients.map((c, i) => (
-                  <div key={c.name} className="flex items-center gap-3 py-1">
-                    <span className={`text-[11px] font-bold w-5 shrink-0 ${i === 0 ? 'text-amber-500' : 'text-t-muted'}`}>#{i + 1}</span>
-                    <div className="w-28 shrink-0">
-                      <p className="text-[12px] font-semibold text-t-primary truncate">{c.name}</p>
-                      <p className="text-[10px] text-t-muted">{c.orders} orders</p>
-                    </div>
-                    <div className="flex-1 h-5 bg-app-bg rounded-lg overflow-hidden border border-app-border relative">
-                      <div className="h-full bg-accent/70 rounded-lg" style={{ width: `${Math.max((c.revenue / maxRev) * 100, 2)}%` }} />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-t-muted">{formatCurrency(c.revenue)}</span>
-                    </div>
-                  </div>
+                  <ClientBar key={c.name} rank={i} name={c.name} orders={c.orders} revenue={c.revenue} pct={Math.max((c.revenue / maxRev) * 100, 2)} />
                 ))}
               </div>
             </div>
@@ -257,40 +291,43 @@ export default function InsightsPage({
         })()}
 
         {/* Profit Summary Card */}
-        <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-            <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">All-Time Profit Overview</p>
-          </div>
-          <div className="grid grid-cols-2 gap-0 divide-x divide-app-border">
-            <div className="px-4 py-3">
-              <p className="text-[10px] text-t-muted font-medium uppercase tracking-wide">Revenue</p>
-              <p className="text-[18px] font-bold text-t-primary mt-0.5">{formatCurrency(totalRevenue)}</p>
-              <p className="text-[10px] text-t-muted mt-0.5">{workData.length} orders</p>
+        <div className="bg-hero text-hero-text rounded-3xl p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5" />
             </div>
-            <div className="px-4 py-3">
-              <p className="text-[10px] text-t-muted font-medium uppercase tracking-wide">Net Profit</p>
-              <p className={`text-[18px] font-bold mt-0.5 ${netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            <p className="text-base font-bold">All-Time Profit Overview</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-white/70 font-medium">Revenue</p>
+              <p className="text-xl font-bold mt-0.5">{formatCurrency(totalRevenue)}</p>
+              <p className="text-xs text-white/60 mt-0.5">{workData.length} orders</p>
+            </div>
+            <div>
+              <p className="text-xs text-white/70 font-medium">Net Profit</p>
+              <p className={`text-xl font-bold mt-0.5 ${netProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
                 {formatCurrency(netProfit)}
               </p>
-              <p className="text-[10px] text-t-muted mt-0.5">{margin}% margin</p>
+              <p className="text-xs text-white/60 mt-0.5">{margin}% margin</p>
             </div>
           </div>
           {/* Cost breakdown bar */}
-          <div className="px-4 pb-4 pt-2 space-y-2">
+          <div className="pt-4 mt-4 space-y-2.5">
             {[
-              { label: 'Labour', val: totalLabour, color: 'bg-amber-400' },
-              { label: 'Expenses', val: totalExpenses, color: 'bg-rose-400' },
-              { label: 'Profit', val: Math.max(netProfit, 0), color: 'bg-emerald-500' },
+              { label: 'Labour', val: totalLabour, color: 'bg-pop' },
+              { label: 'Expenses', val: totalExpenses, color: 'bg-rose-300' },
+              { label: 'Profit', val: Math.max(netProfit, 0), color: 'bg-emerald-400' },
             ].map(({ label, val, color }) => (
               <div key={label} className="flex items-center gap-3">
-                <span className="text-[11px] text-t-muted w-14 text-right font-medium">{label}</span>
-                <div className="flex-1 h-4 bg-app-bg rounded-full overflow-hidden border border-app-border">
+                <span className="text-xs text-white/70 w-14 font-medium">{label}</span>
+                <div className="flex-1 h-2.5 bg-white/15 rounded-full overflow-hidden">
                   <div
                     className={`h-full ${color} rounded-full transition-all duration-500`}
                     style={{ width: `${totalRevenue > 0 ? Math.max((val / totalRevenue) * 100, 2) : 2}%` }}
                   />
                 </div>
-                <span className="text-[11px] font-semibold text-t-secondary w-20 text-right shrink-0">{formatCurrency(val)}</span>
+                <span className="text-xs font-semibold w-20 text-right shrink-0">{formatCurrency(val)}</span>
               </div>
             ))}
           </div>
@@ -298,56 +335,65 @@ export default function InsightsPage({
 
         {/* Key Metrics Row */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Avg Order</p>
-            <p className="text-[16px] font-bold text-t-primary mt-0.5">₹{Math.round(avgOrderValue).toLocaleString('en-IN')}</p>
-            <p className="text-[10px] text-t-muted">per order</p>
+          <div className="bg-app-surface rounded-2xl p-3 text-center">
+            <div className="w-9 h-9 rounded-xl bg-tint text-accent flex items-center justify-center mx-auto mb-2">
+              <ShoppingBag className="w-[18px] h-[18px]" />
+            </div>
+            <p className="text-t11 text-t-muted font-medium">Avg Order</p>
+            <p className="text-base font-bold text-t-primary mt-0.5">₹{Math.round(avgOrderValue).toLocaleString('en-IN')}</p>
+            <p className="text-t11 text-t-muted">per order</p>
           </div>
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Avg/Piece</p>
-            <p className="text-[16px] font-bold text-accent mt-0.5">₹{Math.round(avgPieceRate).toLocaleString('en-IN')}</p>
-            <p className="text-[10px] text-t-muted">{totalPieces.toLocaleString('en-IN')} pcs total</p>
+          <div className="bg-tint rounded-2xl p-3 text-center">
+            <div className="w-9 h-9 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center mx-auto mb-2">
+              <Star className="w-[18px] h-[18px]" />
+            </div>
+            <p className="text-t11 text-t-muted font-medium">Avg/Piece</p>
+            <p className="text-base font-bold text-accent mt-0.5">₹{Math.round(avgPieceRate).toLocaleString('en-IN')}</p>
+            <p className="text-t11 text-t-muted">{totalPieces.toLocaleString('en-IN')} pcs total</p>
           </div>
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Collected</p>
-            <p className="text-[16px] font-bold text-emerald-600 mt-0.5">{formatCurrency(totalPaid)}</p>
-            <p className="text-[10px] text-t-muted">of {formatCurrency(totalRevenue)}</p>
+          <div className="bg-app-surface rounded-2xl p-3 text-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+              <IndianRupee className="w-[18px] h-[18px]" />
+            </div>
+            <p className="text-t11 text-t-muted font-medium">Collected</p>
+            <p className="text-base font-bold text-emerald-600 mt-0.5">{formatCurrency(totalPaid)}</p>
+            <p className="text-t11 text-t-muted">of {formatCurrency(totalRevenue)}</p>
           </div>
         </div>
 
         {/* Best month callout */}
         {bestMonth && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center gap-3">
-            <Award className="w-5 h-5 text-amber-600 shrink-0" />
+          <div className="bg-tint rounded-2xl p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-pop text-white flex items-center justify-center shrink-0">
+              <Award className="w-5 h-5" />
+            </div>
             <div>
-              <p className="text-[12px] font-bold text-amber-900">Best Month: {bestMonth.label}</p>
-              <p className="text-[11px] text-amber-700">{formatCurrency(bestMonth.revenue)} in revenue</p>
+              <p className="text-sm font-bold text-t-primary">Best Month: {bestMonth.label}</p>
+              <p className="text-xs text-t-secondary">{formatCurrency(bestMonth.revenue)} in revenue</p>
             </div>
           </div>
         )}
 
         {/* Monthly Revenue Bars */}
-        <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-app-border bg-app-bg flex items-center justify-between">
-            <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Monthly Revenue</p>
-            <div className="flex gap-1">
-              {[3, 6, 12].map(n => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setMonthCount(n)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold cursor-pointer transition-colors ${
-                    monthCount === n ? 'bg-accent text-white' : 'text-t-muted hover:bg-app-border'
-                  }`}
-                >
-                  {n}M
-                </button>
-              ))}
-            </div>
+        <div className="bg-app-surface rounded-3xl p-4">
+          <SectionTitle icon={BarChart3} title="Monthly Revenue" />
+          <div className="flex gap-1 bg-field rounded-full p-1 mt-3">
+            {[3, 6, 12].map(n => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setMonthCount(n)}
+                className={`flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer transition-all active:scale-95 ${
+                  monthCount === n ? 'bg-accent text-accent-text' : 'text-t-secondary'
+                }`}
+              >
+                {n}M
+              </button>
+            ))}
           </div>
-          <div className="px-4 py-3">
+          <div className="mt-3">
             {monthlyProfit.length === 0 ? (
-              <p className="text-[12px] text-t-muted text-center py-4">No data yet.</p>
+              <EmptyNote icon={BarChart3} text="No data yet." />
             ) : (
               <div className="space-y-1">
                 {monthlyProfit.map(m => (
@@ -356,7 +402,7 @@ export default function InsightsPage({
                       label={m.label}
                       value={m.revenue}
                       max={maxMonthRevenue}
-                      color="bg-accent"
+                      color={bestMonth && bestMonth.ym === m.ym ? 'bg-pop' : 'bg-accent'}
                       sublabel={m.profit >= 0 ? `+${Math.round((m.profit / Math.max(m.revenue, 1)) * 100)}%` : `${Math.round((m.profit / Math.max(m.revenue, 1)) * 100)}%`}
                     />
                   </div>
@@ -368,21 +414,19 @@ export default function InsightsPage({
 
         {/* Monthly Profit Table */}
         {monthlyProfit.length > 0 && (
-          <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-              <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Month-by-Month P&L</p>
-            </div>
-            <div className="divide-y divide-app-border">
-              {[...monthlyProfit].reverse().map(m => (
-                <div key={m.ym} className="flex items-center gap-3 px-4 py-2.5">
-                  <p className="text-[12px] font-semibold text-t-primary w-14 shrink-0">{m.label}</p>
+          <div className="bg-app-surface rounded-3xl p-4">
+            <SectionTitle icon={Wallet} title="Month-by-Month P&L" />
+            <div className="space-y-2 mt-3">
+              {[...monthlyProfit].reverse().map((m, i) => (
+                <div key={m.ym} className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl ${i % 2 === 0 ? 'bg-tint' : 'bg-app-bg'}`}>
+                  <p className="text-sm font-bold text-t-primary w-14 shrink-0">{m.label}</p>
                   <div className="flex-1 min-w-0">
-                    <div className="flex gap-3 text-[11px] text-t-muted flex-wrap">
-                      <span>Rev: <span className="text-t-primary font-medium">{formatCurrency(m.revenue)}</span></span>
-                      <span>Exp: <span className="text-rose-600 font-medium">{formatCurrency(m.expenses + m.labour)}</span></span>
+                    <div className="flex gap-3 text-xs text-t-muted flex-wrap">
+                      <span>Rev: <span className="text-t-primary font-semibold">{formatCurrency(m.revenue)}</span></span>
+                      <span>Exp: <span className="text-rose-600 font-semibold">{formatCurrency(m.expenses + m.labour)}</span></span>
                     </div>
                   </div>
-                  <span className={`text-[12px] font-bold shrink-0 ${m.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  <span className={`text-sm font-bold shrink-0 ${m.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                     {m.profit >= 0 ? '+' : ''}{formatCurrency(m.profit)}
                   </span>
                 </div>
@@ -392,34 +436,15 @@ export default function InsightsPage({
         )}
 
         {/* Top Clients */}
-        <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-            <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Top Clients by Revenue</p>
-          </div>
-          <div className="px-4 py-3">
+        <div className="bg-app-surface rounded-3xl p-4">
+          <SectionTitle icon={Users} title="Top Clients by Revenue" />
+          <div className="mt-3">
             {topClients.length === 0 ? (
-              <p className="text-[12px] text-t-muted text-center py-4">No client data yet.</p>
+              <EmptyNote icon={Users} text="No client data yet." />
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-3">
                 {topClients.map((c, i) => (
-                  <div key={c.name} className="flex items-center gap-3 py-1">
-                    <span className={`text-[11px] font-bold w-5 shrink-0 ${i === 0 ? 'text-amber-500' : 'text-t-muted'}`}>
-                      #{i + 1}
-                    </span>
-                    <div className="w-28 shrink-0">
-                      <p className="text-[12px] font-semibold text-t-primary truncate">{c.name}</p>
-                      <p className="text-[10px] text-t-muted">{c.orders} orders</p>
-                    </div>
-                    <div className="flex-1 h-5 bg-app-bg rounded-lg overflow-hidden border border-app-border relative">
-                      <div
-                        className="h-full bg-accent/70 rounded-lg transition-all duration-500"
-                        style={{ width: `${Math.max((c.revenue / maxClientRevenue) * 100, 2)}%` }}
-                      />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-t-muted">
-                        {formatCurrency(c.revenue)}
-                      </span>
-                    </div>
-                  </div>
+                  <ClientBar key={c.name} rank={i} name={c.name} orders={c.orders} revenue={c.revenue} pct={Math.max((c.revenue / maxClientRevenue) * 100, 2)} />
                 ))}
               </div>
             )}

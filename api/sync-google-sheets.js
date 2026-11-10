@@ -1,7 +1,19 @@
 import { runBackup } from './_backup-engine.js';
 
+// The app has no login, so this only blocks other websites and casual hits; it is not real authentication.
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!isSameOrigin(req)) return res.status(403).json({ error: 'Forbidden' });
 
   const GOOG_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   const SHEET_ID  = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;

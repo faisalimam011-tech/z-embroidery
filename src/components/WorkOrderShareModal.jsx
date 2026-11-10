@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Copy, Check } from 'lucide-react';
+import { X, Copy, Check, Share2 } from 'lucide-react';
 import { billedAmount } from '../utils/dataIntegrity';
 import { buildWorkOrderShareMessage, shareWorkOrder } from '../utils/workOrderShare';
 import { getThumbUrl } from '../utils/supabaseStorage';
@@ -55,30 +55,41 @@ export default function WorkOrderShareModal({ item, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/50"
+      className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm bg-app-surface rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-sm bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg overflow-hidden animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-app-border">
-          <p className="text-[14px] font-semibold text-t-primary">Share Work Order</p>
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 sm:pt-5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <Share2 className="w-5 h-5" />
+            </div>
+            <p className="text-base font-bold text-t-primary leading-tight">Share Work Order</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-app-bg transition-colors text-t-muted"
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Order summary */}
-        <div className="flex gap-3 px-4 py-4">
+        <div className="mx-5 mb-4 flex gap-3 p-3 bg-tint rounded-2xl">
           {/* Thumbnail */}
           {thumbSrc && (
-            <div className="w-[72px] h-[72px] rounded-xl overflow-hidden shrink-0 bg-app-bg border border-app-border">
+            <div className="w-[72px] h-[72px] rounded-2xl overflow-hidden shrink-0 bg-app-surface">
               <img
                 src={thumbSrc}
                 alt="Design"
@@ -90,20 +101,20 @@ export default function WorkOrderShareModal({ item, onClose }) {
 
           {/* Info */}
           <div className="flex-1 min-w-0 space-y-0.5">
-            <p className="text-[14px] font-bold text-t-primary truncate">{item.clientName}</p>
-            <p className="text-[11px] text-t-muted">
+            <p className="text-sm font-bold text-t-primary truncate">{item.clientName}</p>
+            <p className="text-xs text-t-muted">
               {[
                 item.addaNumber ? `Adaa ${item.addaNumber}` : null,
                 item.date ? formatDate(item.date) : null,
               ].filter(Boolean).join(' · ')}
             </p>
             {(item.designNumber || item.compDesignNumber) && (
-              <p className="text-[11px] text-t-secondary font-mono truncate">
+              <p className="text-xs text-t-secondary font-mono truncate">
                 {[item.designNumber, item.compDesignNumber].filter(Boolean).join(' / ')}
               </p>
             )}
             {(pieces > 0 || rate > 0) && (
-              <p className="text-[11px] text-t-secondary">
+              <p className="text-xs text-t-secondary">
                 {pieces > 0 && rate > 0
                   ? `${pieces.toLocaleString('en-IN')} pcs × ₹${rate.toLocaleString('en-IN')}`
                   : pieces > 0
@@ -112,23 +123,23 @@ export default function WorkOrderShareModal({ item, onClose }) {
               </p>
             )}
             {total > 0 && (
-              <p className="text-[13px] font-bold text-t-primary">
+              <p className="text-sm font-extrabold text-t-primary">
                 ₹{total.toLocaleString('en-IN')}
               </p>
             )}
             {item.status && (
-              <p className="text-[11px] text-t-muted">{item.status}</p>
+              <p className="text-xs text-t-muted">{item.status}</p>
             )}
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="px-4 pb-4 space-y-2">
+        <div className="px-5 pb-safe-bottom space-y-2.5">
           <button
             type="button"
             disabled={sharing}
             onClick={handleShare}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#25D366] hover:bg-[#1ebe5d] active:bg-[#18ab52] transition-colors disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-full text-sm font-semibold text-white bg-[#25D366] active:scale-95 transition-all disabled:opacity-60"
           >
             <WhatsAppIcon className="w-4 h-4" />
             {sharing ? 'Opening…' : 'Share to WhatsApp'}
@@ -136,7 +147,7 @@ export default function WorkOrderShareModal({ item, onClose }) {
           <button
             type="button"
             onClick={handleCopy}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-t-primary border border-app-border hover:bg-app-bg transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-full text-sm font-semibold text-t-primary bg-field active:scale-95 transition-all"
           >
             {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             {copied ? 'Copied!' : 'Copy Details'}

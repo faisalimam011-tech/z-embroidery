@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Calculator, AlertCircle, Check, Camera, Image as ImageIcon, Trash2, Eye, Loader2, Clock, Plus, Star } from 'lucide-react';
+import { X, Calculator, AlertCircle, Check, Camera, Image as ImageIcon, Trash2, Eye, Loader2, Clock, Plus, Star, Library, ClipboardList, ChevronDown } from 'lucide-react';
 import { STATUS_OPTIONS } from './StatusBadge';
 import { CLIENT_LIST } from '../utils/sampleData';
 import { compressImage } from '../utils/imageHelper';
@@ -7,7 +7,16 @@ import { optimizeForUpload } from '../utils/imageOptimizer';
 import { uploadDesignImage, getThumbUrl } from '../utils/supabaseStorage';
 import { getSupabaseClient } from '../utils/supabaseClient';
 import DuplicateDesignModal from './DuplicateDesignModal';
+import DesignGalleryPickerModal from './DesignGalleryPickerModal';
 import { safeComputeHash, findSimilarDesigns, saveImageHashes } from '../utils/designSimilarity';
+import { formatDateStr, resolveSubmittedDate } from '../utils/dateHelper';
+
+// Flat form styling shared by every field in this sheet.
+const LABEL_CLS = 'block text-xs font-semibold text-t-secondary mb-1.5';
+const FIELD_CLS = 'w-full bg-field text-t-primary rounded-xl px-4 py-3 text-sm placeholder:text-t-muted focus:outline-none transition-colors';
+const FIELD_ERR_CLS = ' outline outline-2 outline-rose-300';
+const ERR_CLS = 'text-xs text-rose-600 mt-1.5 flex items-center gap-1 font-medium';
+const OPTIONAL_CLS = 'text-t10 font-medium text-t-muted';
 
 export default function WorkModal({
   isOpen,
@@ -22,7 +31,7 @@ export default function WorkModal({
   workData = [],
   onViewExistingDesign = null,
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatDateStr(new Date());
 
   const [formData, setFormData] = useState({
     clientName: defaultClient || 'Munna Bhai',
@@ -50,6 +59,7 @@ export default function WorkModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [imageProcessing, setImageProcessing] = useState(false);
   const [imageError, setImageError] = useState('');
+  const [showDesignGallery, setShowDesignGallery] = useState(false);
   const [draftId, setDraftId] = useState(() => crypto.randomUUID());
 
   const fileInputRef = useRef(null);
@@ -272,6 +282,26 @@ export default function WorkModal({
     setPendingImageUrl(null);
   };
 
+  const handlePickFromGallery = (url) => {
+    if (!url) return;
+    if (imageUrls.length >= 3) {
+      setImageError('Maximum 3 images already attached.');
+      return;
+    }
+    if (imageUrls.includes(url)) {
+      setImageError('This design is already added.');
+      return;
+    }
+    setImageError('');
+    const slot = targetSlot < imageUrls.length ? targetSlot : imageUrls.length;
+    setImageUrls(prev => {
+      const next = [...prev];
+      if (slot < next.length) next[slot] = url;
+      else next.push(url);
+      return next.slice(0, 3);
+    });
+  };
+
   const handleRemoveImage = (indexToRemove) => {
     setImageUrls(prev => prev.filter((_, i) => i !== indexToRemove));
     setThumbnailIndex(prev => {
@@ -328,7 +358,6 @@ export default function WorkModal({
     if (!formData.status) {
       errs.status = 'Please select a status.';
     }
-
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -353,6 +382,11 @@ export default function WorkModal({
       totalPrice: totalPriceNum,
       settled: isSettled,
       settledDate: isSettled ? (editingItem?.settledDate || today) : null,
+      submittedDate: resolveSubmittedDate({
+        status: formData.status,
+        previousStatus: editingItem?.status,
+        previousSubmittedDate: editingItem?.submittedDate
+      }),
       imageUrl: imageUrls[thumbnailIndex] || imageUrls[0] || '',
       imageUrls: imageUrls,
       thumbnailIndex: imageUrls.length > 1 ? thumbnailIndex : 0
@@ -387,62 +421,76 @@ export default function WorkModal({
         onViewExisting={onViewExistingDesign}
       />
     )}
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div 
-        className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-xl my-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+    <DesignGalleryPickerModal
+      isOpen={showDesignGallery}
+      onClose={() => setShowDesignGallery(false)}
+      onSelect={handlePickFromGallery}
+      workData={workData}
+    />
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div
+        className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full max-w-xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
+
         {/* Modal Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-white/20 rounded-xl">
-              <Calculator className="w-5 h-5 text-indigo-100" />
+        <div className="px-5 pt-4 pb-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <ClipboardList className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-sm leading-tight">
+            <h3 className="text-base font-bold text-t-primary leading-tight truncate">
               {editingItem ? 'Edit Work Order' : repeatValues ? 'Repeat Order (New Copy)' : 'Add Work Order'}
             </h3>
           </div>
-          <button 
+          <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-2 pb-4 space-y-4">
           {/* Client Selection */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              <label className="block text-xs font-semibold text-t-secondary">
                 Client Name <span className="text-rose-500">*</span>
               </label>
               <button
                 type="button"
                 onClick={() => setIsCustomClient(!isCustomClient)}
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
+                className="text-xs font-semibold text-pop-dark hover:opacity-80 transition-opacity cursor-pointer"
               >
                 {isCustomClient ? 'Choose from list' : '+ Enter new client'}
               </button>
             </div>
 
             {!isCustomClient ? (
-              <select
-                value={formData.clientName}
-                onChange={e => {
-                  setFormData({ ...formData, clientName: e.target.value });
-                  if (errors.clientName) setErrors(prev => ({ ...prev, clientName: null }));
-                }}
-                className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none transition-all font-semibold ${
-                  errors.clientName ? 'border-rose-400 bg-rose-50/40 text-slate-800' : 'border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 text-slate-800'
-                }`}
-              >
-                {clientList.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={formData.clientName}
+                  onChange={e => {
+                    setFormData({ ...formData, clientName: e.target.value });
+                    if (errors.clientName) setErrors(prev => ({ ...prev, clientName: null }));
+                  }}
+                  className={`${FIELD_CLS} appearance-none pr-10 font-semibold${errors.clientName ? FIELD_ERR_CLS : ''}`}
+                >
+                  {clientList.map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-t-muted absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             ) : (
               <input
                 type="text"
@@ -452,23 +500,21 @@ export default function WorkModal({
                   setFormData({ ...formData, clientName: e.target.value });
                   if (errors.clientName) setErrors(prev => ({ ...prev, clientName: null }));
                 }}
-                className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                  errors.clientName ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100'
-                }`}
+                className={`${FIELD_CLS}${errors.clientName ? FIELD_ERR_CLS : ''}`}
               />
             )}
 
             {errors.clientName && (
-              <p className="text-xs text-rose-500 mt-1 flex items-center gap-1 font-medium">
+              <p className={ERR_CLS}>
                 <AlertCircle className="w-3.5 h-3.5" /> {errors.clientName}
               </p>
             )}
           </div>
 
           {/* Date & Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className={LABEL_CLS}>
                 Date <span className="text-rose-500">*</span>
               </label>
               <input
@@ -478,37 +524,40 @@ export default function WorkModal({
                   setFormData({ ...formData, date: e.target.value });
                   if (errors.date) setErrors(prev => ({ ...prev, date: null }));
                 }}
-                className={`w-full bg-white text-slate-800 px-4 py-2.5 rounded-xl border text-sm focus:outline-none transition-all box-border appearance-none ${
-                  errors.date ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100'
-                }`}
+                className={`${FIELD_CLS} box-border appearance-none${errors.date ? FIELD_ERR_CLS : ''}`}
               />
               {errors.date && (
-                <p className="text-xs text-rose-500 mt-1 flex items-center gap-1 font-medium">
+                <p className={ERR_CLS}>
                   <AlertCircle className="w-3.5 h-3.5" /> {errors.date}
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className={LABEL_CLS}>
                 Status <span className="text-rose-500">*</span>
               </label>
-              <select
-                value={formData.status}
-                onChange={e => setFormData({ ...formData, status: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 font-medium text-slate-700"
-              >
-                {STATUS_OPTIONS.map(opt => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={formData.status}
+                  onChange={e => {
+                    setFormData(prev => ({ ...prev, status: e.target.value }));
+                  }}
+                  className={`${FIELD_CLS} appearance-none pr-10 font-medium`}
+                >
+                  {STATUS_OPTIONS.map(opt => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-t-muted absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
 
           {/* Pieces & Cost (Price) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className={LABEL_CLS}>
                 Number of Pieces <span className="text-rose-500">*</span>
               </label>
               <input
@@ -518,20 +567,18 @@ export default function WorkModal({
                 placeholder="e.g. 50"
                 value={formData.pieces}
                 onChange={e => handleNumberChange('pieces', e.target.value)}
-                className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                  errors.pieces ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100'
-                }`}
+                className={`${FIELD_CLS}${errors.pieces ? FIELD_ERR_CLS : ''}`}
               />
               {errors.pieces && (
-                <p className="text-xs text-rose-500 mt-1 flex items-center gap-1 font-medium">
+                <p className={ERR_CLS}>
                   <AlertCircle className="w-3.5 h-3.5" /> {errors.pieces}
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Cost / Price (₹) <span className="text-slate-400 font-normal lowercase">(optional)</span>
+              <label className={LABEL_CLS}>
+                Cost / Price (₹) <span className="text-t-muted font-normal">(optional)</span>
               </label>
               <input
                 type="number"
@@ -540,12 +587,10 @@ export default function WorkModal({
                 placeholder="e.g. 350"
                 value={formData.price}
                 onChange={e => handleNumberChange('price', e.target.value)}
-                className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                  errors.price ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100'
-                }`}
+                className={`${FIELD_CLS}${errors.price ? FIELD_ERR_CLS : ''}`}
               />
               {errors.price && (
-                <p className="text-xs text-rose-500 mt-1 flex items-center gap-1 font-medium">
+                <p className={ERR_CLS}>
                   <AlertCircle className="w-3.5 h-3.5" /> {errors.price}
                 </p>
               )}
@@ -553,59 +598,57 @@ export default function WorkModal({
           </div>
 
           {/* Change 9.1: Total Price label changed to only "Total Price" */}
-          <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200/80 rounded-2xl p-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-2 bg-indigo-600 text-white rounded-xl">
-                <Calculator className="w-4 h-4" />
+          <div className="bg-tint rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+                <Calculator className="w-5 h-5" />
               </div>
-              <div>
-                <span className="text-xs font-bold uppercase text-indigo-900 block">
+              <div className="min-w-0">
+                <span className="text-sm font-bold text-t-primary block">
                   Total Price
                 </span>
-                <span className="text-xs text-indigo-700/80">
+                <span className="text-xs text-t-secondary">
                   {formData.pieces || 0} pcs × ₹{formData.price || 0}
                 </span>
               </div>
             </div>
-            <div className="text-2xl font-black text-indigo-900">
+            <div className="text-2xl font-extrabold text-t-primary shrink-0">
               ₹{(formData.totalPrice || 0).toLocaleString('en-IN')}
             </div>
           </div>
 
           {/* Bill Settlement Status (Unsettled vs Settled) */}
-          <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2">
-            <div className="w-full">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <label className="block text-xs font-semibold text-t-secondary">
                 Bill Settlement Status
               </label>
-              <div className="mt-1 w-full">
-                {Number(formData.price) <= 0 ? (
-                  <span className="block w-full text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
-                    Rate ₹0 — Not Decided Yet
-                  </span>
-                ) : formData.settled ? (
-                  <span className="block w-full text-[11px] text-emerald-800 font-bold bg-emerald-100 px-2 py-1 rounded-lg border border-emerald-200">
-                    Settled
-                  </span>
-                ) : (
-                  <span className="block w-full text-[11px] text-amber-800 font-bold bg-amber-100 px-2 py-1 rounded-lg border border-amber-200">
-                    Unsettled
-                  </span>
-                )}
-              </div>
+              {Number(formData.price) <= 0 ? (
+                <span className="text-xs text-pop-dark font-semibold bg-pop-soft px-2.5 py-0.5 rounded-full">
+                  Rate ₹0 — Not Decided Yet
+                </span>
+              ) : formData.settled ? (
+                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  Settled
+                </span>
+              ) : (
+                <span className="text-xs text-pop-dark font-semibold bg-pop-soft px-2.5 py-0.5 rounded-full">
+                  Unsettled
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1 bg-field rounded-full p-1">
               <button
                 type="button"
                 onClick={() => setFormData(prev => ({ ...prev, settled: false }))}
-                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2.5 px-3 rounded-full text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   !formData.settled
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                    ? 'bg-pop text-white'
+                    : 'text-t-secondary'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-4 h-4" />
                 <span>Unsettled</span>
               </button>
 
@@ -616,33 +659,33 @@ export default function WorkModal({
                   if (Number(formData.price) <= 0) return;
                   setFormData(prev => ({ ...prev, settled: true }));
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`py-2.5 px-3 rounded-full text-sm font-semibold transition-all flex items-center justify-center gap-1.5 ${
                   Number(formData.price) <= 0
-                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                    ? 'text-t-muted opacity-60 cursor-not-allowed'
                     : formData.settled
-                      ? 'bg-emerald-700 text-white shadow-xs cursor-pointer'
-                      : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer'
+                      ? 'bg-emerald-600 text-white cursor-pointer'
+                      : 'text-t-secondary cursor-pointer'
                 }`}
               >
-                <Check className="w-3.5 h-3.5" />
+                <Check className="w-4 h-4" />
                 <span>Settled</span>
               </button>
             </div>
             {Number(formData.price) <= 0 && (
-              <p className="text-[11px] text-slate-500 italic">
+              <p className="text-xs text-t-muted">
                 * Order ko Settled karne ke liye Rate / Price enter karna zaroori hai.
               </p>
             )}
           </div>
 
           {/* Adda Number, Design Number & Comp Design Number */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="block text-xs font-semibold text-t-secondary">
                   Adda Number
                 </label>
-                <span className="text-[10px] text-slate-400 uppercase font-medium bg-slate-100 px-1.5 py-0.5 rounded">
+                <span className={OPTIONAL_CLS}>
                   Optional
                 </span>
               </div>
@@ -651,16 +694,16 @@ export default function WorkModal({
                 placeholder="e.g. 1, 2, Adda 3..."
                 value={formData.addaNumber}
                 onChange={e => setFormData({ ...formData, addaNumber: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 font-medium"
+                className={FIELD_CLS}
               />
             </div>
 
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="block text-xs font-semibold text-t-secondary">
                   Design Number
                 </label>
-                <span className="text-[10px] text-slate-400 uppercase font-medium bg-slate-100 px-1.5 py-0.5 rounded">
+                <span className={OPTIONAL_CLS}>
                   Optional
                 </span>
               </div>
@@ -669,16 +712,16 @@ export default function WorkModal({
                 placeholder="e.g. MB-409"
                 value={formData.designNumber}
                 onChange={e => setFormData({ ...formData, designNumber: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={FIELD_CLS}
               />
             </div>
 
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="block text-xs font-semibold text-t-secondary">
                   Comp. Design No.
                 </label>
-                <span className="text-[10px] text-slate-400 uppercase font-medium bg-slate-100 px-1.5 py-0.5 rounded">
+                <span className={OPTIONAL_CLS}>
                   Optional
                 </span>
               </div>
@@ -687,14 +730,14 @@ export default function WorkModal({
                 placeholder="e.g. EMB-9821"
                 value={formData.compDesignNumber}
                 onChange={e => setFormData({ ...formData, compDesignNumber: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={FIELD_CLS}
               />
             </div>
           </div>
 
           {/* Notes / Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label className={LABEL_CLS}>
               Notes / Work Details (Optional)
             </label>
             <textarea
@@ -702,12 +745,12 @@ export default function WorkModal({
               placeholder="e.g. Golden zari thread, lehenga border, front neck..."
               value={formData.notes}
               onChange={e => setFormData({ ...formData, notes: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 resize-none"
+              className={`${FIELD_CLS} resize-none`}
             />
           </div>
 
           {/* Change 9.2, 9.3, 9.4: Photos Section with 3 photo options, flex-wrap buttons, & popup lightbox */}
-          <div ref={designSectionRef} className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200">
+          <div ref={designSectionRef} className="bg-tint rounded-2xl p-4">
             {/* Hidden File Inputs */}
             <input 
               type="file" 
@@ -726,31 +769,35 @@ export default function WorkModal({
               onChange={handleImageSelect}
             />
 
-            <div className="mb-2.5">
-              <label className="w-full text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Camera className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span>Design Photos ({imageUrls.length}/3)</span>
-                <span className="text-slate-400 font-normal lowercase">(optional)</span>
-              </label>
-              {imageUrls.length > 0 && (
-                <span className="mt-1 text-[11px] text-emerald-700 font-bold flex items-center gap-1">
-                  <Check className="w-3 h-3" /> {imageUrls.length} {imageUrls.length === 1 ? 'photo' : 'photos'} attached
-                </span>
-              )}
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+                <Camera className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <label className="block text-sm font-bold text-t-primary leading-tight">
+                  <span>Design Photos ({imageUrls.length}/3)</span>{' '}
+                  <span className="text-t-muted font-normal text-xs">(optional)</span>
+                </label>
+                {imageUrls.length > 0 && (
+                  <span className="mt-0.5 text-xs text-emerald-700 font-semibold flex items-center gap-1">
+                    <Check className="w-3 h-3" /> {imageUrls.length} {imageUrls.length === 1 ? 'photo' : 'photos'} attached
+                  </span>
+                )}
+              </div>
             </div>
 
             {imageProcessing && (
-              <div className="py-4 my-2 flex flex-col items-center justify-center gap-2 bg-white rounded-xl border border-indigo-200 text-indigo-600">
-                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+              <div className="py-4 mb-3 flex flex-col items-center justify-center gap-2 bg-app-surface rounded-2xl text-accent">
+                <Loader2 className="w-5 h-5 animate-spin text-accent" />
                 <span className="text-xs font-semibold">Optimizing & uploading photo...</span>
               </div>
             )}
 
             {/* List of Attached Photos */}
             {imageUrls.length > 0 && (
-              <div className="space-y-2 mb-3">
+              <div className="space-y-2.5 mb-3">
                 {imageUrls.map((img, idx) => (
-                  <div key={idx} className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+                  <div key={idx} className="flex items-center gap-3 bg-app-surface p-3 rounded-2xl">
                     {/* Change 9.4: Click image to open enlarged popup */}
                     <button
                       type="button"
@@ -761,26 +808,22 @@ export default function WorkModal({
                       <img
                         src={img}
                         alt={`Photo ${idx + 1}`}
-                        className={`w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-xl group-hover:scale-105 transition-transform ${
-                          thumbnailIndex === idx && imageUrls.length > 1
-                            ? 'border-2 border-amber-400'
-                            : 'border border-indigo-100'
-                        }`}
+                        className="w-16 h-16 object-cover rounded-2xl bg-tint"
                       />
                       {thumbnailIndex === idx && imageUrls.length > 1 && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 rounded-full flex items-center justify-center shadow">
-                          <Star className="w-2.5 h-2.5 text-white fill-white" />
+                        <div className="absolute -top-1 -right-1 w-5 h-5 bg-pop rounded-full flex items-center justify-center">
+                          <Star className="w-3 h-3 text-white fill-white" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-black/30 rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                        <Eye className="w-4 h-4 text-white drop-shadow" />
+                      <div className="absolute inset-0 bg-black/30 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                        <Eye className="w-4 h-4 text-white" />
                       </div>
                     </button>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 mb-1.5">
-                        <span className="text-xs font-bold text-slate-800">Photo {idx + 1}</span>
-                        <span className="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded font-medium">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-sm font-bold text-t-primary">Photo {idx + 1}</span>
+                        <span className="text-t10 text-t-muted font-medium">
                           Tap image to enlarge
                         </span>
                       </div>
@@ -792,34 +835,34 @@ export default function WorkModal({
                             type="button"
                             onClick={() => handleSetThumbnail(idx)}
                             title={thumbnailIndex === idx ? 'Cover photo' : 'Set as cover photo'}
-                            className={`px-2.5 py-1 text-xs font-semibold rounded-lg flex items-center gap-1 transition-colors cursor-pointer border ${
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-full flex items-center gap-1 transition-colors cursor-pointer ${
                               thumbnailIndex === idx
-                                ? 'bg-amber-50 text-amber-700 border-amber-300'
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-transparent'
+                                ? 'bg-pop-soft text-pop-dark'
+                                : 'bg-field text-t-secondary'
                             }`}
                           >
-                            <Star className={`w-3 h-3 ${thumbnailIndex === idx ? 'fill-amber-500 text-amber-500' : ''}`} />
+                            <Star className={`w-3 h-3 ${thumbnailIndex === idx ? 'fill-pop text-pop' : ''}`} />
                             {thumbnailIndex === idx ? 'Cover ✓' : 'Set Cover'}
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => triggerUpload(idx, true)}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold rounded-full bg-field text-t-secondary flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <Camera className="w-3 h-3" /> Retake
                         </button>
                         <button
                           type="button"
                           onClick={() => triggerUpload(idx, false)}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold rounded-full bg-field text-t-secondary flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <ImageIcon className="w-3 h-3" /> Change
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
                           title="Remove Photo"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -833,54 +876,66 @@ export default function WorkModal({
 
             {/* Change 9.2: Upload button for up to 3 photos */}
             {imageUrls.length < 3 && (
-              <div className="p-3 bg-white rounded-xl border border-dashed border-indigo-200 space-y-2">
-                <p className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                  <Plus className="w-3.5 h-3.5 text-indigo-600" />
+              <div className="p-4 bg-app-surface rounded-2xl border border-dashed border-blue-300 space-y-3">
+                <p className="text-sm font-bold text-t-primary flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-lg bg-tint text-accent flex items-center justify-center shrink-0">
+                    <Plus className="w-4 h-4" />
+                  </span>
                   <span>Add Photo {imageUrls.length + 1} of 3</span>
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => triggerUpload(imageUrls.length, true)}
-                    className="flex items-center justify-center gap-2 py-2 px-3 bg-indigo-50/60 hover:bg-indigo-100/80 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-700 transition-all cursor-pointer"
+                    className="flex items-center justify-center gap-2 py-2.5 px-4 bg-accent text-accent-text rounded-full text-xs font-semibold active:scale-95 transition-all cursor-pointer"
                   >
-                    <Camera className="w-3.5 h-3.5" />
+                    <Camera className="w-4 h-4" />
                     <span>Take Photo (Camera)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => triggerUpload(imageUrls.length, false)}
-                    className="flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 transition-all cursor-pointer"
+                    className="flex items-center justify-center gap-2 py-2.5 px-4 bg-field text-t-primary rounded-full text-xs font-semibold active:scale-95 transition-all cursor-pointer"
                   >
-                    <ImageIcon className="w-3.5 h-3.5" />
+                    <ImageIcon className="w-4 h-4" />
                     <span>Upload from Gallery</span>
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setTargetSlot(imageUrls.length); setShowDesignGallery(true); }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-pop-soft text-pop-dark rounded-full text-xs font-semibold active:scale-95 transition-all cursor-pointer"
+                >
+                  <Library className="w-4 h-4" />
+                  <span>Pick from Used Designs</span>
+                </button>
               </div>
             )}
 
             {imageError && (
-              <p className="text-xs text-rose-500 mt-2 flex items-center gap-1 font-medium bg-rose-50 p-2 rounded-lg border border-rose-200">
+              <p className="text-xs text-rose-600 mt-3 flex items-center gap-1.5 font-medium bg-rose-50 p-3 rounded-xl">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {imageError}
               </p>
             )}
           </div>
+          </div>
 
           {/* Modal Actions */}
-          <div className="pt-4 pb-6 sm:pb-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-2.5">
+          <div className="px-5 pt-3 pb-safe-bottom flex items-center gap-3 sm:justify-end shrink-0 bg-app-surface">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto px-5 py-3 sm:py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors text-center cursor-pointer"
+              className="shrink-0 px-6 py-3 rounded-full bg-field text-t-primary text-sm font-semibold text-center active:scale-95 transition-all cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`w-full sm:w-auto px-7 py-3 sm:py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                isSubmitting ? 'bg-indigo-400 cursor-not-allowed opacity-75' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95 shadow-indigo-200'
+              className={`flex-1 sm:flex-none px-7 py-3 rounded-full text-sm font-semibold whitespace-nowrap bg-accent text-accent-text transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                isSubmitting ? 'cursor-not-allowed opacity-60' : 'active:scale-95'
               }`}
             >
               <Check className="w-4 h-4" />
@@ -892,28 +947,34 @@ export default function WorkModal({
 
       {/* Change 9.4: Full Photo Lightbox Popup */}
       {zoomImage && (
-        <div 
-          className="fixed inset-0 z-[70] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 cursor-pointer animate-in fade-in duration-200"
+        <div
+          className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-3 sm:p-5 cursor-pointer"
           onClick={() => setZoomImage(null)}
         >
-          <div 
-            className="relative max-w-2xl max-h-[90vh] bg-slate-900 rounded-3xl p-3 border border-slate-700 shadow-2xl flex flex-col items-center"
+          <div
+            className="relative max-w-2xl max-h-[90vh] bg-app-surface rounded-3xl p-4 shadow-lg flex flex-col items-center"
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-full flex items-center justify-between pb-2 px-2 text-white">
-              <span className="text-xs font-bold text-slate-300">Design Photo Preview</span>
-              <button 
-                type="button" 
-                onClick={() => setZoomImage(null)} 
-                className="p-1 rounded-full hover:bg-white/20 text-white cursor-pointer"
+            <div className="w-full flex items-center justify-between gap-3 pb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                  <ImageIcon className="w-5 h-5" />
+                </div>
+                <span className="text-base font-bold text-t-primary truncate">Design Photo Preview</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomImage(null)}
+                aria-label="Close preview"
+                className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <img 
-              src={zoomImage} 
-              alt="Enlarged design" 
-              className="max-w-full max-h-[75vh] object-contain rounded-2xl" 
+            <img
+              src={zoomImage}
+              alt="Enlarged design"
+              className="max-w-full max-h-[70vh] object-contain rounded-2xl"
             />
           </div>
         </div>

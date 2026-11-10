@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, Circle, PowerOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, PowerOff, UserCheck, Clock } from 'lucide-react';
 import { getDayStatuses } from '../utils/dayStatus';
 
 const MONTH_NAMES = [
@@ -27,12 +27,12 @@ function WorkerAvatar({ worker, size = 36 }) {
     return (
       <img src={worker.profilePicture} alt={worker.name}
         style={{ width: s, height: s }}
-        className="rounded-full object-cover border border-app-border shrink-0" />
+        className="rounded-full object-cover shrink-0" />
     );
   }
   return (
     <div style={{ width: s, height: s }}
-      className="rounded-full bg-accent-soft border border-app-border flex items-center justify-center text-accent font-bold shrink-0 text-[13px]">
+      className="rounded-full bg-tint flex items-center justify-center text-accent font-bold shrink-0 text-t11">
       {worker?.name?.charAt(0) || '?'}
     </div>
   );
@@ -116,39 +116,24 @@ export default function AttendanceCalendarPage({
   return (
     <div className="min-h-screen bg-app-bg pb-28">
       {/* Header */}
-      <div className="bg-app-surface border-b border-app-border sticky top-0 z-20 px-4 py-3">
+      <div className="bg-app-bg sticky top-0 z-20 px-4 py-3">
         <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onBack} className="p-2 rounded-xl hover:bg-app-bg transition-colors cursor-pointer">
-              <ChevronLeft className="w-5 h-5 text-t-secondary" />
+            <button type="button" onClick={onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-app-surface text-accent active:scale-90 transition-all cursor-pointer shrink-0">
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h2 className="text-[15px] font-bold text-t-primary">Attendance</h2>
-              <p className="text-[11px] text-t-muted">Worker Calendar</p>
+              <h2 className="text-xl font-bold text-t-primary leading-tight">Attendance</h2>
+              <p className="text-xs text-t-muted">Worker Calendar</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <CalendarDays className="w-5 h-5" />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
-        {/* Month Navigator */}
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => shiftMonth(-1)} className="p-2 rounded-xl hover:bg-app-surface border border-app-border transition-colors cursor-pointer">
-            <ChevronLeft className="w-4 h-4 text-t-secondary" />
-          </button>
-          <div className="flex-1 text-center py-2 px-3 rounded-xl bg-app-surface border border-app-border text-[13px] font-bold text-t-primary">
-            {MONTH_NAMES[month]} {year}
-          </div>
-          <button type="button" onClick={() => shiftMonth(1)} className="p-2 rounded-xl hover:bg-app-surface border border-app-border transition-colors cursor-pointer">
-            <ChevronRight className="w-4 h-4 text-t-secondary" />
-          </button>
-          {!isCurrentMonth && (
-            <button type="button" onClick={goToday} className="px-3 py-2 rounded-xl bg-accent-soft text-accent text-xs font-semibold border border-accent/20 cursor-pointer">
-              Today
-            </button>
-          )}
-        </div>
-
+      <div className="max-w-lg mx-auto px-4 pt-2 space-y-5">
         {/* Worker chips */}
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
           {workers.map(w => (
@@ -156,70 +141,51 @@ export default function AttendanceCalendarPage({
               key={w.id}
               type="button"
               onClick={() => setSelectedWorker(w.name)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer shrink-0 ${
+              className={`flex items-center gap-2 pl-2 pr-4 min-h-[40px] rounded-full text-sm font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer shrink-0 ${
                 selectedWorker === w.name
-                  ? 'bg-accent text-white border-accent shadow-sm'
-                  : 'bg-app-surface text-t-secondary border-app-border hover:border-accent/40'
+                  ? 'bg-accent text-accent-text'
+                  : 'bg-app-surface text-t-secondary'
               }`}
             >
-              <WorkerAvatar worker={w} size={16} />
+              <WorkerAvatar worker={w} size={24} />
               {w.name}
             </button>
           ))}
         </div>
 
-        {/* Summary strip */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Present</p>
-            <p className="text-[18px] font-bold text-emerald-600 mt-0.5">{Math.max(0, presentDays)}</p>
-            <p className="text-[10px] text-t-muted">days</p>
+        {/* Calendar card — month navigator + grid + legend */}
+        <div className="bg-hero text-hero-text rounded-3xl p-4">
+          {/* Month Navigator */}
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => shiftMonth(-1)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white active:scale-90 transition-all cursor-pointer shrink-0">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div className="flex-1 text-center text-base font-bold">
+              {MONTH_NAMES[month]} {year}
+            </div>
+            <button type="button" onClick={() => shiftMonth(1)} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white active:scale-90 transition-all cursor-pointer shrink-0">
+              <ChevronRight className="w-5 h-5" />
+            </button>
           </div>
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Absent</p>
-            <p className="text-[18px] font-bold text-rose-600 mt-0.5">{fullAbsents}</p>
-            <p className="text-[10px] text-t-muted">{halfAbsents > 0 ? `+${halfAbsents} half` : 'days'}</p>
-          </div>
-          <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-t-muted uppercase tracking-wide">Half Day</p>
-            <p className="text-[18px] font-bold text-amber-600 mt-0.5">{halfAbsents}</p>
-            <p className="text-[10px] text-t-muted">days</p>
-          </div>
-          <div className="bg-app-surface border border-blue-200 rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-blue-500 uppercase tracking-wide font-semibold">Holiday</p>
-            <p className="text-[18px] font-bold text-blue-600 mt-0.5">{holidayCount}</p>
-            <p className="text-[10px] text-blue-400">₹0 ded.</p>
-          </div>
-          <div className="bg-app-surface border border-slate-200 rounded-2xl px-3 py-2.5 text-center">
-            <p className="text-[10px] text-slate-500 uppercase tracking-wide font-semibold">Closed</p>
-            <p className="text-[18px] font-bold text-slate-500 mt-0.5">{machineClosedCount}</p>
-            <p className="text-[10px] text-slate-400">₹0 ded.</p>
-          </div>
-        </div>
+          {!isCurrentMonth && (
+            <div className="flex justify-center mt-2">
+              <button type="button" onClick={goToday} className="px-4 min-h-[36px] rounded-full bg-pop text-white text-xs font-semibold active:scale-95 transition-all cursor-pointer">
+                Today
+              </button>
+            </div>
+          )}
 
-        {/* Legend */}
-        <div className="flex items-center gap-4 text-[11px] text-t-muted flex-wrap">
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-emerald-100 border border-emerald-300 shrink-0" />Present</span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-rose-100 border border-rose-300 shrink-0" />Full Absent</span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-amber-100 border border-amber-300 shrink-0" />Half Day</span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-blue-50 border border-blue-300 shrink-0" /><span className="text-blue-600">Holiday</span></span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-slate-100 border border-slate-300 shrink-0" /><span className="text-slate-500">Mach. Closed</span></span>
-          <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-accent-soft border border-accent/30 shrink-0" />Today</span>
-        </div>
-
-        {/* Calendar grid */}
-        <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
           {/* Day headers */}
-          <div className="grid grid-cols-7 border-b border-app-border">
+          <div className="grid grid-cols-7 mt-4">
             {DAY_LABELS.map(d => (
-              <div key={d} className={`py-2 text-center text-[10px] font-bold uppercase tracking-wide ${d === 'Sun' ? 'text-rose-400' : 'text-t-muted'}`}>
+              <div key={d} className={`py-2 text-center text-xs font-medium ${d === 'Sun' ? 'text-rose-300' : 'text-white/60'}`}>
                 {d}
               </div>
             ))}
           </div>
 
           {/* Day cells */}
-          <div className="grid grid-cols-7">
+          <div className="grid grid-cols-7 gap-y-1">
             {cells.map((day, idx) => {
               if (!day) return <div key={`e-${idx}`} className="aspect-square" />;
 
@@ -237,13 +203,13 @@ export default function AttendanceCalendarPage({
               const isSunday = dow === 6;
 
               let cellBg = '';
-              let numColor = isSunday ? 'text-rose-400' : 'text-t-primary';
-              if (isToday) { cellBg = 'bg-accent-soft'; numColor = 'text-accent font-bold'; }
-              else if (isAbsent) { cellBg = 'bg-rose-50'; numColor = 'text-rose-600'; }
-              else if (isHalf) { cellBg = 'bg-amber-50'; numColor = 'text-amber-700'; }
-              else if (isHoliday) { cellBg = 'bg-blue-50'; numColor = 'text-blue-600 font-semibold'; }
-              else if (isMC) { cellBg = 'bg-slate-100'; numColor = 'text-slate-400'; }
-              else if (!isFuture && !isSunday) { cellBg = 'bg-emerald-50/40'; }
+              let numColor = isSunday ? 'text-rose-300' : 'text-white';
+              if (isToday) { cellBg = 'bg-pop'; numColor = 'text-white font-bold'; }
+              else if (isAbsent) { cellBg = 'bg-rose-400/30'; numColor = 'text-rose-200 font-semibold'; }
+              else if (isHalf) { cellBg = 'bg-amber-400/30'; numColor = 'text-amber-200 font-semibold'; }
+              else if (isHoliday) { cellBg = 'bg-white/20'; numColor = 'text-white font-semibold'; }
+              else if (isMC) { cellBg = 'bg-white/10'; numColor = 'text-white/50'; }
+              else if (!isFuture && !isSunday) { cellBg = 'bg-white/[0.07]'; }
 
               const titleText = mcInfo?.note
                 ? `Machine Closed: ${mcInfo.note}`
@@ -257,17 +223,82 @@ export default function AttendanceCalendarPage({
                 <div
                   key={`d-${day}`}
                   title={titleText}
-                  className={`aspect-square flex flex-col items-center justify-center border-r border-b border-app-border/50 text-center p-0.5 ${cellBg} ${idx % 7 === 6 ? 'border-r-0' : ''}`}
+                  className="aspect-square flex items-center justify-center"
                 >
-                  <span className={`text-[12px] leading-none ${numColor}`}>{day}</span>
-                  {isAbsent && <span className="text-[7px] text-rose-500 font-semibold mt-0.5 leading-none">ABS</span>}
-                  {isHalf && <span className="text-[7px] text-amber-600 font-semibold mt-0.5 leading-none">½</span>}
-                  {isHoliday && <span className="text-[7px] text-blue-600 font-semibold mt-0.5 leading-none">HOL</span>}
-                  {isMC && <span className="text-[7px] text-slate-400 font-semibold mt-0.5 leading-none">MC</span>}
-                  {isToday && !isAbsent && !isHalf && !isHoliday && !isMC && <span className="w-1 h-1 rounded-full bg-accent mt-0.5" />}
+                  <div className={`w-10 h-10 rounded-full flex flex-col items-center justify-center ${cellBg}`}>
+                    <span className={`text-sm leading-none ${numColor}`}>{day}</span>
+                    {isAbsent && <span className="text-t8 text-rose-200 font-semibold mt-0.5 leading-none">ABS</span>}
+                    {isHalf && <span className="text-t8 text-amber-200 font-semibold mt-0.5 leading-none">½</span>}
+                    {isHoliday && <span className="text-t8 text-white font-semibold mt-0.5 leading-none">HOL</span>}
+                    {isMC && <span className="text-t8 text-white/50 font-semibold mt-0.5 leading-none">MC</span>}
+                  </div>
                 </div>
               );
             })}
+          </div>
+
+          {/* Legend */}
+          <div className="flex items-center gap-x-4 gap-y-2 text-xs text-white/70 flex-wrap mt-4">
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-white/[0.12] shrink-0" />Present</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-rose-400/40 shrink-0" />Full Absent</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-amber-400/40 shrink-0" />Half Day</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-white/30 shrink-0" />Holiday</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-white/15 shrink-0" />Mach. Closed</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-pop shrink-0" />Today</span>
+          </div>
+        </div>
+
+        {/* Summary strip */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="bg-app-surface rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <UserCheck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-t11 text-t-muted font-medium leading-none">Present</p>
+              <p className="text-xl font-bold text-emerald-600 mt-1 leading-none">{Math.max(0, presentDays)}</p>
+              <p className="text-t11 text-t-muted mt-1 leading-none">days</p>
+            </div>
+          </div>
+          <div className="bg-tint rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <UserX className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-t11 text-t-muted font-medium leading-none">Absent</p>
+              <p className="text-xl font-bold text-rose-600 mt-1 leading-none">{fullAbsents}</p>
+              <p className="text-t11 text-t-muted mt-1 leading-none">{halfAbsents > 0 ? `+${halfAbsents} half` : 'days'}</p>
+            </div>
+          </div>
+          <div className="bg-app-surface rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-200 text-amber-900 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-t11 text-t-muted font-medium leading-none">Half Day</p>
+              <p className="text-xl font-bold text-pop-dark mt-1 leading-none">{halfAbsents}</p>
+              <p className="text-t11 text-t-muted mt-1 leading-none">days</p>
+            </div>
+          </div>
+          <div className="bg-tint rounded-2xl p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+              <Sun className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-t11 text-blue-600 font-medium leading-none">Holiday</p>
+              <p className="text-xl font-bold text-blue-700 mt-1 leading-none">{holidayCount}</p>
+              <p className="text-t11 text-t-muted mt-1 leading-none">₹0 ded.</p>
+            </div>
+          </div>
+          <div className="bg-app-surface rounded-2xl p-3.5 flex items-center gap-3 col-span-2 sm:col-span-1">
+            <div className="w-10 h-10 rounded-xl bg-field text-t-secondary flex items-center justify-center shrink-0">
+              <PowerOff className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-t11 text-t-muted font-medium leading-none">Closed</p>
+              <p className="text-xl font-bold text-t-secondary mt-1 leading-none">{machineClosedCount}</p>
+              <p className="text-t11 text-t-muted mt-1 leading-none">₹0 ded.</p>
+            </div>
           </div>
         </div>
 
@@ -285,24 +316,26 @@ export default function AttendanceCalendarPage({
           const allEntries = [...absentEntries, ...holidayEntries, ...mcEntries].sort((a, b) => a.date.localeCompare(b.date));
           if (allEntries.length === 0) return null;
           return (
-            <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-app-border bg-app-bg">
-                <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider">Attendance Details — {MONTH_NAMES[month]}</p>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <p className="text-base font-bold text-t-primary">Attendance Details — {MONTH_NAMES[month]}</p>
               </div>
-              <div className="divide-y divide-app-border">
-                {allEntries.map(({ date, kind, info }) => {
+              <div className="space-y-3">
+                {allEntries.map(({ date, kind, info }, idx) => {
                   const [, m, d] = date.split('-');
+                  const odd = idx % 2 === 0;
+                  const rowBg = odd ? 'bg-app-surface' : 'bg-tint';
                   if (kind === 'holiday') {
                     return (
-                      <div key={`h-${date}`} className="flex items-center gap-3 px-4 py-3">
-                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-blue-50 border border-blue-200">
-                          <Sun className="w-3.5 h-3.5 text-blue-600" />
+                      <div key={`h-${date}`} className={`flex items-center gap-3 rounded-2xl p-4 ${rowBg}`}>
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-blue-100 text-blue-600">
+                          <Sun className="w-5 h-5" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[12px] font-semibold text-blue-700">{d} {MONTH_SHORT[Number(m) - 1]}</p>
-                          {info.reason && <p className="text-[11px] text-blue-500 truncate">{info.reason}</p>}
+                          <p className="text-sm font-semibold text-t-primary">{d} {MONTH_SHORT[Number(m) - 1]}</p>
+                          {info.reason && <p className="text-xs text-blue-600 truncate">{info.reason}</p>}
                         </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">
                           Holiday · ₹0
                         </span>
                       </div>
@@ -310,30 +343,30 @@ export default function AttendanceCalendarPage({
                   }
                   if (kind === 'machine_closed') {
                     return (
-                      <div key={`mc-${date}`} className="flex items-center gap-3 px-4 py-3">
-                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-slate-100 border border-slate-200">
-                          <PowerOff className="w-3.5 h-3.5 text-slate-500" />
+                      <div key={`mc-${date}`} className={`flex items-center gap-3 rounded-2xl p-4 ${rowBg}`}>
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-field text-t-secondary">
+                          <PowerOff className="w-5 h-5" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[12px] font-semibold text-slate-600">{d} {MONTH_SHORT[Number(m) - 1]}</p>
-                          {info.note && <p className="text-[11px] text-slate-400 truncate">{info.note}</p>}
+                          <p className="text-sm font-semibold text-t-primary">{d} {MONTH_SHORT[Number(m) - 1]}</p>
+                          {info.note && <p className="text-xs text-t-muted truncate">{info.note}</p>}
                         </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-field text-t-secondary whitespace-nowrap">
                           Mach. Closed · ₹0
                         </span>
                       </div>
                     );
                   }
                   return (
-                    <div key={`a-${date}`} className="flex items-center gap-3 px-4 py-3">
-                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${info.halfDay ? 'bg-amber-50 border border-amber-200' : 'bg-rose-50 border border-rose-200'}`}>
-                        <UserX className={`w-3.5 h-3.5 ${info.halfDay ? 'text-amber-600' : 'text-rose-600'}`} />
+                    <div key={`a-${date}`} className={`flex items-center gap-3 rounded-2xl p-4 ${rowBg}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${info.halfDay ? 'bg-amber-200 text-amber-900' : 'bg-rose-100 text-rose-600'}`}>
+                        <UserX className="w-5 h-5" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-semibold text-t-primary">{d} {MONTH_SHORT[Number(m) - 1]}</p>
-                        {info.reason && <p className="text-[11px] text-t-muted truncate">{info.reason}</p>}
+                        <p className="text-sm font-semibold text-t-primary">{d} {MONTH_SHORT[Number(m) - 1]}</p>
+                        {info.reason && <p className="text-xs text-t-muted truncate">{info.reason}</p>}
                       </div>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-lg ${info.halfDay ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
+                      <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${info.halfDay ? 'bg-amber-200 text-amber-900' : 'bg-rose-100 text-rose-700'}`}>
                         {info.halfDay ? 'Half Day' : 'Full Absent'}
                       </span>
                     </div>

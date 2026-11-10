@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, ZoomIn, Check, AlertCircle } from 'lucide-react';
+import { X, ZoomIn, Check, AlertCircle, Crop } from 'lucide-react';
 
 const VIEW = 260;
 const OUTPUT = 480;
@@ -87,18 +87,33 @@ export default function ImageCropModal({ isOpen, imageSrc, onCancel, onCropped }
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xs overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="px-5 py-3.5 flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
-          <h3 className="font-bold text-sm">Adjust Photo</h3>
-          <button onClick={onCancel} type="button" className="p-1 rounded-full hover:bg-white/20 transition-colors cursor-pointer">
-            <X className="w-4 h-4" />
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full sm:max-w-sm max-h-[96dvh] overflow-y-auto animate-slide-up">
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
+
+        <div className="px-5 pt-4 pb-1 sm:pt-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <Crop className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-bold text-t-primary leading-tight">Adjust Photo</h3>
+          </div>
+          <button
+            onClick={onCancel}
+            type="button"
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 flex flex-col items-center gap-4">
+        <div className="px-5 pt-4 pb-5 flex flex-col items-center gap-4">
           <div
-            className="relative overflow-hidden rounded-full border-4 border-slate-100 shadow-inner bg-slate-100 touch-none cursor-grab active:cursor-grabbing select-none"
+            className="relative overflow-hidden rounded-full bg-field touch-none cursor-grab active:cursor-grabbing select-none"
             style={{ width: VIEW, height: VIEW }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -124,8 +139,8 @@ export default function ImageCropModal({ isOpen, imageSrc, onCancel, onCropped }
             />
           </div>
 
-          <div className="w-full flex items-center gap-2">
-            <ZoomIn className="w-4 h-4 text-slate-400 shrink-0" />
+          <div className="w-full flex items-center gap-3 bg-tint rounded-2xl px-4 py-3">
+            <ZoomIn className="w-4 h-4 text-accent shrink-0" />
             <input
               type="range"
               min="1"
@@ -138,21 +153,21 @@ export default function ImageCropModal({ isOpen, imageSrc, onCancel, onCropped }
             />
           </div>
           {loadError ? (
-            <p className="text-[11px] text-rose-500 text-center flex items-center gap-1">
+            <p className="text-xs text-rose-600 text-center flex items-center gap-1 font-medium">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" /> Could not load that photo. Try a different one.
             </p>
           ) : (
-            <p className="text-[11px] text-slate-400 text-center">
+            <p className="text-xs text-t-muted text-center">
               {natural.w ? 'Drag to reposition · Slide to zoom' : 'Loading photo…'}
             </p>
           )}
         </div>
 
-        <div className="px-5 pb-5 flex gap-2">
+        <div className="px-5 pb-safe-bottom flex gap-3">
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex-1 py-3 rounded-full bg-field text-t-primary text-sm font-semibold active:scale-95 transition-all cursor-pointer"
           >
             Cancel
           </button>
@@ -160,7 +175,7 @@ export default function ImageCropModal({ isOpen, imageSrc, onCancel, onCropped }
             type="button"
             onClick={handleConfirm}
             disabled={!natural.w || loadError}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 rounded-full bg-accent text-accent-text text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Check className="w-4 h-4" /> Use Photo
           </button>

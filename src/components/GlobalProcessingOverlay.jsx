@@ -28,31 +28,31 @@ export default function GlobalProcessingOverlay() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0,0,0,0.38)',
-        backdropFilter: 'blur(3px)',
-        WebkitBackdropFilter: 'blur(3px)',
+        background: 'rgba(0,0,0,0.4)',
       }}
     >
       <div
-        className="bg-app-surface border border-app-border shadow-2xl flex flex-col items-center justify-center gap-4 px-7 py-8"
-        style={{ width: hasActions ? 300 : 270, minHeight: 165, borderRadius: 18 }}
+        className="bg-app-surface rounded-3xl shadow-lg flex flex-col items-center justify-center gap-4 p-6 animate-bounce-in"
+        style={{ width: hasActions ? 300 : 270, minHeight: 165 }}
       >
         {state.type === 'loading' && (
           <>
-            <div
-              className="shrink-0 animate-spin"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: '50%',
-                border: '4px solid var(--app-border)',
-                borderTopColor: 'var(--accent)',
-              }}
-            />
+            <div className="w-16 h-16 rounded-2xl bg-tint flex items-center justify-center shrink-0">
+              <div
+                className="shrink-0 animate-spin"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: '50%',
+                  border: '4px solid var(--field-bg)',
+                  borderTopColor: 'var(--pop)',
+                }}
+              />
+            </div>
             <div className="text-center">
-              <p className="text-[15px] font-semibold text-t-primary leading-snug">{state.title}</p>
+              <p className="text-base font-bold text-t-primary leading-snug">{state.title}</p>
               {state.message && (
-                <p className="text-[12px] text-t-muted mt-1">{state.message}</p>
+                <p className="text-xs text-t-muted mt-1">{state.message}</p>
               )}
             </div>
           </>
@@ -60,11 +60,13 @@ export default function GlobalProcessingOverlay() {
 
         {state.type === 'success' && (
           <>
-            <CheckCircle2 className="w-11 h-11 text-emerald-500 shrink-0" />
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
             <div className="text-center">
-              <p className="text-[15px] font-semibold text-t-primary leading-snug">{state.title}</p>
+              <p className="text-base font-bold text-t-primary leading-snug">{state.title}</p>
               {state.message && (
-                <p className="text-[12px] text-t-muted mt-1 whitespace-pre-line">{state.message}</p>
+                <p className="text-xs text-t-muted mt-1 whitespace-pre-line">{state.message}</p>
               )}
             </div>
             {hasActions && (
@@ -73,10 +75,10 @@ export default function GlobalProcessingOverlay() {
                   <button
                     key={i}
                     onClick={action.onClick}
-                    className={`w-full py-2.5 rounded-xl text-[13px] font-semibold transition-colors ${
+                    className={`w-full min-h-[44px] py-2.5 rounded-full text-sm font-semibold active:scale-95 transition-all ${
                       action.primary
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                        : 'border border-app-border text-t-secondary hover:bg-app-bg'
+                        ? 'bg-accent text-accent-text'
+                        : 'bg-field text-t-primary'
                     }`}
                   >
                     {action.label}
@@ -89,11 +91,13 @@ export default function GlobalProcessingOverlay() {
 
         {state.type === 'error' && (
           <>
-            <AlertTriangle className="w-11 h-11 text-rose-500 shrink-0" />
+            <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
             <div className="text-center">
-              <p className="text-[15px] font-semibold text-t-primary leading-snug">{state.title}</p>
+              <p className="text-base font-bold text-t-primary leading-snug">{state.title}</p>
               {state.message && (
-                <p className="text-[12px] text-t-muted mt-1">{state.message}</p>
+                <p className="text-xs text-t-muted mt-1">{state.message}</p>
               )}
             </div>
           </>

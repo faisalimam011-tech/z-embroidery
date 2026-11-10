@@ -169,6 +169,16 @@ test('work order image packing and unpacking preserves notes and order integrity
   assert.equal(emptyNoteRestored.imageUrl, 'https://example.com/photo.jpg');
 });
 
+test('work submitted date is persisted and decoded from the database row', () => {
+  const submitted = { ...order, status: 'Submitted', submittedDate: '2026-10-31' };
+  const encoded = toDbWorkOrder(submitted);
+  assert.equal(encoded.submitted_date, '2026-10-31');
+  assert.equal(fromDbWorkOrder({ ...row, ...encoded }).submittedDate, '2026-10-31');
+
+  const reopened = toDbWorkOrder({ ...submitted, status: 'In Progress', submittedDate: null });
+  assert.equal(reopened.submitted_date, null);
+});
+
 test('labour: settlement status maps correctly and fallback recognizes [SETTLED] tag', () => {
   const settledItem = {
     id: 'dilshad-1',

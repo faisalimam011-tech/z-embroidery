@@ -8,34 +8,36 @@ export default function IdleConfirmModal({ isOpen, onClose, onConfirm, mode, wor
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-xs border border-slate-100 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-app-surface rounded-3xl p-5 shadow-lg w-full max-w-xs animate-bounce-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className={`bg-gradient-to-r ${isStart ? 'from-slate-600 to-slate-500' : 'from-emerald-600 to-teal-500'} px-5 py-4 rounded-t-2xl flex items-center justify-between text-white`}>
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-white/20 rounded-lg">
-              {isStart ? <PauseCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              isStart ? 'bg-tint text-accent' : 'bg-emerald-100 text-emerald-600'
+            }`}>
+              {isStart ? <PauseCircle className="w-5 h-5" /> : <PlayCircle className="w-5 h-5" />}
             </div>
-            <div>
-              <h3 className="font-bold text-sm leading-none">
+            <div className="min-w-0">
+              <h3 className="font-bold text-base text-t-primary leading-tight">
                 {isStart ? 'Start Idle Time' : 'Resume Work'}
               </h3>
-              <p className="text-xs text-white/80 mt-0.5">{workerName}</p>
+              <p className="text-xs text-t-muted mt-0.5 truncate">{workerName}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer">
+          <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-full bg-field text-t-secondary active:scale-95 transition-all cursor-pointer shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="px-5 py-4">
-          <p className="text-sm text-slate-700 leading-relaxed">
+        <div className="mt-4 rounded-2xl bg-tint px-4 py-3">
+          <p className="text-sm text-t-primary leading-relaxed">
             {isStart
               ? `Mark ${workerName} as IDLE? Idle timer will start immediately.`
               : `Resume work for ${workerName}? This idle session will be closed.`}
@@ -43,17 +45,17 @@ export default function IdleConfirmModal({ isOpen, onClose, onConfirm, mode, wor
         </div>
 
         {/* Footer */}
-        <div className="px-5 pb-5 flex gap-2">
+        <div className="mt-5 flex gap-2.5">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex-1 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              isStart ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'
+            className={`flex-1 py-3 rounded-full text-sm font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer ${
+              isStart ? 'bg-accent text-accent-text' : 'bg-pop text-white'
             }`}
           >
             {isStart ? <PauseCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}

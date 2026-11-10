@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, RotateCcw, Download, Trash2, Clock, 
+import {
+  ShieldCheck, RotateCcw, Download, Trash2, Clock,
   Database, CheckCircle, X, Layers, User, PlusCircle, AlertCircle, ShoppingBag
 } from 'lucide-react';
-import { 
-  getStoredBackupSnapshots, 
-  createBackupSnapshot, 
-  deleteBackupSnapshot, 
-  downloadFullBackupFile 
+import {
+  getStoredBackupSnapshots,
+  createBackupSnapshot,
+  deleteBackupSnapshot,
+  downloadFullBackupFile
 } from '../utils/storage';
 
 export default function BackupManagerModal({
@@ -68,54 +68,54 @@ export default function BackupManagerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-      <div 
-        className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-2xl my-auto max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 bg-black/40 overflow-y-auto">
+      <div
+        className="bg-app-surface rounded-3xl shadow-lg w-full max-w-2xl my-auto max-h-[92vh] flex flex-col overflow-hidden animate-bounce-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-indigo-500/20 text-indigo-300 rounded-xl border border-indigo-400/30">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
+        <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-xs text-amber-700">Recovery inserts missing records only. Existing cloud records are preserved.</p><h3 className="font-bold text-base sm:text-lg">Backup & Recovery</h3>
-                <span className="text-[10px] uppercase font-black tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-base text-t-primary leading-tight">Backup & Recovery</h3>
+                <span className="text-t11 font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">
                   Failsafe
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-t-muted">
                 Restore deleted client orders, labour expenses, or material expenses
               </p>
             </div>
           </div>
-          <button 
+          <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/10 text-white/80 hover:text-white transition-colors"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 text-sm">
+        <div className="px-5 pt-2 pb-5 space-y-4 overflow-y-auto flex-1 text-sm">
           {/* Quick Action Banner */}
-          <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="bg-hero text-hero-text rounded-3xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-indigo-950 uppercase tracking-wider block">
+              <span className="text-sm font-bold block">
                 Live Data Overview
               </span>
-              <p className="text-xs text-indigo-900 mt-0.5">
+              <p className="text-xs text-white/80 mt-0.5">
                 Current active: <strong>{workData.length} Work Orders</strong> · <strong>{labourData.length} Labour</strong> · <strong>{expenseData.length} Expenses</strong>
               </p>
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 onClick={handleCreateManualBackup}
-                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-indigo-200 transition-all"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-full bg-pop text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>Save Full Snapshot</span>
@@ -123,7 +123,7 @@ export default function BackupManagerModal({
               <button
                 onClick={handleDownloadOfflineJSON}
                 title="Download full backup file"
-                className="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300 flex items-center gap-1 transition-all"
+                className="px-4 py-2.5 rounded-full bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Export</span>
@@ -132,86 +132,87 @@ export default function BackupManagerModal({
           </div>
 
           {/* Explanation Alert */}
-          <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2.5">
-            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <strong className="block font-bold">Smart Selective Restore:</strong>
-              <span>
+          <div className="bg-tint rounded-2xl p-4 text-xs text-t-secondary flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 leading-relaxed">
+              <strong className="block font-bold text-t-primary text-sm">Smart Selective Restore:</strong>
+              <span className="block">
                 You can restore only the deleted item for a specific client without affecting other data, or recover all missing records. Existing cloud entries will not be overwritten.
               </span>
+              <span className="block font-semibold text-pop-dark">Recovery inserts missing records only. Existing cloud records are preserved.</span>
             </div>
           </div>
 
           {/* Backup History Snapshots */}
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Database className="w-4 h-4 text-indigo-600" />
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-base font-bold text-t-primary flex items-center gap-2">
+                <Database className="w-4 h-4 text-accent" />
                 Backup Points ({snapshots.length})
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs text-t-muted">
                 Sorted by newest first
               </span>
             </div>
 
             {snapshots.length === 0 ? (
-              <div className="border border-dashed border-slate-300 rounded-2xl p-8 text-center text-slate-400">
-                <Database className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="font-semibold text-slate-600">No backup points available yet</p>
+              <div className="bg-tint rounded-3xl p-8 text-center text-t-muted">
+                <div className="w-14 h-14 rounded-2xl bg-app-surface text-accent flex items-center justify-center mx-auto mb-3">
+                  <Database className="w-6 h-6" />
+                </div>
+                <p className="font-bold text-t-primary">No backup points available yet</p>
                 <p className="text-xs mt-1">Click "Save Full Snapshot" above to create a backup point.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {snapshots.map((snap) => {
+                {snapshots.map((snap, snapIdx) => {
                   const hasSpecificDeletedItem = !!snap.deletedItem;
                   const targetName = snap.targetName || (snap.deletedItem ? (snap.deletedItem.clientName || snap.deletedItem.labourName || snap.deletedItem.productName) : null);
 
                   return (
                     <div
                       key={snap.id}
-                      className="bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-4 transition-all shadow-xs space-y-3"
+                      className={`rounded-2xl p-4 space-y-3 ${snapIdx % 2 ? 'bg-app-bg' : 'bg-tint'}`}
                     >
                       {/* Top Header of the Snapshot */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                        <div className="space-y-0.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-slate-800 text-xs sm:text-sm">
+                            <span className="font-bold text-t-primary text-sm">
                               {snap.reason || 'Auto-Backup Point'}
                             </span>
                             {targetName && (
-                              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 font-bold text-[11px] rounded-md border border-indigo-100">
+                              <span className="px-2.5 py-0.5 bg-accent text-accent-text font-semibold text-t11 rounded-full">
                                 {targetName}
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">
+                          <div className="text-xs text-t-muted font-mono">
                             {snap.displayDate}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 self-start sm:self-auto text-xs text-slate-500 flex-wrap">
-                          <span className="flex items-center gap-1">
-                            <Layers className="w-3 h-3 text-indigo-500" />
+                        <div className="flex items-center gap-1.5 self-start sm:self-auto text-xs flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-app-surface text-accent font-semibold">
+                            <Layers className="w-3 h-3" />
                             {snap.workCount || 0} orders
                           </span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <User className="w-3 h-3 text-amber-500" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-app-surface text-pop-dark font-semibold">
+                            <User className="w-3 h-3" />
                             {snap.labourCount || 0} labour
                           </span>
                           {snap.expenseCount !== undefined && (
-                            <>
-                              <span>•</span>
-                              <span className="flex items-center gap-1">
-                                <ShoppingBag className="w-3 h-3 text-rose-500" />
-                                {snap.expenseCount} exp
-                              </span>
-                            </>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-app-surface text-rose-600 font-semibold">
+                              <ShoppingBag className="w-3 h-3" />
+                              {snap.expenseCount} exp
+                            </span>
                           )}
                           <button
                             onClick={(e) => handleDeleteSnapshot(snap.id, e)}
                             title="Delete this snapshot"
-                            className="p-1 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-1"
+                            className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center active:scale-95 transition-all ml-0.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -220,12 +221,12 @@ export default function BackupManagerModal({
 
                       {/* Detail of Specific Item if this snapshot was triggered by a deletion */}
                       {hasSpecificDeletedItem && snap.deletedItem && (
-                        <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-2.5 text-xs text-slate-700 flex items-center justify-between">
+                        <div className="bg-app-surface rounded-xl p-3 text-xs text-t-secondary flex items-center justify-between">
                           <div className="truncate max-w-sm">
-                            <span className="font-bold text-amber-900 block text-[11px] uppercase tracking-wider">
+                            <span className="font-semibold text-pop-dark block text-t11 mb-0.5">
                               Deleted Record Found:
                             </span>
-                            <span className="font-semibold text-slate-800">
+                            <span className="font-semibold text-t-primary">
                               {snap.targetType === 'client'
                                 ? `${snap.deletedItem.clientName} · ${snap.deletedItem.pieces || 0} pcs · ₹${snap.deletedItem.totalPrice || 0} (${snap.deletedItem.date || ''})`
                                 : snap.targetType === 'labour'
@@ -237,7 +238,7 @@ export default function BackupManagerModal({
                       )}
 
                       {/* Action Buttons for this snapshot */}
-                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 flex-wrap">
+                      <div className="flex items-center justify-end gap-2 flex-wrap">
                         {/* Option 1: Restore only the deleted item */}
                         {hasSpecificDeletedItem && (
                           <button
@@ -246,7 +247,7 @@ export default function BackupManagerModal({
                               mode: 'single',
                               targetName: targetName
                             })}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-200 transition-all"
+                            className="px-4 py-2.5 rounded-full bg-emerald-600 active:scale-95 text-white font-semibold text-xs flex items-center gap-1.5 transition-all"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Restore "{targetName}" Only</span>
@@ -261,7 +262,7 @@ export default function BackupManagerModal({
                               mode: snap.targetType === 'labour' ? 'labour_only' : snap.targetType === 'expense' ? 'expense_only' : 'client_only',
                               targetName: targetName
                             })}
-                            className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1 border border-indigo-200 transition-colors"
+                            className="px-4 py-2.5 rounded-full bg-accent text-accent-text font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Restore {targetName} Data</span>
@@ -275,7 +276,7 @@ export default function BackupManagerModal({
                             mode: 'all',
                             targetName: 'All Work, Labour & Expenses'
                           })}
-                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition-colors"
+                          className="px-4 py-2.5 rounded-full bg-app-surface text-t-primary font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Recover All Missing Records</span>
@@ -290,13 +291,13 @@ export default function BackupManagerModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
-          <span className="text-xs text-slate-500">
+        <div className="px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-t-muted">
             Auto-saved and logged in Google Sheets <code>Backup_Log</code> tab.
           </span>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors"
+            className="px-5 py-2.5 rounded-full text-xs font-semibold bg-field text-t-primary active:scale-95 transition-all shrink-0"
           >
             Done / Close
           </button>
@@ -305,40 +306,40 @@ export default function BackupManagerModal({
 
       {/* Confirmation Modal Popup with Target Highlight */}
       {confirmModalData && (
-        <div className="fixed inset-0 z-60 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-md w-full my-auto max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-100">
+        <div className="fixed inset-0 z-60 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/40 overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-app-surface rounded-3xl p-5 max-w-md w-full my-auto max-h-[90vh] flex flex-col overflow-hidden shadow-lg">
             <div className="overflow-y-auto flex-1 space-y-4 pr-0.5">
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl shrink-0">
+                <div className="w-12 h-12 bg-tint text-accent rounded-2xl flex items-center justify-center shrink-0">
                   <RotateCcw className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="font-black text-slate-900 text-base">
+                  <h4 className="font-bold text-t-primary text-base">
                     Confirm Data Restore
                   </h4>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-t-muted">
                     Please review before confirming
                   </p>
                 </div>
               </div>
 
-              <div className="p-4 bg-indigo-50/70 border border-indigo-100 rounded-2xl space-y-2 text-xs text-slate-700">
-                <div className="flex justify-between items-center pb-1.5 border-b border-indigo-100">
-                  <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">Restore Mode:</span>
-                  <span className="font-bold text-indigo-800 bg-white px-2 py-0.5 rounded shadow-2xs">
+              <div className="p-4 bg-tint rounded-2xl space-y-2.5 text-xs text-t-secondary">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-semibold text-t-muted text-xs">Restore Mode:</span>
+                  <span className="font-semibold text-accent bg-app-surface px-3 py-1 rounded-full">
                     {confirmModalData.mode === 'single' ? '🎯 Deleted Item Only' : confirmModalData.mode === 'all' ? '🌐 Restore All' : `👤 ${confirmModalData.targetName} Only`}
                   </span>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">Target:</span>
-                  <span className="font-black text-indigo-950 text-sm">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-semibold text-t-muted text-xs">Target:</span>
+                  <span className="font-bold text-t-primary text-sm text-right">
                     {confirmModalData.targetName || 'All Data'}
                   </span>
                 </div>
 
                 {confirmModalData.snapshot.deletedItem && confirmModalData.mode === 'single' && (
-                  <div className="mt-2 p-2.5 bg-white rounded-xl border border-indigo-100 font-medium text-slate-800 space-y-1">
+                  <div className="mt-2 p-3 bg-app-surface rounded-xl font-medium text-t-primary space-y-1">
                     {confirmModalData.snapshot.targetType === 'client' ? (
                       <div>
                         <div>Client: <strong>{confirmModalData.snapshot.deletedItem.clientName}</strong></div>
@@ -362,7 +363,7 @@ export default function BackupManagerModal({
                 )}
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-t-secondary leading-relaxed">
                 {confirmModalData.mode === 'single'
                   ? `Are you sure you want to restore this deleted item for "${confirmModalData.targetName}"? Other data will remain completely untouched.`
                   : confirmModalData.mode === 'all'
@@ -371,18 +372,18 @@ export default function BackupManagerModal({
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2 border-t border-slate-100 shrink-0">
+            <div className="flex items-center justify-end gap-2.5 pt-4 mt-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setConfirmModalData(null)}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                className="px-5 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleExecuteRestore}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md shadow-indigo-200 transition-all flex items-center gap-1.5"
+                className="px-6 py-3 rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Yes, Restore</span>

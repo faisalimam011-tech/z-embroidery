@@ -11,29 +11,29 @@ export default function NotificationPermissionPrompt({ onEnable, onDismiss }) {
   };
 
   return (
-    <div className="p-3.5 bg-app-surface border border-app-border rounded-2xl shadow-sm flex items-start gap-3 animate-in slide-in-from-top-2 fade-in duration-200">
-      <div className="w-9 h-9 rounded-xl bg-accent-soft flex items-center justify-center shrink-0 mt-0.5">
-        <Bell className="w-4 h-4 text-accent" />
+    <div className="p-4 bg-tint rounded-3xl flex items-start gap-3">
+      <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+        <Bell className="w-5 h-5" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-semibold text-t-primary leading-tight">Shift Change Alerts</p>
-        <p className="text-[11px] text-t-muted mt-0.5 leading-relaxed">
+        <p className="text-base font-bold text-t-primary leading-tight">Shift Change Alerts</p>
+        <p className="text-xs text-t-secondary mt-1 leading-relaxed">
           Get notified when the active worker changes shift — even when the app is closed.
         </p>
-        <div className="flex items-center gap-2 mt-2.5">
+        <div className="flex flex-wrap items-center gap-2 mt-3">
           <button
             type="button"
             disabled={loading}
             onClick={handleEnable}
-            className="h-8 px-3.5 rounded-xl text-[12px] font-semibold bg-accent hover:bg-accent-dark text-accent-text flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
+            className="min-h-[40px] px-3.5 rounded-full text-t13 font-semibold whitespace-nowrap bg-accent text-accent-text flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60 cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5" />
+            <Bell className="w-4 h-4" />
             {loading ? 'Enabling…' : 'Enable Alerts'}
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            className="h-8 px-3 rounded-xl text-[12px] font-medium text-t-muted hover:bg-app-bg border border-app-border transition-all cursor-pointer"
+            className="min-h-[40px] px-3.5 rounded-full text-t13 font-semibold whitespace-nowrap bg-app-surface text-t-secondary transition-all active:scale-95 cursor-pointer"
           >
             Not now
           </button>
@@ -42,9 +42,9 @@ export default function NotificationPermissionPrompt({ onEnable, onDismiss }) {
       <button
         type="button"
         onClick={onDismiss}
-        className="p-1 rounded-lg hover:bg-app-bg text-t-muted transition-colors shrink-0 cursor-pointer"
+        className="w-8 h-8 flex items-center justify-center rounded-full bg-app-surface text-t-muted transition-colors shrink-0 cursor-pointer"
       >
-        <X className="w-3.5 h-3.5" />
+        <X className="w-4 h-4" />
       </button>
     </div>
   );

@@ -78,21 +78,27 @@ export default function StitchModal({
 
   if (!isOpen) return null;
 
+  const labelCls = 'block text-xs font-medium text-t-muted mb-1.5';
+  const errorInputCls = 'outline outline-2 outline-rose-300';
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-sm border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full sm:max-w-sm max-h-[92vh] overflow-y-auto animate-slide-up">
+
+        {/* Drag handle (mobile only) */}
+        <div className="flex justify-center pt-3 sm:hidden">
+          <div className="w-10 h-1 rounded-full bg-field" />
+        </div>
 
         {/* Header */}
-        <div className={`px-5 py-3.5 flex items-center justify-between text-white ${
-          isEditMode ? 'bg-gradient-to-r from-indigo-600 to-violet-600' : 'bg-gradient-to-r from-sky-600 to-blue-600'
-        }`}>
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-white/20 rounded-lg">
-              {isEditMode ? <Edit2 className="w-4 h-4" /> : <Scissors className="w-4 h-4" />}
+        <div className="px-5 pt-4 pb-1 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              {isEditMode ? <Edit2 className="w-5 h-5" /> : <Scissors className="w-5 h-5" />}
             </div>
-            <h3 className="font-bold text-base">{isEditMode ? 'Edit Stitch Entry' : 'Add Stitch Count'}</h3>
+            <h3 className="font-bold text-base text-t-primary truncate">{isEditMode ? 'Edit Stitch Entry' : 'Add Stitch Count'}</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer">
+          <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-full bg-field text-t-secondary active:scale-95 transition-all cursor-pointer shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -100,47 +106,47 @@ export default function StitchModal({
         {/* Form */}
         <div className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
+            <label className={`${labelCls} flex items-center gap-1`}>
               <User className="w-3.5 h-3.5" /> Labour Worker <span className="text-rose-500">*</span>
             </label>
             <select
               value={labourName}
               onChange={e => { setLabourName(e.target.value); setErrors(p => ({ ...p, labourName: null })); }}
-              className={`w-full px-3 py-2.5 rounded-xl border text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 bg-white transition-all ${
-                errors.labourName ? 'border-rose-400 focus:ring-rose-100' : 'border-slate-300 focus:border-sky-400 focus:ring-sky-100'
+              className={`w-full px-4 py-3 rounded-xl text-sm font-semibold text-t-primary focus:outline-none transition-all ${
+                errors.labourName ? errorInputCls : ''
               }`}
             >
               <option value="">— Select Worker —</option>
               {workers.map(w => <option key={w.id || w.name} value={w.name}>{w.name}</option>)}
             </select>
             {errors.labourName && (
-              <p className="text-xs text-rose-500 mt-1 flex items-center gap-1">
+              <p className="text-xs text-rose-500 mt-1.5 flex items-center gap-1 font-medium">
                 <AlertCircle className="w-3 h-3" />{errors.labourName}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label className={labelCls}>
               Date <span className="text-rose-500">*</span>
             </label>
             <input
               type="date"
               value={date}
               onChange={e => { setDate(e.target.value); setErrors(p => ({ ...p, date: null })); }}
-              className={`w-full px-3 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                errors.date ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-100'
+              className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all ${
+                errors.date ? errorInputCls : ''
               }`}
             />
             {errors.date && (
-              <p className="text-xs text-rose-500 mt-1 flex items-center gap-1">
+              <p className="text-xs text-rose-500 mt-1.5 flex items-center gap-1 font-medium">
                 <AlertCircle className="w-3 h-3" />{errors.date}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label className={labelCls}>
               Stitch Count <span className="text-rose-500">*</span>
             </label>
             <input
@@ -151,20 +157,20 @@ export default function StitchModal({
               placeholder="e.g. 1250"
               min="1"
               autoFocus={!isEditMode}
-              className={`w-full px-3 py-2.5 rounded-xl border text-sm focus:outline-none transition-all ${
-                errors.stitchCount ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-100'
+              className={`w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all ${
+                errors.stitchCount ? errorInputCls : ''
               }`}
             />
             {errors.stitchCount && (
-              <p className="text-xs text-rose-500 mt-1 flex items-center gap-1">
+              <p className="text-xs text-rose-500 mt-1.5 flex items-center gap-1 font-medium">
                 <AlertCircle className="w-3 h-3" />{errors.stitchCount}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Reason / Notes <span className="text-slate-400 font-normal lowercase">(optional)</span>
+            <label className={labelCls}>
+              Reason / Notes <span className="text-t-muted font-normal">(optional)</span>
             </label>
             <input
               type="text"
@@ -172,25 +178,23 @@ export default function StitchModal({
               onChange={e => setReason(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSave()}
               placeholder="e.g. Design A, Bulk order, Special work..."
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100 transition-all"
+              className="w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all"
             />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-5 pb-6 pt-1 flex gap-2 border-t border-slate-100">
+        <div className="px-5 pb-6 flex gap-2.5">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex-1 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-md disabled:opacity-60 ${
-              isEditMode ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200' : 'bg-sky-600 hover:bg-sky-700 shadow-sky-200'
-            }`}
+            className="flex-1 py-3 rounded-full text-sm font-semibold bg-accent text-accent-text active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             {isEditMode ? <Edit2 className="w-4 h-4" /> : <Scissors className="w-4 h-4" />}
             {isSaving ? 'Saving...' : isEditMode ? 'Save Changes' : 'Save Stitch'}

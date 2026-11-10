@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw, Layers, User, Users, ShoppingBag, Filter, Bell, Search, Sparkles } from 'lucide-react';
+import { RotateCw, Layers, Users, ShoppingBag, SlidersHorizontal, Bell, Search, Sparkles, Shirt } from 'lucide-react';
 
 export default function Navbar({
   activeMainTab,
@@ -23,43 +23,49 @@ export default function Navbar({
   onBellClick,
   notifPermission = 'default',
   onOpenSearch,
-  layout = 'classic',
+  layout = 'studio',
   onOpenAskZ,
 }) {
-  const isGlass = layout === 'glass';
+  const isCompact = layout === 'compact';
   const isExecutive = layout === 'executive';
+  const isModern = layout === 'modern';
+
+  const rowHeight = isCompact ? 'h-12' : isExecutive ? 'h-14' : isModern ? 'h-[72px]' : 'h-16';
+
+  // 40px tinted tile (36px on the narrowest phones so five tiles + the brand still fit one row)
+  const tile = 'relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer';
 
   return (
     <header
       style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 8px)' }}
-      className={`border-b border-app-border sticky top-0 z-30 transition-all ${isGlass ? 'ze-glass-header' : 'bg-app-surface'}${isExecutive ? ' border-b-2' : ''}`}
+      className="sticky top-0 z-30 bg-app-bg pb-2 md:pb-0"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Row 1: Brand & Utilities */}
-        <div className="flex items-center justify-between h-14 md:h-15 gap-3">
+        <div className={`flex items-center justify-between ${rowHeight} gap-2`}>
 
           {/* Logo — opens sidebar */}
           <button
             type="button"
             onClick={onToggleSidebar}
             title="Open Client Directory"
-            className="flex items-center gap-2.5 shrink-0 text-left p-1 -ml-1 rounded-xl hover:bg-app-bg active:scale-95 transition-all cursor-pointer group"
+            className="flex items-center gap-2.5 min-w-0 text-left rounded-2xl active:scale-95 transition-all cursor-pointer group"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-accent flex items-center justify-center text-lg sm:text-xl shadow-sm shrink-0">
-              🧵
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+              <Shirt className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-bold text-t-primary leading-none tracking-tight group-hover:text-accent transition-colors">
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-bold text-t-primary leading-tight tracking-tight truncate">
                 Z. Embroidery
               </h1>
-              <p className="text-[10px] sm:text-xs text-accent font-semibold mt-0.5 truncate max-w-[130px] sm:max-w-[200px]">
+              <p className="text-t11 sm:text-xs text-pop-dark font-semibold leading-tight mt-0.5 truncate max-w-[120px] sm:max-w-[220px]">
                 {activeClientTab === 'All' ? 'All Clients' : activeClientTab}
               </p>
             </div>
           </button>
 
           {/* Right: Ask Z + Search + Bell + Filter + Refresh */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Ask Z — Business Assistant */}
             {onOpenAskZ && (
               <button
@@ -67,10 +73,10 @@ export default function Navbar({
                 onClick={onOpenAskZ}
                 title="Ask Z — Business Assistant"
                 aria-label="Ask Z"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-accent text-white hover:bg-accent/90 border border-accent/80 transition-all active:scale-95 shrink-0"
+                className={`${tile} bg-hero text-pop sm:w-auto sm:px-3.5 sm:gap-1.5 text-xs font-semibold`}
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Ask Z</span>
+                <Sparkles className="w-[18px] h-[18px] shrink-0" />
+                <span className="hidden sm:inline text-hero-text">Ask Z</span>
               </button>
             )}
             {/* Search button */}
@@ -79,9 +85,9 @@ export default function Navbar({
                 type="button"
                 onClick={onOpenSearch}
                 title="Search"
-                className="p-2 rounded-lg text-t-secondary hover:bg-app-bg border border-app-border transition-colors"
+                className={`${tile} bg-tint text-accent`}
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-[18px] h-[18px]" />
               </button>
             )}
             {/* Notification Bell */}
@@ -90,14 +96,14 @@ export default function Navbar({
                 type="button"
                 onClick={onBellClick}
                 title={notifPermission === 'granted' ? 'Notifications enabled' : 'Enable shift notifications'}
-                className="relative p-2 rounded-lg text-t-secondary hover:bg-app-bg border border-app-border transition-colors"
+                className={`${tile} bg-tint text-accent`}
               >
-                <Bell className={`w-3.5 h-3.5 ${notifUnread > 0 ? 'text-accent' : ''}`} />
+                <Bell className="w-[18px] h-[18px]" />
                 {notifUnread > 0 && (
-                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 border-2 border-app-surface" />
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500" />
                 )}
                 {notifPermission === 'default' && notifUnread === 0 && (
-                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-400 border-2 border-app-surface" />
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-pop" />
                 )}
               </button>
             )}
@@ -105,16 +111,16 @@ export default function Navbar({
             <button
               onClick={onOpenDateFilterModal}
               title="Date Range Filter"
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`${tile} sm:w-auto sm:px-3.5 sm:gap-1.5 text-xs font-semibold ${
                 isDateFilterActive
-                  ? 'bg-accent text-white'
-                  : 'bg-app-bg hover:bg-app-border text-t-secondary border border-app-border'
+                  ? 'bg-accent text-accent-text'
+                  : 'bg-tint text-accent'
               }`}
             >
-              <Filter className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-[18px] h-[18px] shrink-0" />
               <span className="hidden sm:inline">Filter</span>
               {isDateFilterActive && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="absolute top-1.5 right-1.5 sm:static w-2 h-2 rounded-full bg-pop" />
               )}
             </button>
 
@@ -122,17 +128,17 @@ export default function Navbar({
             <button
               onClick={onHardRefresh}
               title="Refresh Data from Cloud"
-              className="p-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-semibold bg-accent-soft hover:bg-accent-soft/70 text-accent border border-accent/20 flex items-center gap-1.5 transition-all active:scale-95"
+              className={`${tile} bg-pop-soft text-pop-dark lg:w-auto lg:px-3.5 lg:gap-1.5 text-xs font-semibold`}
             >
-              <RotateCw className="w-3.5 h-3.5" />
+              <RotateCw className="w-[18px] h-[18px] shrink-0" />
               <span className="hidden lg:inline">Refresh</span>
             </button>
           </div>
         </div>
 
         {/* Row 2: Desktop Main Navigation Tabs */}
-        <div className="hidden md:flex items-center justify-between py-2 border-t border-app-border">
-          <nav className="flex items-center gap-1 bg-app-bg p-1 rounded-xl border border-app-border">
+        <div className="hidden md:flex items-center justify-between pt-1 pb-3">
+          <nav className="flex items-center gap-1 bg-field p-1 rounded-full">
             {[
               { id: 'work',       label: 'Work Orders',    Icon: Layers,     dot: inProgressCount > 0 },
               { id: 'labour-all', label: 'Labour Summary', Icon: Users },
@@ -141,27 +147,22 @@ export default function Navbar({
               <button
                 key={id}
                 onClick={() => setActiveMainTab(id)}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
                   activeMainTab === id
-                    ? 'bg-accent text-white shadow-sm'
+                    ? 'bg-accent text-accent-text'
                     : 'text-t-secondary hover:text-t-primary hover:bg-app-surface'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-4 h-4" />
                 <span>{label}</span>
-                {dot && (
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500" />
-                  </span>
-                )}
+                {dot && <span className="w-1.5 h-1.5 rounded-full bg-pop" />}
               </button>
             ))}
           </nav>
 
           {/* Active context label */}
-          <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-t-muted bg-app-bg border border-app-border px-3 py-1.5 rounded-lg">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="hidden lg:flex items-center gap-2 text-xs font-medium bg-tint px-3.5 py-2 rounded-full">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span className="text-t-secondary">Active:</span>
             <span className="text-accent font-semibold">
               {activeMainTab === 'work'

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp,
-  RefreshCw, X, Receipt, Wallet, CheckCircle2, UserX, Sun, Gift,
+  RefreshCw, X, Receipt, Wallet, CheckCircle2, UserX, Sun, Gift, History, CalendarDays,
 } from 'lucide-react';
 import { identifyMonthFromRange, formatRangeLabel, getMonthRange, getMonthRangeFromParts } from '../utils/dateHelper';
 
@@ -34,14 +34,14 @@ function WorkerAvatar({ worker, size = 40 }) {
         src={worker.profilePicture}
         alt={worker.name}
         style={{ width: s, height: s }}
-        className="rounded-full object-cover border border-app-border shrink-0"
+        className="rounded-full object-cover shrink-0"
       />
     );
   }
   return (
     <div
       style={{ width: s, height: s }}
-      className="rounded-full bg-accent-soft border border-app-border flex items-center justify-center text-accent font-semibold shrink-0 text-[15px]"
+      className="rounded-full bg-app-surface flex items-center justify-center text-accent font-bold shrink-0 text-t15"
     >
       {worker?.name?.charAt(0) || '?'}
     </div>
@@ -63,21 +63,26 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
+    <div className="bg-app-surface rounded-2xl overflow-hidden">
       {/* Accordion header */}
       <button
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-app-bg transition-colors text-left"
+        className="w-full flex items-center justify-between gap-3 p-4 active:bg-app-bg transition-colors text-left"
       >
-        <div>
-          <p className="text-[14px] font-semibold text-t-primary">{monthLabel}</p>
-          <p className="text-[11px] text-t-muted mt-0.5">
-            {totalSettled > 0
-              ? `${formatCurrency(totalSettled)} settled`
-              : 'No settlement'
-            }
-            {events.length > 0 && ` · ${events.length} record${events.length !== 1 ? 's' : ''}`}
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+            <CalendarDays className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-t-primary">{monthLabel}</p>
+            <p className="text-t11 text-t-muted mt-0.5">
+              {totalSettled > 0
+                ? `${formatCurrency(totalSettled)} settled`
+                : 'No settlement'
+              }
+              {events.length > 0 && ` · ${events.length} record${events.length !== 1 ? 's' : ''}`}
+            </p>
+          </div>
         </div>
         {isOpen
           ? <ChevronUp className="w-4 h-4 text-t-muted shrink-0" />
@@ -87,38 +92,38 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
 
       {/* Expanded content */}
       {isOpen && (
-        <div className="border-t border-app-border">
+        <div className="px-3 pb-3 space-y-2">
           {/* Summary strip */}
           {(totalSettled > 0 || totalKharcha > 0 || totalBonus > 0 || absentDays > 0) && (
-            <div className="px-4 py-3 bg-app-bg border-b border-app-border flex flex-wrap gap-x-4 gap-y-1">
+            <div className="px-4 py-3 bg-tint rounded-2xl flex flex-wrap gap-x-4 gap-y-1">
               {totalSettled > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-t-muted">Settled</span>
-                  <span className="text-[13px] font-semibold text-emerald-700">{formatCurrency(totalSettled)}</span>
+                  <span className="text-t11 text-t-muted">Settled</span>
+                  <span className="text-t13 font-semibold text-emerald-700">{formatCurrency(totalSettled)}</span>
                 </div>
               )}
               {totalBonus > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-t-muted">Bonus</span>
-                  <span className="text-[13px] font-semibold text-emerald-600">+{formatCurrency(totalBonus)}</span>
+                  <span className="text-t11 text-t-muted">Bonus</span>
+                  <span className="text-t13 font-semibold text-emerald-600">+{formatCurrency(totalBonus)}</span>
                 </div>
               )}
               {totalKharcha > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-t-muted">Kharcha</span>
-                  <span className="text-[13px] font-semibold text-amber-700">{formatCurrency(totalKharcha)}</span>
+                  <span className="text-t11 text-t-muted">Kharcha</span>
+                  <span className="text-t13 font-semibold text-pop-dark">{formatCurrency(totalKharcha)}</span>
                 </div>
               )}
               {absentDays > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-t-muted">Absent</span>
-                  <span className="text-[13px] font-semibold text-rose-700">{absentDays} day{absentDays !== 1 ? 's' : ''}</span>
+                  <span className="text-t11 text-t-muted">Absent</span>
+                  <span className="text-t13 font-semibold text-rose-700">{absentDays} day{absentDays !== 1 ? 's' : ''}</span>
                 </div>
               )}
               {holidays.length > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-t-muted">Holiday</span>
-                  <span className="text-[13px] font-semibold text-blue-600">{holidays.length} day{holidays.length !== 1 ? 's' : ''}</span>
+                  <span className="text-t11 text-t-muted">Holiday</span>
+                  <span className="text-t13 font-semibold text-blue-600">{holidays.length} day{holidays.length !== 1 ? 's' : ''}</span>
                 </div>
               )}
             </div>
@@ -126,10 +131,11 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
 
           {/* Timeline */}
           {sortedEvents.length === 0 ? (
-            <div className="py-6 text-center text-[12px] text-t-muted">No records</div>
+            <div className="py-6 text-center text-t12 text-t-muted">No records</div>
           ) : (
-            <div className="divide-y divide-app-border">
+            <div className="space-y-2">
               {sortedEvents.map((event, idx) => {
+                const rowBg = idx % 2 === 0 ? 'bg-app-bg' : 'bg-tint';
                 if (event.type === 'settlement') {
                   const s = event.data;
                   const displayAmount = s.paidAmount ?? s.netPaid ?? 0;
@@ -139,30 +145,30 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                     ? `${formatDay(s.fromDate)} – ${formatDay(s.toDate)}`
                     : null;
                   return (
-                    <div key={`s-${s.id}-${idx}`} className="flex items-start gap-3 px-4 py-3">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <div key={`s-${s.id}-${idx}`} className={`flex items-start gap-3 px-3 py-3 rounded-2xl ${rowBg}`}>
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="text-[12px] font-medium text-t-primary">
+                          <p className="text-t13 font-semibold text-t-primary">
                             {isPartial ? 'Partial Settlement' : 'Settlement'}
                           </p>
                           {isPartial && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded-full text-t10 font-semibold bg-amber-200 text-amber-900">
                               ₹{Math.round(s.carryForward).toLocaleString('en-IN')} carry fwd
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-t-muted">
+                        <p className="text-t11 text-t-muted">
                           {periodLabel || formatDay(event.date)}
                           {!periodLabel && ` · settled`}
                         </p>
                         {s.description && (
-                          <p className="text-[11px] text-t-muted italic truncate mt-0.5">{s.description}</p>
+                          <p className="text-t11 text-t-muted italic truncate mt-0.5">{s.description}</p>
                         )}
                       </div>
-                      <span className="text-[13px] font-semibold text-emerald-700 shrink-0">
+                      <span className="text-t13 font-bold text-emerald-700 shrink-0">
                         {formatCurrency(displayAmount)}
                       </span>
                     </div>
@@ -170,17 +176,17 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                 }
                 if (event.type === 'bonus') {
                   return (
-                    <div key={`b-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3 bg-emerald-50/40">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-                        <Gift className="w-3.5 h-3.5 text-emerald-600" />
+                    <div key={`b-${event.data.id}-${idx}`} className={`flex items-center gap-3 px-3 py-3 rounded-2xl ${rowBg}`}>
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+                        <Gift className="w-5 h-5 text-emerald-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-medium text-emerald-700">Bonus / Incentive</p>
-                        <p className="text-[11px] text-t-muted truncate">
+                        <p className="text-t13 font-semibold text-emerald-700">Bonus / Incentive</p>
+                        <p className="text-t11 text-t-muted truncate">
                           {formatDay(event.date)}{event.data.bonusReason ? ` · ${event.data.bonusReason}` : ''}
                         </p>
                       </div>
-                      <span className="text-[13px] font-semibold text-emerald-700 shrink-0">
+                      <span className="text-t13 font-bold text-emerald-700 shrink-0">
                         +{formatCurrency(event.data.bonusAmount)}
                       </span>
                     </div>
@@ -188,17 +194,17 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                 }
                 if (event.type === 'kharcha') {
                   return (
-                    <div key={`k-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3">
-                      <div className="w-7 h-7 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-                        <Wallet className="w-3.5 h-3.5 text-amber-600" />
+                    <div key={`k-${event.data.id}-${idx}`} className={`flex items-center gap-3 px-3 py-3 rounded-2xl ${rowBg}`}>
+                      <div className="w-10 h-10 rounded-xl bg-pop-soft flex items-center justify-center shrink-0">
+                        <Wallet className="w-5 h-5 text-pop-dark" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-medium text-t-primary">Kharcha</p>
-                        <p className="text-[11px] text-t-muted truncate">
+                        <p className="text-t13 font-semibold text-t-primary">Kharcha</p>
+                        <p className="text-t11 text-t-muted truncate">
                           {formatDay(event.date)}{event.data.details ? ` · ${event.data.details}` : ''}
                         </p>
                       </div>
-                      <span className="text-[13px] font-semibold text-amber-700 shrink-0">
+                      <span className="text-t13 font-bold text-pop-dark shrink-0">
                         {formatCurrency(event.data.kharcha)}
                       </span>
                     </div>
@@ -206,18 +212,18 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                 }
                 if (event.type === 'absent') {
                   return (
-                    <div key={`a-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3">
-                      <div className="w-7 h-7 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                        <UserX className="w-3.5 h-3.5 text-rose-600" />
+                    <div key={`a-${event.data.id}-${idx}`} className={`flex items-center gap-3 px-3 py-3 rounded-2xl ${rowBg}`}>
+                      <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center shrink-0">
+                        <UserX className="w-5 h-5 text-rose-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-medium text-t-primary">Absent</p>
-                        <p className="text-[11px] text-t-muted">
+                        <p className="text-t13 font-semibold text-t-primary">Absent</p>
+                        <p className="text-t11 text-t-muted">
                           {formatDay(event.date)} · {event.data.isHalfDay ? 'Half Day' : 'Full Day'}
                           {event.data.absenceReason ? ` · ${event.data.absenceReason}` : ''}
                         </p>
                       </div>
-                      <span className="text-[12px] text-rose-600 shrink-0">
+                      <span className="text-t12 font-semibold text-rose-600 shrink-0">
                         {event.data.isHalfDay ? '½ day' : '1 day'}
                       </span>
                     </div>
@@ -225,18 +231,18 @@ function MonthAccordion({ monthKey, monthLabel, events, isOpen, onToggle }) {
                 }
                 if (event.type === 'holiday') {
                   return (
-                    <div key={`h-${event.data.id}-${idx}`} className="flex items-center gap-3 px-4 py-3">
-                      <div className="w-7 h-7 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-                        <Sun className="w-3.5 h-3.5 text-blue-600" />
+                    <div key={`h-${event.data.id}-${idx}`} className={`flex items-center gap-3 px-3 py-3 rounded-2xl ${rowBg}`}>
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                        <Sun className="w-5 h-5 text-blue-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-medium text-blue-700">Holiday</p>
-                        <p className="text-[11px] text-t-muted">
+                        <p className="text-t13 font-semibold text-blue-700">Holiday</p>
+                        <p className="text-t11 text-t-muted">
                           {formatDay(event.date)}
                           {event.data.holidayReason ? ` · ${event.data.holidayReason}` : ''}
                         </p>
                       </div>
-                      <span className="text-[12px] text-blue-600 shrink-0">₹0</span>
+                      <span className="text-t12 font-semibold text-blue-600 shrink-0">₹0</span>
                     </div>
                   );
                 }
@@ -274,16 +280,16 @@ function WorkerLedger({ worker, events, defaultOpenKey }) {
   return (
     <div className="space-y-3">
       {/* Worker profile header */}
-      <div className="bg-app-surface border border-app-border rounded-2xl px-4 py-3 flex items-center gap-3">
-        <WorkerAvatar worker={worker} size={42} />
+      <div className="bg-tint rounded-2xl p-4 flex items-center gap-3">
+        <WorkerAvatar worker={worker} size={44} />
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-semibold text-t-primary">{worker?.name || 'Unknown'}</p>
-          <p className="text-[12px] text-t-muted">Labour Worker</p>
+          <p className="text-t15 font-bold text-t-primary">{worker?.name || 'Unknown'}</p>
+          <p className="text-t12 text-t-muted">Labour Worker</p>
         </div>
         {totalSettled > 0 && (
           <div className="text-right shrink-0">
-            <p className="text-[16px] font-semibold text-accent">{formatCurrency(totalSettled)}</p>
-            <p className="text-[10px] text-t-muted">settled</p>
+            <p className="text-t16 font-bold text-accent">{formatCurrency(totalSettled)}</p>
+            <p className="text-t10 text-t-muted">settled</p>
           </div>
         )}
       </div>
@@ -308,11 +314,11 @@ function WorkerLedger({ worker, events, defaultOpenKey }) {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4">
-      <div className="w-12 h-12 rounded-2xl bg-app-bg border border-app-border flex items-center justify-center mb-3">
-        <Receipt className="w-6 h-6 text-t-muted" />
+      <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mb-3">
+        <Receipt className="w-6 h-6" />
       </div>
-      <p className="text-[14px] font-medium text-t-secondary">No settlement records</p>
-      <p className="text-[12px] text-t-muted mt-1 text-center">No records found for the selected period.<br />Try another month.</p>
+      <p className="text-t14 font-semibold text-t-secondary">No settlement records</p>
+      <p className="text-t12 text-t-muted mt-1 text-center">No records found for the selected period.<br />Try another month.</p>
     </div>
   );
 }
@@ -426,26 +432,31 @@ export default function SettlementHistoryPage({
       <div className="max-w-lg mx-auto pb-28">
 
         {/* Header */}
-        <div className="flex items-start gap-3 px-1 pt-2 pb-4">
+        <div className="flex items-center gap-3 px-1 pt-2 pb-4">
           <button
             onClick={onBack}
-            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-app-bg text-t-secondary hover:text-t-primary transition-all active:scale-90 shrink-0 mt-0.5"
+            aria-label="Back"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-app-surface text-t-primary transition-all active:scale-90 shrink-0"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
+          <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+            <History className="w-5 h-5" />
+          </div>
           <div>
-            <h1 className="text-[18px] font-semibold text-t-primary leading-tight">Settlement History</h1>
-            <p className="text-[12px] text-t-muted mt-0.5">Labour payment & activity records</p>
+            <h1 className="text-lg font-bold text-t-primary leading-tight">Settlement History</h1>
+            <p className="text-t12 text-t-muted mt-0.5">Labour payment & activity records</p>
           </div>
         </div>
 
         {/* Month Navigator */}
-        <div className="mb-3 px-3.5 sm:px-4 py-3 bg-app-surface rounded-2xl border border-app-border">
+        <div className="mb-4 p-3 bg-app-surface rounded-2xl">
           <div className="flex items-center justify-between gap-2">
             <button
               onClick={() => onShiftMonth && onShiftMonth(-1)}
               disabled={isLoading || isAllTime}
-              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-app-bg text-t-secondary hover:text-t-primary transition-all active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+              aria-label="Previous month"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-primary transition-all active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -453,10 +464,10 @@ export default function SettlementHistoryPage({
             <button
               onClick={openPicker}
               disabled={isLoading}
-              className="flex-1 flex items-center justify-center gap-2 py-1.5 rounded-xl hover:bg-app-bg transition-colors disabled:opacity-70 group"
+              className="flex-1 flex items-center justify-center gap-2 py-2 rounded-full active:bg-app-bg transition-colors disabled:opacity-70 group"
             >
               {isLoading && <RefreshCw className="w-4 h-4 animate-spin text-accent shrink-0" />}
-              <span className="text-base sm:text-lg font-semibold text-t-primary group-hover:text-accent transition-colors">
+              <span className="text-base sm:text-lg font-bold text-t-primary group-hover:text-accent transition-colors">
                 {displayLabel}
               </span>
             </button>
@@ -464,7 +475,8 @@ export default function SettlementHistoryPage({
             <button
               onClick={() => onShiftMonth && onShiftMonth(1)}
               disabled={isLoading || isAllTime}
-              className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-app-bg text-t-secondary hover:text-t-primary transition-all active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+              aria-label="Next month"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-primary transition-all active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -472,11 +484,11 @@ export default function SettlementHistoryPage({
 
           {/* Current month shortcut */}
           {!isAllTime && !(activeMonthInfo?.year === currentMonthInfo.year && activeMonthInfo?.monthIndex === currentMonthInfo.monthIndex) && (
-            <div className="mt-2 pt-2 border-t border-app-border flex justify-center">
+            <div className="mt-2 flex justify-center">
               <button
                 onClick={() => onSetCurrentMonth && onSetCurrentMonth()}
                 disabled={isLoading}
-                className="text-[11px] font-medium text-accent hover:text-accent-dark transition-colors disabled:opacity-50"
+                className="px-4 py-2 rounded-full bg-tint text-t11 font-semibold text-pop-dark transition-colors disabled:opacity-50 active:scale-95"
               >
                 → Current Month
               </button>
@@ -485,14 +497,14 @@ export default function SettlementHistoryPage({
         </div>
 
         {/* Worker filter chips */}
-        <div className="mb-4 overflow-x-auto pb-1">
+        <div className="mb-5 overflow-x-auto pb-1">
           <div className="flex gap-2 min-w-max">
             <button
               onClick={() => setSelectedWorker('All')}
-              className={`px-4 py-2 rounded-xl text-[13px] font-medium transition-all ${
+              className={`px-5 py-2.5 rounded-full text-t13 font-semibold transition-all active:scale-95 ${
                 selectedWorker === 'All'
                   ? 'bg-accent text-accent-text'
-                  : 'bg-app-bg border border-app-border text-t-secondary hover:text-t-primary'
+                  : 'bg-app-surface text-t-secondary'
               }`}
             >
               All Labour
@@ -501,10 +513,10 @@ export default function SettlementHistoryPage({
               <button
                 key={w.name}
                 onClick={() => setSelectedWorker(w.name)}
-                className={`px-4 py-2 rounded-xl text-[13px] font-medium transition-all ${
+                className={`px-5 py-2.5 rounded-full text-t13 font-semibold transition-all active:scale-95 ${
                   selectedWorker === w.name
                     ? 'bg-accent text-accent-text'
-                    : 'bg-app-bg border border-app-border text-t-secondary hover:text-t-primary'
+                    : 'bg-app-surface text-t-secondary'
                 }`}
               >
                 {w.name}
@@ -515,7 +527,7 @@ export default function SettlementHistoryPage({
 
         {/* Content */}
         {selectedWorker === 'All' ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {activeWorkers.map(w => {
               const events = workerEventsMap[w.name] || [];
               return (
@@ -543,38 +555,39 @@ export default function SettlementHistoryPage({
       {/* Period Picker Modal */}
       {isPickerOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
           onClick={() => setIsPickerOpen(false)}
         >
           <div
-            className="bg-app-surface w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl border border-app-border shadow-2xl animate-slide-up"
+            className="bg-app-surface w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl shadow-lg animate-slide-up"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden">
-              <div className="w-8 h-1 bg-app-border rounded-full" />
+            <div className="flex justify-center pt-3 pb-0.5 sm:hidden">
+              <div className="w-10 h-1 bg-field rounded-full" />
             </div>
-            <div className="px-5 py-3 flex items-center justify-between border-b border-app-border">
-              <h3 className="text-[15px] font-semibold text-t-primary">Select Period</h3>
+            <div className="px-5 py-3 flex items-center justify-between">
+              <h3 className="text-base font-bold text-t-primary">Select Period</h3>
               <button
                 onClick={() => setIsPickerOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-app-bg transition-colors"
+                aria-label="Close"
+                className="w-10 h-10 rounded-full bg-field flex items-center justify-center transition-colors"
               >
-                <X className="w-4 h-4 text-t-muted" />
+                <X className="w-4 h-4 text-t-secondary" />
               </button>
             </div>
-            <div className="px-5 py-4">
+            <div className="px-5 pb-5 pt-1">
               {/* Year navigation */}
               <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => setPickerYear(y => y - 1)}
-                  className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-app-bg text-t-secondary hover:text-t-primary transition-all active:scale-90"
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-primary transition-all active:scale-90"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
-                <span className="text-base font-semibold text-t-primary">{pickerYear}</span>
+                <span className="text-base font-bold text-t-primary">{pickerYear}</span>
                 <button
                   onClick={() => setPickerYear(y => y + 1)}
-                  className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-app-bg text-t-secondary hover:text-t-primary transition-all active:scale-90"
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-field text-t-primary transition-all active:scale-90"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -589,17 +602,17 @@ export default function SettlementHistoryPage({
                     <button
                       key={idx}
                       onClick={() => handlePickerSelectMonth(idx)}
-                      className={`relative py-2.5 rounded-xl text-sm transition-all active:scale-95 ${
+                      className={`relative py-3 rounded-full text-sm transition-all active:scale-95 ${
                         isSelected
                           ? 'bg-accent text-accent-text font-semibold'
                           : isCurrent
-                            ? 'border border-accent text-accent font-medium hover:bg-accent-soft'
-                            : 'bg-app-bg text-t-primary font-normal hover:bg-app-border'
+                            ? 'bg-tint text-accent font-semibold'
+                            : 'bg-field text-t-primary font-medium'
                       }`}
                     >
                       {MONTH_SHORT[idx]}
                       {isCurrent && !isSelected && (
-                        <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent" />
+                        <span className="absolute top-1.5 right-3 w-1.5 h-1.5 rounded-full bg-pop" />
                       )}
                     </button>
                   );
@@ -607,19 +620,19 @@ export default function SettlementHistoryPage({
               </div>
 
               {/* Bottom options */}
-              <div className="mt-4 pt-3 border-t border-app-border space-y-1">
+              <div className="mt-4 space-y-2">
                 <button
                   onClick={() => { onSetCurrentMonth && onSetCurrentMonth(); setIsPickerOpen(false); }}
-                  className="w-full py-2.5 rounded-xl text-sm font-medium text-t-secondary hover:bg-app-bg transition-all"
+                  className="w-full py-3 rounded-full bg-field text-sm font-semibold text-t-primary transition-all active:scale-95"
                 >
                   Current Month
                 </button>
                 <button
                   onClick={handleAllTime}
-                  className={`w-full py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  className={`w-full py-3 rounded-full text-sm font-semibold transition-all active:scale-95 ${
                     isAllTime
-                      ? 'bg-accent-soft text-accent border border-accent/30'
-                      : 'text-t-muted hover:bg-app-bg'
+                      ? 'bg-accent text-accent-text'
+                      : 'bg-tint text-pop-dark'
                   }`}
                 >
                   {isAllTime ? '✓ Viewing All Time' : 'View All Time'}

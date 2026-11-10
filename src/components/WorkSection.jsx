@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import DesignThumbnail from './DesignThumbnail';
 import WorkOrderShareModal from './WorkOrderShareModal';
+import SettlementReviewSheet from './SettlementReviewSheet';
 import { getThumbUrl } from '../utils/supabaseStorage';
 import { useDeleteMode } from '../contexts/DeleteModeContext';
 import {
@@ -8,40 +9,126 @@ import {
   Calendar, FileText, ChevronDown, ChevronUp, Download, UserCheck,
   IndianRupee, CheckCircle2, Clock, RotateCcw, ArrowRight,
   Receipt, Wallet, User, Eye, Camera, X, ChevronLeft, ChevronRight, CheckSquare,
-  TrendingUp, Copy, BookOpen
+  TrendingUp, Copy, BookOpen, AlertCircle, Package, CalendarDays, Calculator
 } from 'lucide-react';
 
-// Custom premium checkbox used in settlement selection mode
+// Flat icon-tile classes shared by the work-order action buttons
+const TILE = 'w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 shrink-0 cursor-pointer';
+const TILE_LG = 'w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 shrink-0 cursor-pointer';
+
+function WhatsAppGlyph({ className = 'w-4 h-4' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+    </svg>
+  );
+}
+
+// Custom checkbox used in settlement selection mode (its border IS the control, so it opts out of the flat border reset)
 function WorkCheckbox({ checked, disabled, onChange }) {
   return (
     <button
       type="button"
       onClick={disabled ? undefined : onChange}
       aria-pressed={checked}
-      className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all duration-150 shrink-0 touch-manipulation
-        ${disabled
-          ? 'border-slate-200 bg-slate-100 opacity-35 cursor-not-allowed'
-          : checked
-            ? 'border-accent bg-accent shadow-sm active:scale-90'
-            : 'border-slate-300 bg-white hover:border-accent active:scale-90 active:bg-accent-soft'
-        }`}
+      className={`w-10 h-10 -m-2 flex items-center justify-center shrink-0 touch-manipulation ${disabled ? 'cursor-not-allowed' : 'cursor-pointer active:scale-90'} transition-transform`}
     >
-      {checked && (
-        <svg viewBox="0 0 12 10" className="w-3.5 h-3.5" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="1,5 4.5,8.5 11,1" />
-        </svg>
-      )}
+      <span
+        data-keep-border
+        className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all duration-150
+          ${disabled
+            ? 'border-slate-300 bg-field opacity-40'
+            : checked
+              ? 'border-accent bg-accent'
+              : 'border-accent-light bg-app-surface'
+          }`}
+      >
+        {checked && (
+          <svg viewBox="0 0 12 10" className="w-3.5 h-3.5" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="1,5 4.5,8.5 11,1" />
+          </svg>
+        )}
+      </span>
     </button>
   );
 }
 import StatusBadge, { STATUS_OPTIONS } from './StatusBadge';
 import { exportToCSV } from '../utils/googleSheetHelper';
 import { billedAmount, canOrderBeSettled } from '../utils/dataIntegrity';
+import { computeAllClientsFinance, computeClientFinance, previewSettlement } from '../utils/clientFinance';
+import ClientFinanceSummary from './ClientFinanceSummary';
 import { CLIENT_LIST } from '../utils/sampleData';
+
+// Bill-settlement state as a flat pastel chip (shared by the table and the mobile cards)
+function SettlementChip({ item }) {
+  if (!canOrderBeSettled(item)) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-t11 font-semibold bg-field text-t-secondary" title="Price not decided yet. Cannot be settled.">
+        <Clock className="w-3 h-3 text-pop-dark" />
+        <span>Not Decided</span>
+      </span>
+    );
+  }
+  if (item.settled) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-t11 font-semibold bg-emerald-50 text-emerald-700">
+        <CheckCircle2 className="w-3 h-3" />
+        <span>Settled</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-t11 font-semibold bg-amber-200 text-amber-900">
+      <Clock className="w-3 h-3" />
+      <span>Unsettled</span>
+    </span>
+  );
+}
+
+// Format 'YYYY-MM' to 'Month YYYY' for due breakdown rows
+function formatMonthYM(ym) {
+  if (!ym) return ym;
+  const [y, m] = ym.split('-');
+  const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return `${names[Number(m) - 1] || m} ${y}`;
+}
+
+// Derive a readable period label from dateRange
+function derivePeriodLabel(dateRange) {
+  if (!dateRange || (!dateRange.startDate && !dateRange.endDate)) return 'All Time';
+  const { startDate, endDate } = dateRange;
+  if (!startDate || !endDate) return 'All Time';
+  // Check if it's a full calendar month
+  const [sy, sm, sd] = startDate.split('-').map(Number);
+  const [ey, em, ed] = endDate.split('-').map(Number);
+  const lastDay = new Date(ey, em, 0).getDate();
+  const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  if (sy === ey && sm === em && sd === 1 && ed === lastDay) {
+    return `${names[sm - 1]} ${sy}`;
+  }
+  // Custom range
+  const fmt = s => { const [y,m,d] = s.split('-'); const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${d} ${mn[Number(m)-1]} ${y}`; };
+  return `${fmt(startDate)} – ${fmt(endDate)}`;
+}
+
+const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+
+function settlementExplanation(pv) {
+  const parts = [`${inr(pv.selectedTotal)} ka work settle ho raha hai.`];
+  if (pv.availableCredit > 0) parts.push(`${inr(pv.availableCredit)} payment available hai.`);
+  if (pv.existingDue > 0) parts.push(`Pehle se ${inr(pv.existingDue)} due hai.`);
+  if (pv.newDue > 0) parts.push(`Settlement ke baad ${inr(pv.newDue)} due rahega.`);
+  else if (pv.remainingAdvance > 0) parts.push(`Settlement ke baad koi due nahi rahega, ${inr(pv.remainingAdvance)} advance bachega.`);
+  else parts.push('Settlement ke baad koi due nahi rahega.');
+  return parts.join(' ');
+}
 
 export default function WorkSection({
   workData,
   paymentData = [],
+  allWorkData,
+  allPaymentData = [],
+  dateRange,
   onAddWork,
   onEditWork,
   onOpenDesignEdit = null,
@@ -67,7 +154,9 @@ export default function WorkSection({
   onRepeatWork,
   onOpenKhata,
   onOpenDesignLibrary,
-  layout = 'classic',
+  onOpenCalculation,
+  layout = 'studio',
+  clientMeta = {},
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   // Settlement filter: 'unsettled' (default) | 'settled' | 'all'
@@ -122,21 +211,97 @@ export default function WorkSection({
     return clientPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   }, [clientPayments]);
 
-  // Total Billed for active client (across all orders, settled & unsettled)
+  // Total Billed for active client (across all orders, settled & unsettled) — follows the date filter
   const totalBilledLifetime = useMemo(() => {
     return workData
       .filter(w => activeClientTab === 'All' || w.clientName === activeClientTab)
       .reduce((sum, w) => sum + billedAmount(w), 0);
   }, [workData, activeClientTab]);
 
-  // Outstanding / Net Balance Due
+  // Outstanding / Net Balance Due (period) = Work − Received
   const netOutstandingBalance = totalBilledLifetime - totalReceivedAmount;
+
+  // All-time financial calculations for the selected client
+  const allTimeWork = useMemo(() => {
+    const src = allWorkData || workData;
+    return src
+      .filter(w => activeClientTab === 'All' || w.clientName === activeClientTab)
+      .reduce((s, w) => s + billedAmount(w), 0);
+  }, [allWorkData, workData, activeClientTab]);
+
+  const allTimeRecv = useMemo(() => {
+    const src = allPaymentData.length > 0 ? allPaymentData : paymentData;
+    return src
+      .filter(w => activeClientTab === 'All' || w.clientName === activeClientTab)
+      .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  }, [allPaymentData, paymentData, activeClientTab]);
+
+  const allTimeDue = allTimeWork - allTimeRecv;
+
+  // Month-wise due breakdown (all-time, for specific client only)
+  const dueBreakdown = useMemo(() => {
+    if (activeClientTab === 'All') return [];
+    const src = allWorkData || workData;
+    const psrc = allPaymentData.length > 0 ? allPaymentData : paymentData;
+    const monthMap = {};
+    src
+      .filter(w => w.clientName === activeClientTab)
+      .forEach(w => {
+        const ym = w.date?.slice(0, 7);
+        if (!ym) return;
+        if (!monthMap[ym]) monthMap[ym] = { work: 0, recv: 0 };
+        monthMap[ym].work += billedAmount(w);
+      });
+    psrc
+      .filter(p => p.clientName === activeClientTab)
+      .forEach(p => {
+        const ym = p.date?.slice(0, 7);
+        if (!ym) return;
+        if (!monthMap[ym]) monthMap[ym] = { work: 0, recv: 0 };
+        monthMap[ym].recv += (Number(p.amount) || 0);
+      });
+    return Object.entries(monthMap)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([ym, d]) => ({ ym, label: formatMonthYM(ym), work: d.work, recv: d.recv, net: d.work - d.recv }))
+      .filter(r => r.work > 0 || r.recv > 0);
+  }, [allWorkData, allPaymentData, workData, paymentData, activeClientTab]);
+
+  // Breakdown expand toggle
+  const [showBreakdown, setShowBreakdown] = useState(false);
+
+  // Work already settled in the selected period (same date filter as Work above).
+  const settledWorkPeriod = useMemo(() => workData
+    .filter(w => activeClientTab === 'All' || w.clientName === activeClientTab)
+    .filter(w => w.settled && canOrderBeSettled(w))
+    .reduce((sum, w) => sum + billedAmount(w), 0), [workData, activeClientTab]);
+  // Info only: payment received minus work settled, same period.
+  const settleBalance = totalReceivedAmount - settledWorkPeriod;
+
+  // Period label derived from dateRange prop
+  const periodLabel = derivePeriodLabel(dateRange);
+  const isAllTime = !dateRange || (!dateRange.startDate && !dateRange.endDate);
+
+  // One shared finance engine (see utils/clientFinance.js). Uses ALL orders/payments so overall
+  // Due / Advance never depend on the calendar; the calendar only drives the period figures.
+  const financeBundle = useMemo(() => computeAllClientsFinance({
+    orders: allWorkData || workData,
+    payments: allPaymentData.length > 0 ? allPaymentData : paymentData,
+    range: isAllTime ? null : dateRange,
+  }), [allWorkData, workData, allPaymentData, paymentData, dateRange, isAllTime]);
+
+  const summaryFinance = activeClientTab === 'All'
+    ? financeBundle.total
+    : (financeBundle.byClient[activeClientTab] || computeClientFinance({ orders: [], payments: [] }));
 
   // Client Filter + Settlement Filter + Status Filter + Search for Work Orders
   const filteredItems = useMemo(() => {
     return workData.filter(item => {
       const matchClient = activeClientTab === 'All' || item.clientName === activeClientTab;
-      const matchStatus = statusFilter === 'All' || item.status === statusFilter;
+      const matchStatus = statusFilter === 'All'
+        ? true
+        : statusFilter === 'Active'
+          ? item.status !== 'Submitted'
+          : item.status === statusFilter;
       
       // Settlement filter logic
       let matchSettlement = true;
@@ -247,21 +412,24 @@ export default function WorkSection({
 
   // ─── Settlement Checkbox Mode ─────────────────────────────────────────────
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
-  const [panelY, setPanelY] = useState(64);
-  const dragRef = useRef({ dragging: false, startY: 0, startPanelY: 0 });
-  const listRef = useRef(null);
-  const prevSelectedLengthRef = useRef(0);
+  const [showReviewSheet, setShowReviewSheet] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const settlingRef = useRef(false);
 
-  // When checkboxMode turns off → clear selection; turns on → reset view + panel position
+  // When checkboxMode turns off → clear selection; turns on → reset view
   useEffect(() => {
     if (!checkboxMode) {
       setSelectedIds(new Set());
+      setShowReviewSheet(false);
     } else {
       setSettlementView('unsettled');
-      setPanelY(64);
     }
   }, [checkboxMode]);
+
+  // Close the review sheet if the selection becomes empty (e.g. settled on another device)
+  useEffect(() => {
+    if (selectedIds.size === 0) setShowReviewSheet(false);
+  }, [selectedIds]);
 
   // Auto-remove selections that become invalid (e.g. settled externally)
   useEffect(() => {
@@ -289,6 +457,110 @@ export default function WorkSection({
     selectedItems.reduce((s, it) => s + billedAmount(it), 0),
   [selectedItems]);
 
+  // Read-only what-if from the shared finance engine; nothing is written until the user confirms.
+  const settlePreview = useMemo(() => {
+    const f = activeSettleClient ? financeBundle.byClient[activeSettleClient] : null;
+    return f ? previewSettlement(f, bulkTotal) : null;
+  }, [financeBundle, activeSettleClient, bulkTotal]);
+
+  const handleSendWhatsApp = useCallback(async () => {
+    const clientName = activeSettleClient || 'Client';
+    const phone = clientMeta?.[clientName]?.phone || '';
+
+    const lines = [
+      '*Z. EMBROIDERY*',
+      '*Work Settlement Details*',
+      '',
+      `Client: ${clientName}`,
+      '',
+      '*Selected Work List*',
+      '',
+    ];
+
+    selectedItems.forEach((item, idx) => {
+      const label = item.addaNumber
+        ? `Adda #${item.addaNumber}`
+        : item.designNumber
+          ? `Design #${item.designNumber}`
+          : `Work #${idx + 1}`;
+      const amount = billedAmount(item);
+      const rate = Number(item.price);
+
+      lines.push(`${idx + 1}. ${label}`);
+      lines.push(`   Pieces: ${item.pieces}`);
+      if (rate > 0) lines.push(`   Rate: ₹${rate}`);
+      lines.push(`   Amount: ₹${amount.toLocaleString('en-IN')}`);
+      if (idx < selectedItems.length - 1) lines.push('');
+    });
+
+    lines.push('');
+    lines.push('─────────────────────────');
+    lines.push(`*Total Works: ${selectedItems.length}*`);
+    lines.push(`*Grand Total: ₹${bulkTotal.toLocaleString('en-IN')}*`);
+    lines.push('─────────────────────────');
+    if (settlePreview && (settlePreview.availableCredit > 0 || settlePreview.existingDue > 0)) {
+      lines.push('');
+      lines.push('_Account summary for selected works (not yet settled)_');
+      lines.push(`Selected Work Total: ${inr(settlePreview.selectedTotal)}`);
+      if (settlePreview.availableCredit > 0) lines.push(`Payment/Credit Available: ${inr(settlePreview.availableCredit)}`);
+      if (settlePreview.existingDue > 0) lines.push(`Existing Due: ${inr(settlePreview.existingDue)}`);
+      lines.push(`Remaining Due if settled: ${inr(settlePreview.newDue)}`);
+    }
+    lines.push('');
+    lines.push('Thank you,');
+    lines.push('Z. Embroidery');
+
+    const text = lines.join('\n');
+
+    // On mobile: try Web Share API (supports images + text, user picks WhatsApp)
+    if (navigator.share) {
+      setIsSharing(true);
+      let files = [];
+
+      // Fetch thumbnails for items that have images
+      const imageItems = selectedItems.filter(it => it.imageUrl);
+      if (imageItems.length > 0) {
+        try {
+          const results = await Promise.all(
+            imageItems.map(async (it, idx) => {
+              try {
+                const resp = await fetch(getThumbUrl(it.imageUrl));
+                if (!resp.ok) return null;
+                const blob = await resp.blob();
+                const ext = blob.type.split('/')[1] || 'jpg';
+                const name = it.addaNumber || it.designNumber || `work${idx + 1}`;
+                return new File([blob], `${name}.${ext}`, { type: blob.type });
+              } catch { return null; }
+            })
+          );
+          files = results.filter(Boolean);
+        } catch { /* proceed without images */ }
+      }
+
+      try {
+        if (files.length > 0 && navigator.canShare?.({ files })) {
+          await navigator.share({ files, text });
+        } else {
+          await navigator.share({ text });
+        }
+        setIsSharing(false);
+        return;
+      } catch (err) {
+        setIsSharing(false);
+        if (err.name === 'AbortError') return; // user cancelled
+        // share failed → fall through to wa.me
+      }
+    }
+
+    // Desktop / fallback: open WhatsApp via wa.me link
+    const encoded = encodeURIComponent(text);
+    const cleanPhone = phone.replace(/\D/g, '');
+    const url = cleanPhone
+      ? `https://wa.me/${cleanPhone}?text=${encoded}`
+      : `https://wa.me/?text=${encoded}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }, [activeSettleClient, clientMeta, selectedItems, bulkTotal, settlePreview]);
+
   const toggleSelect = (item) => {
     if (item.settled || !canOrderBeSettled(item)) return;
     if (activeSettleClient && item.clientName !== activeSettleClient) return;
@@ -299,30 +571,6 @@ export default function WorkSection({
     });
   };
 
-  // Auto-scroll list to show newly added item (only when item count grows)
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    if (selectedItems.length > prevSelectedLengthRef.current) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-    }
-    prevSelectedLengthRef.current = selectedItems.length;
-  }, [selectedItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Drag handlers — pointer capture keeps tracking even when pointer leaves element
-  const handleDragStart = (e) => {
-    if (e.target.closest('button')) return; // don't hijack button taps
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { dragging: true, startY: e.clientY, startPanelY: panelY };
-  };
-  const handleDragMove = (e) => {
-    if (!dragRef.current.dragging) return;
-    const newY = dragRef.current.startPanelY + (e.clientY - dragRef.current.startY);
-    const minY = 12;
-    const maxY = window.innerHeight - 180; // keep bottom section always visible
-    setPanelY(Math.max(minY, Math.min(newY, maxY)));
-  };
-  const handleDragEnd = () => { dragRef.current.dragging = false; };
   // ─────────────────────────────────────────────────────────────────────────
 
   // Unsettled count for current client (includes unpriced orders)
@@ -331,20 +579,22 @@ export default function WorkSection({
   }, [workData, activeClientTab]);
 
   return (
-    <div className="space-y-4">
-      {/* 🌟 Client Overview Strip */}
-      <div className="bg-app-bg rounded-2xl p-3 sm:p-3.5 border border-app-border space-y-2.5">
-        {/* Row 1: Client Name & View Toggle */}
-        <div className="flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
-          <span className="font-semibold text-xs sm:text-sm tracking-wide text-t-primary flex items-center gap-1.5 min-w-0">
+    <div className="space-y-5">
+      {/* Client Overview */}
+      <div className="space-y-3">
+        {/* Header card: client + view toggle */}
+        <div className="bg-app-surface rounded-3xl p-4 space-y-3.5">
+          <div className="flex items-center gap-3 min-w-0">
             {activeClientTab === 'All' ? (
-              <User className="w-3.5 h-3.5 text-accent shrink-0" />
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <User className="w-5 h-5" />
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => clientPhotos[activeClientTab] && setPreviewClientPhoto(clientPhotos[activeClientTab])}
                 title={clientPhotos[activeClientTab] ? 'View photo' : undefined}
-                className={`w-6 h-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[10px] font-black text-blue-700 bg-blue-100 border border-blue-200 ${
+                className={`w-10 h-10 rounded-xl overflow-hidden shrink-0 flex items-center justify-center text-sm font-bold text-accent bg-tint ${
                   clientPhotos[activeClientTab] ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
@@ -353,98 +603,227 @@ export default function WorkSection({
                   : activeClientTab.charAt(0).toUpperCase()}
               </button>
             )}
-            <span className="font-bold text-xs sm:text-sm text-blue-900 truncate">{activeClientTab === 'All' ? 'All Clients' : activeClientTab}</span>
-          </span>
+            <div className="min-w-0">
+              <p className="font-bold text-base text-t-primary truncate leading-tight">{activeClientTab === 'All' ? 'All Clients' : activeClientTab}</p>
+              <p className="text-t10 font-semibold text-t-muted uppercase tracking-widest mt-0.5">{periodLabel}</p>
+            </div>
+          </div>
 
-          {/* View Toggle: Orders vs Payment History (50% width when wrapped to new line) */}
-          <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-1.5 sm:ml-auto">
-            <button
-              onClick={() => setActiveSubTab('orders')}
-              className={`w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 ${
-                activeSubTab === 'orders'
-                  ? 'bg-accent text-white shadow-xs font-semibold'
-                  : 'bg-app-surface text-t-secondary hover:bg-app-bg border border-app-border font-medium'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Orders ({filteredItems.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveSubTab('payments')}
-              className={`w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 ${
-                activeSubTab === 'payments'
-                  ? 'bg-emerald-600 text-white shadow-xs font-semibold'
-                  : 'bg-app-surface text-t-secondary hover:bg-app-bg border border-app-border font-medium'
-              }`}
-            >
-              <Receipt className="w-3.5 h-3.5" />
-              <span>Payments ({clientPayments.length})</span>
-            </button>
-            {onOpenKhata && (
+          {/* View Toggle: Orders vs Payment History + quick links */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full sm:w-auto bg-field rounded-full p-1">
               <button
-                type="button"
-                onClick={onOpenKhata}
-                className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 bg-app-surface text-t-secondary hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 border border-app-border font-medium cursor-pointer"
-                title="Client Khata / Ledger"
+                onClick={() => setActiveSubTab('orders')}
+                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-full text-xs transition-all flex items-center justify-center gap-1.5 ${
+                  activeSubTab === 'orders'
+                    ? 'bg-accent text-accent-text font-semibold'
+                    : 'text-t-secondary font-medium'
+                }`}
               >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>Khata</span>
+                <Layers className="w-3.5 h-3.5" />
+                <span>Orders ({filteredItems.length})</span>
               </button>
-            )}
-            {onOpenDesignLibrary && (
               <button
-                type="button"
-                onClick={onOpenDesignLibrary}
-                className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 bg-app-surface text-t-secondary hover:bg-purple-50 hover:text-purple-700 hover:border-purple-300 border border-app-border font-medium cursor-pointer"
-                title="Design Library"
+                onClick={() => setActiveSubTab('payments')}
+                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-full text-xs transition-all flex items-center justify-center gap-1.5 ${
+                  activeSubTab === 'payments'
+                    ? 'bg-accent text-accent-text font-semibold'
+                    : 'text-t-secondary font-medium'
+                }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Designs</span>
+                <Receipt className="w-3.5 h-3.5" />
+                <span>Payments ({clientPayments.length})</span>
               </button>
+            </div>
+            {(onOpenKhata || onOpenDesignLibrary) && (
+              <div className="flex gap-2 w-full sm:w-auto">
+                {onOpenKhata && (
+                  <button
+                    type="button"
+                    onClick={onOpenKhata}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-full text-xs font-semibold bg-tint text-pop-dark active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    title="Client Khata / Ledger"
+                  >
+                    <Wallet className="w-3.5 h-3.5" />
+                    <span>Khata</span>
+                  </button>
+                )}
+                {onOpenDesignLibrary && (
+                  <button
+                    type="button"
+                    onClick={onOpenDesignLibrary}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-full text-xs font-semibold bg-tint text-pop-dark active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    title="Design Library"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Designs</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        {/* Row 2: Recv & Settled/Due in 50% width full length bricks (matching Orders/Payments buttons height, medium-bold font) */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full">
-          <div className="text-xs font-semibold text-emerald-800 bg-emerald-100/90 border border-emerald-300/90 px-3 py-1.5 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs">
-            <span className="font-normal opacity-80">Recv:</span>
-            <span>₹{totalReceivedAmount.toLocaleString('en-IN')}</span>
+        {/* Financial Summary — Work, Received, Due (Work − Received); follows the date filter */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="bg-app-surface rounded-2xl p-3 min-w-0 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:items-center">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center mb-2 sm:mb-0 sm:row-span-2">
+              <IndianRupee className="w-5 h-5" />
+            </div>
+            <span className="text-t10 font-semibold text-t-muted uppercase tracking-wider block truncate">Work</span>
+            <span className="text-t15 font-bold text-t-primary tabular-nums block truncate">
+              ₹{totalBilledLifetime.toLocaleString('en-IN')}
+            </span>
           </div>
-          <div className={`text-xs font-semibold px-3 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 shadow-2xs ${
-            netOutstandingBalance > 0
-              ? 'text-rose-800 bg-rose-100/90 border-rose-300/90'
-              : netOutstandingBalance < 0
-                ? 'text-blue-800 bg-blue-100/90 border-blue-300/90'
-                : 'text-emerald-800 bg-emerald-100/90 border-emerald-300/90'
+
+          <div className="bg-tint rounded-2xl p-3 min-w-0 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:items-center">
+            <div className="w-10 h-10 rounded-xl bg-app-surface text-emerald-600 flex items-center justify-center mb-2 sm:mb-0 sm:row-span-2">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <span className="text-t10 font-semibold text-emerald-600 uppercase tracking-wider block truncate">Received</span>
+            <span className="text-t15 font-bold text-emerald-700 tabular-nums block truncate">
+              ₹{totalReceivedAmount.toLocaleString('en-IN')}
+            </span>
+          </div>
+
+          {(() => {
+            const due = netOutstandingBalance;
+            const label = isAllTime ? 'Total Due' : 'Month Due';
+            if (due > 0) return (
+              <div className="bg-app-surface rounded-2xl p-3 min-w-0 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:items-center">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-2 sm:mb-0 sm:row-span-2">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <span className="text-t10 font-semibold text-rose-500 uppercase tracking-wider block truncate">{label}</span>
+                <span className="text-t15 font-bold text-rose-700 tabular-nums block truncate">₹{due.toLocaleString('en-IN')}</span>
+              </div>
+            );
+            if (due < 0) return (
+              <div className="bg-app-surface rounded-2xl p-3 min-w-0 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:items-center">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2 sm:mb-0 sm:row-span-2">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+                <span className="text-t10 font-semibold text-blue-500 uppercase tracking-wider block truncate">Advance</span>
+                <span className="text-t15 font-bold text-blue-700 tabular-nums block truncate">₹{Math.abs(due).toLocaleString('en-IN')}</span>
+              </div>
+            );
+            return (
+              <div className="bg-app-surface rounded-2xl p-3 min-w-0 sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3 sm:items-center">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2 sm:mb-0 sm:row-span-2">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <span className="text-t10 font-semibold text-emerald-600 uppercase tracking-wider block truncate">{label}</span>
+                <span className="text-t15 font-bold text-emerald-700 tabular-nums block truncate">₹0</span>
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* TOTAL DUE (All Time) — only when a month/period is selected, specific client */}
+        {!isAllTime && activeClientTab !== 'All' && (
+          <div className={`flex items-center justify-between px-4 py-3 rounded-2xl ${
+            allTimeDue > 0 ? 'bg-rose-50' : allTimeDue < 0 ? 'bg-blue-50' : 'bg-emerald-50'
           }`}>
-            <span className="font-normal opacity-80">
-              {netOutstandingBalance > 0 ? 'Due:' : netOutstandingBalance < 0 ? 'Advance:' : 'Status:'}
-            </span>
-            <span>
-              {netOutstandingBalance > 0 
-                ? `₹${netOutstandingBalance.toLocaleString('en-IN')}` 
-                : netOutstandingBalance < 0 
-                  ? `₹${Math.abs(netOutstandingBalance).toLocaleString('en-IN')}` 
-                  : 'Settled (₹0)'}
+            <span className="text-t10 sm:text-xs font-semibold text-t-secondary uppercase tracking-wide">Total Due (All Time)</span>
+            <span className={`text-sm font-bold tabular-nums ${allTimeDue > 0 ? 'text-rose-700' : allTimeDue < 0 ? 'text-blue-700' : 'text-emerald-700'}`}>
+              {allTimeDue > 0
+                ? `₹${allTimeDue.toLocaleString('en-IN')}`
+                : allTimeDue < 0
+                  ? `Advance ₹${Math.abs(allTimeDue).toLocaleString('en-IN')}`
+                  : '₹0 — Settled'}
             </span>
           </div>
+        )}
+
+        {/* WORK SETTLED + info brick (information only — Due above is the main figure) */}
+        <div className="bg-app-surface rounded-2xl p-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <span className="flex-1 text-t10 sm:text-xs font-semibold text-t-secondary uppercase tracking-wider">Work Settled</span>
+            <span className="text-base font-bold text-accent leading-tight tabular-nums">
+              ₹{settledWorkPeriod.toLocaleString('en-IN')}
+            </span>
+          </div>
+          <div className={`mt-3 rounded-xl px-3 py-2 text-t10 sm:text-t11 leading-snug ${
+            settleBalance >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-200 text-amber-900'
+          }`}>
+            <span className="font-medium">
+              Payment Recv ₹{totalReceivedAmount.toLocaleString('en-IN')} − Work Settled ₹{settledWorkPeriod.toLocaleString('en-IN')} =
+            </span>{' '}
+            <span className="font-semibold tabular-nums">
+              {settleBalance < 0 ? '−' : ''}₹{Math.abs(settleBalance).toLocaleString('en-IN')}
+            </span>
+            <span className="block text-t9 sm:text-t10 opacity-80">Bal for settle work (info only)</span>
+          </div>
         </div>
+
+        {/* Due Breakdown — specific client only, collapsible */}
+        {activeClientTab !== 'All' && dueBreakdown.length > 0 && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowBreakdown(v => !v)}
+              className="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-tint text-xs font-semibold text-t-primary active:scale-[0.99] transition-all cursor-pointer"
+            >
+              <span className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+                  <Receipt className="w-5 h-5" />
+                </span>
+                <span>Due Breakdown</span>
+              </span>
+              <ChevronDown className={`w-4 h-4 text-t-muted transition-transform ${showBreakdown ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showBreakdown && (
+              <div className="mt-2 rounded-2xl overflow-hidden">
+                {dueBreakdown.map((row, i) => (
+                  <div key={row.ym} className={`px-4 py-3 text-xs flex flex-col gap-0.5 ${i % 2 === 0 ? 'bg-app-surface' : 'bg-tint'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-t-primary text-xs flex items-center gap-1.5">
+                        <CalendarDays className="w-3.5 h-3.5 text-accent" />
+                        {row.label}
+                      </span>
+                      <span className={`font-bold tabular-nums text-t11 ${row.net > 0 ? 'text-rose-600' : row.net < 0 ? 'text-blue-600' : 'text-emerald-600'}`}>
+                        {row.net > 0 ? `Due ₹${row.net.toLocaleString('en-IN')}` : row.net < 0 ? `Credit ₹${Math.abs(row.net).toLocaleString('en-IN')}` : '₹0'}
+                      </span>
+                    </div>
+                    <p className="text-t10 text-t-muted">
+                      Work ₹{row.work.toLocaleString('en-IN')} · Received ₹{row.recv.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                ))}
+                <div className="px-4 py-3 bg-hero text-hero-text flex items-center justify-between">
+                  <span className="text-t10 font-bold text-white/70 uppercase tracking-wide">Total Outstanding</span>
+                  <span className={`text-sm font-bold tabular-nums ${allTimeDue > 0 ? 'text-rose-300' : allTimeDue < 0 ? 'text-white' : 'text-emerald-300'}`}>
+                    {allTimeDue > 0 ? `₹${allTimeDue.toLocaleString('en-IN')}` : allTimeDue < 0 ? `Advance ₹${Math.abs(allTimeDue).toLocaleString('en-IN')}` : '₹0'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Settlement-based month ledger (details) — specific client only */}
+        {activeClientTab !== 'All' && (
+          <ClientFinanceSummary finance={summaryFinance} periodLabel={periodLabel} monthlyOnly />
+        )}
       </div>
 
       {/* SubTab 1: Work Orders Section */}
       {activeSubTab === 'orders' && (
         <>
           {/* Top Bar: Search, Filters & Action Buttons */}
-          <div className="bg-app-surface rounded-2xl p-4 sm:p-5 shadow-sm border border-app-border space-y-3.5">
-            <div className="grid grid-cols-2 gap-2">
-              <span className="py-1.5 px-3 rounded-xl text-xs font-semibold bg-accent-soft text-accent border border-accent/20 flex items-center justify-center gap-1.5">
+          <div className="bg-app-surface rounded-3xl p-4 space-y-4">
+            <div className="grid grid-cols-2 gap-2.5">
+              <span className="py-2.5 px-4 rounded-full text-xs font-semibold bg-tint text-accent flex items-center justify-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 shrink-0" />
                 <span>{filteredItems.length} orders</span>
               </span>
               <button
                 onClick={() => onAddWork(activeClientTab)}
-                className="py-1.5 px-3 rounded-xl text-xs font-semibold bg-accent hover:bg-accent-dark active:scale-95 text-white shadow-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-4 rounded-full text-xs font-semibold bg-accent text-accent-text active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>Add Work</span>
@@ -453,30 +832,28 @@ export default function WorkSection({
 
             {/* Search Control */}
             <div className="relative w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-t-muted absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder={`Search ${activeClientTab} orders, design no., notes...`}
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className="w-full pl-11 pr-4 py-3 rounded-xl text-sm"
               />
             </div>
 
-            {/* Filter Badges Row: Settlement Filter + Status Filter */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1.5 border-t border-slate-100">
-              {/* Bill Status Row: scrollable on mobile */}
-              <div className="flex items-center gap-2 text-xs w-full overflow-x-auto pb-0.5">
-                <span className="text-t-muted text-xs font-medium shrink-0">
-                  Bill Status:
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0">
+            {/* Filters: Settlement Filter + Status Filter */}
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+              {/* Bill Status segmented control */}
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-t11 font-semibold text-t-muted px-1">Bill Status:</p>
+                <div className="flex bg-field rounded-full p-1 gap-1">
                   <button
                     onClick={() => setSettlementView('unsettled')}
-                    className={`px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1 shrink-0 ${
+                    className={`flex-1 px-3 py-2 rounded-full text-xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                       settlementView === 'unsettled'
-                        ? 'bg-amber-600 text-white shadow-xs font-semibold'
-                        : 'bg-app-bg text-t-secondary hover:bg-app-border font-medium'
+                        ? 'bg-accent text-accent-text font-semibold'
+                        : 'text-t-secondary font-medium'
                     }`}
                   >
                     <Clock className="w-3 h-3 shrink-0" />
@@ -485,10 +862,10 @@ export default function WorkSection({
 
                   <button
                     onClick={() => setSettlementView('settled')}
-                    className={`px-3 py-1.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1 shrink-0 ${
+                    className={`flex-1 px-3 py-2 rounded-full text-xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                       settlementView === 'settled'
-                        ? 'bg-emerald-700 text-white shadow-xs font-semibold'
-                        : 'bg-app-bg text-t-secondary hover:bg-app-border font-medium'
+                        ? 'bg-accent text-accent-text font-semibold'
+                        : 'text-t-secondary font-medium'
                     }`}
                   >
                     <CheckCircle2 className="w-3 h-3 shrink-0" />
@@ -497,10 +874,10 @@ export default function WorkSection({
 
                   <button
                     onClick={() => setSettlementView('all')}
-                    className={`px-2.5 py-1.5 rounded-xl text-xs transition-all shrink-0 ${
+                    className={`flex-1 px-3 py-2 rounded-full text-xs transition-all whitespace-nowrap ${
                       settlementView === 'all'
-                        ? 'bg-slate-800 text-white shadow-xs font-semibold'
-                        : 'bg-app-bg text-t-secondary hover:bg-app-border font-medium'
+                        ? 'bg-accent text-accent-text font-semibold'
+                        : 'text-t-secondary font-medium'
                     }`}
                   >
                     All ({workData.filter(w => activeClientTab === 'All' || w.clientName === activeClientTab).length})
@@ -509,41 +886,52 @@ export default function WorkSection({
               </div>
 
               {/* Status Filter Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
-                <span className="text-slate-400 text-xs font-medium mr-1 flex items-center gap-1">
+              <div className="space-y-1.5 min-w-0">
+                <p className="text-t11 font-semibold text-t-muted px-1 flex items-center gap-1">
                   <Filter className="w-3 h-3" /> Work:
-                </span>
-
-                {['All', ...STATUS_OPTIONS].map(status => {
-                  const isSelected = statusFilter === status;
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1 rounded-xl whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                        isSelected
-                          ? 'bg-slate-800 text-white shadow-xs font-semibold'
-                          : 'bg-app-bg text-t-secondary hover:bg-app-border font-medium'
-                      }`}
-                    >
-                      {status === 'In Progress' && (
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                        </span>
-                      )}
-                      {status === 'Complete' && <span className="h-2 w-2 rounded-full bg-emerald-500"></span>}
-                      {status === 'Not Started' && <span className="h-2 w-2 rounded-full bg-slate-400"></span>}
-                      <span>{status}</span>
-                    </button>
-                  );
-                })}
+                </p>
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 lg:mx-0 lg:px-0 text-xs">
+                  {['All', 'Active', ...STATUS_OPTIONS].map(status => {
+                    const isSelected = statusFilter === status;
+                    return (
+                      <button
+                        key={status}
+                        onClick={() => setStatusFilter(status)}
+                        className={`px-3.5 py-2 rounded-full whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                          isSelected
+                            ? 'bg-accent text-accent-text font-semibold'
+                            : 'bg-field text-t-secondary font-medium'
+                        }`}
+                      >
+                        {status === 'Active' && <span className="h-2 w-2 rounded-full bg-accent"></span>}
+                        {status === 'In Progress' && <span className="h-2 w-2 rounded-full bg-amber-500"></span>}
+                        {status === 'Complete' && <span className="h-2 w-2 rounded-full bg-emerald-500"></span>}
+                        {status === 'Not Started' && <span className="h-2 w-2 rounded-full bg-slate-400"></span>}
+                        <span>{status}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
 
+          {/* Work Calculation Link */}
+          {onOpenCalculation && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onOpenCalculation}
+                className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline active:scale-95 transition-all cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                Work Calculation
+              </button>
+            </div>
+          )}
+
           {/* Summary Strip of Filtered View */}
-          <div className="px-4 py-2 bg-accent-soft border border-accent/20 rounded-2xl flex flex-wrap items-center justify-between text-xs text-t-primary font-medium">
+          <div className="px-4 py-3 bg-tint rounded-2xl flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-t-primary font-medium">
             <span>Showing {filteredItems.length} records ({settlementView.toUpperCase()}) for {activeClientTab}</span>
             <div className="flex items-center gap-4">
               <span>Total Pieces: <strong>{totalFilteredPieces.toLocaleString('en-IN')} pcs</strong></span>
@@ -552,10 +940,10 @@ export default function WorkSection({
           </div>
 
           {/* Work Orders Table (Desktop) */}
-          <div className="hidden lg:block bg-app-surface rounded-2xl shadow-sm border border-app-border overflow-hidden">
+          <div className="hidden lg:block bg-app-surface rounded-3xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-app-bg border-b border-app-border text-[11px] font-medium text-t-muted uppercase tracking-wider">
+                <thead className="bg-tint text-t11 font-semibold text-t-secondary uppercase tracking-wider">
                   <tr>
                     {checkboxMode && <th className="py-3.5 px-3 text-center w-12">Settle</th>}
                     <th className="py-3.5 px-4">Client Name</th>
@@ -571,28 +959,27 @@ export default function WorkSection({
                     <th className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan="11" className="py-12 text-center text-slate-400">
-                        <p className="font-semibold text-slate-600">No work orders found ({activeClientTab} - {settlementView})</p>
+                      <td colSpan="11" className="py-12 text-center text-t-muted">
+                        <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                          <Package className="w-6 h-6" />
+                        </div>
+                        <p className="font-semibold text-t-primary">No work orders found ({activeClientTab} - {settlementView})</p>
                         <p className="text-xs mt-1">Click "Add Work" above to add an order</p>
                       </td>
                     </tr>
                   ) : (
-                    filteredItems.map(item => (
+                    filteredItems.map((item, rowIdx) => (
                       <tr
                         key={item.id}
                         data-order-id={item.id}
                         style={{ scrollMarginTop: 80 }}
                         className={`transition-colors duration-300 ${
                           highlightId === String(item.id)
-                            ? 'bg-accent-soft outline outline-2 outline-accent/40'
-                            : item.settled
-                              ? 'hover:bg-slate-50/80 bg-slate-50/40 text-slate-500'
-                              : item.status === 'In Progress'
-                                ? 'hover:bg-slate-50/80 bg-amber-50/30'
-                                : 'hover:bg-slate-50/80'
+                            ? 'bg-pop-soft'
+                            : `${rowIdx % 2 === 1 ? 'bg-tint' : 'bg-app-surface'} ${item.settled ? 'text-t-muted opacity-80' : ''}`
                         }`}
                       >
                         {/* Checkbox cell (settlement mode) */}
@@ -610,20 +997,20 @@ export default function WorkSection({
                           </td>
                         )}
                         {/* Client Name & Design Thumbnail */}
-                        <td className="py-3.5 px-4 font-bold text-slate-800">
-                          <div className="flex items-center gap-2.5">
+                        <td className="py-3.5 px-4 font-bold text-t-primary">
+                          <div className="flex items-center gap-3">
                             <DesignThumbnail
                               src={item.imageUrl}
                               alt="Design thumbnail"
-                              className="w-10 h-10 rounded-xl border-2 border-accent-soft hover:border-accent shadow-2xs hover:scale-105 transition-all"
+                              className="w-12 h-12 rounded-xl hover:scale-105 transition-all"
                               onClick={item.imageUrl ? () => openPreview(item) : undefined}
                             />
                             <div className="min-w-0">
-                              <span className="text-black font-black text-sm tracking-wide">
+                              <span className="text-t-primary font-bold text-sm">
                                 {item.clientName}
                               </span>
                               {item.notes && (
-                                <div className="text-[11px] font-normal text-slate-400 truncate max-w-xs mt-0.5">
+                                <div className="text-t11 font-normal text-t-muted truncate max-w-xs mt-0.5">
                                   {item.notes}
                                 </div>
                               )}
@@ -632,36 +1019,41 @@ export default function WorkSection({
                         </td>
 
                         {/* Date */}
-                        <td className="py-3.5 px-3 text-xs text-slate-600 whitespace-nowrap">
-                          {item.date}
+                        <td className="py-3.5 px-3 text-xs text-t-secondary whitespace-nowrap">
+                          <div>{item.date}</div>
+                          {item.status === 'Submitted' && item.submittedDate && (
+                            <div className="mt-1 text-t10 font-semibold text-emerald-700">
+                              Submitted: {item.submittedDate}
+                            </div>
+                          )}
                         </td>
 
                         {/* Adda Number */}
-                        <td className="py-3.5 px-3 text-xs text-slate-700 whitespace-nowrap font-medium">
+                        <td className="py-3.5 px-3 text-xs text-t-primary whitespace-nowrap font-medium">
                           {item.addaNumber ? (
-                            <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-md font-bold text-[11px]">
+                            <span className="bg-amber-200 text-amber-900 px-2.5 py-0.5 rounded-full font-semibold text-t11">
                               {item.addaNumber}
                             </span>
                           ) : (
-                            <span className="text-slate-300">-</span>
+                            <span className="text-t-muted">-</span>
                           )}
                         </td>
 
                         {/* Number of Pieces + Progress */}
-                        <td className="py-3.5 px-3 text-right font-semibold text-slate-700">
+                        <td className="py-3.5 px-3 text-right font-semibold text-t-primary">
                           <div>{item.pieces?.toLocaleString('en-IN')} pcs</div>
                           {(() => {
                             const prog = getProgress(item);
                             if (!prog) return null;
                             return (
                               <div className="mt-1">
-                                <div className="flex items-center justify-end gap-1 text-[10px] font-medium text-violet-600 mb-0.5">
+                                <div className="flex items-center justify-end gap-1 text-t10 font-medium text-pop-dark mb-0.5">
                                   <TrendingUp className="w-2.5 h-2.5" />
                                   <span>{prog.pct}%</span>
                                 </div>
-                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden w-16 ml-auto">
+                                <div className="h-1.5 bg-field rounded-full overflow-hidden w-16 ml-auto">
                                   <div
-                                    className={`h-full rounded-full ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-violet-500'}`}
+                                    className={`h-full rounded-full ${prog.pct === 100 ? 'bg-emerald-500' : 'bg-pop'}`}
                                     style={{ width: `${prog.pct}%` }}
                                   />
                                 </div>
@@ -671,16 +1063,16 @@ export default function WorkSection({
                         </td>
 
                         {/* Cost / Price */}
-                        <td className="py-3.5 px-3 text-right text-slate-600">
+                        <td className="py-3.5 px-3 text-right text-t-secondary">
                           ₹{item.price?.toLocaleString('en-IN')}
                         </td>
 
                         {/* Total Price (Auto-Calculated) */}
-                        <td className="py-3.5 px-3 text-right font-bold text-accent">
+                        <td className="py-3.5 px-3 text-right font-bold text-t-primary">
                           ₹{(item.totalPrice || (item.pieces * item.price) || 0).toLocaleString('en-IN')}
                         </td>
 
-                        {/* Status with Blinking Dot for In Progress */}
+                        {/* Status chip (click to cycle) */}
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <div className="inline-block relative">
                             <button
@@ -700,43 +1092,28 @@ export default function WorkSection({
 
                         {/* Bill Settlement Badge */}
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          {!canOrderBeSettled(item) ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300" title="Price not decided yet. Cannot be settled.">
-                              <Clock className="w-3 h-3 text-amber-500" />
-                              <span>Not Decided</span>
-                            </span>
-                          ) : item.settled ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Settled</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              <Clock className="w-3 h-3" />
-                              <span>Unsettled</span>
-                            </span>
-                          )}
+                          <SettlementChip item={item} />
                         </td>
 
                         {/* Design Number */}
-                        <td className="py-3.5 px-3 text-xs text-slate-600 font-mono">
+                        <td className="py-3.5 px-3 text-xs text-t-secondary font-mono whitespace-nowrap">
                           {item.designNumber ? (
-                            <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-700 font-semibold">
+                            <span className="bg-field px-2.5 py-0.5 rounded-full text-t-primary font-semibold">
                               {item.designNumber}
                             </span>
                           ) : (
-                            <span className="text-slate-300">-</span>
+                            <span className="text-t-muted">-</span>
                           )}
                         </td>
 
                         {/* Comp. Design Number */}
-                        <td className="py-3.5 px-3 text-xs text-slate-600 font-mono">
+                        <td className="py-3.5 px-3 text-xs text-t-secondary font-mono whitespace-nowrap">
                           {item.compDesignNumber ? (
-                            <span className="bg-purple-50 text-purple-700 px-2 py-0.5 rounded font-semibold border border-purple-100">
+                            <span className="bg-blue-50 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold">
                               {item.compDesignNumber}
                             </span>
                           ) : (
-                            <span className="text-slate-300">-</span>
+                            <span className="text-t-muted">-</span>
                           )}
                         </td>
 
@@ -747,7 +1124,8 @@ export default function WorkSection({
                               <button
                                 onClick={() => onUpdateProgress(item)}
                                 title="Update Progress"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-50 transition-colors"
+                                aria-label="Update Progress"
+                                className={`${TILE} bg-field text-t-secondary hover:bg-accent hover:text-accent-text`}
                               >
                                 <TrendingUp className="w-4 h-4" />
                               </button>
@@ -756,7 +1134,8 @@ export default function WorkSection({
                               <button
                                 onClick={() => onRepeatWork(item)}
                                 title="Repeat Order"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                aria-label="Repeat Order"
+                                className={`${TILE} bg-field text-t-secondary hover:bg-accent hover:text-accent-text`}
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
@@ -764,17 +1143,17 @@ export default function WorkSection({
                             <button
                               type="button"
                               title="Share to WhatsApp"
+                              aria-label="Share to WhatsApp"
                               onClick={(e) => { e.stopPropagation(); setShareItem(item); }}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
+                              className={`${TILE} bg-emerald-50 text-emerald-600 hover:bg-emerald-100`}
                             >
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
-                                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-                              </svg>
+                              <WhatsAppGlyph />
                             </button>
                             <button
                               onClick={() => onEditWork(item)}
                               title="Edit / Update Work"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-accent hover:bg-accent-soft transition-colors"
+                              aria-label="Edit / Update Work"
+                              className={`${TILE} bg-accent text-accent-text`}
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
@@ -786,7 +1165,8 @@ export default function WorkSection({
                                   }
                                 }}
                                 title="Delete"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                aria-label="Delete"
+                                className={`${TILE} bg-rose-50 text-rose-600 hover:bg-rose-100`}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -802,28 +1182,33 @@ export default function WorkSection({
           </div>
 
           {/* Mobile Card View (Optimized for iPhone / touch screens) */}
-          <div className={`lg:hidden ${layout === 'compact' ? 'space-y-1' : layout === 'modern' ? 'space-y-4' : 'space-y-3'}`}>
+          <div className={`lg:hidden ${layout === 'compact' ? 'space-y-1.5' : layout === 'modern' ? 'space-y-4' : 'space-y-3'}`}>
             {filteredItems.length === 0 ? (
-              <div className="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">
-                <p className="font-semibold text-slate-700">No work orders found ({activeClientTab} - {settlementView})</p>
+              <div className="bg-app-surface rounded-2xl p-8 text-center text-t-muted">
+                <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                  <Package className="w-6 h-6" />
+                </div>
+                <p className="font-semibold text-t-primary">No work orders found ({activeClientTab} - {settlementView})</p>
                 <p className="text-xs mt-1">Click "Add Work" above to add an order</p>
               </div>
             ) : (
               filteredItems.map((item, cardIdx) => {
                 const isHighlighted = highlightId === String(item.id);
                 const isEvenCard = cardIdx % 2 !== 0;
-                const isNormal = !isHighlighted && !item.settled && item.status !== 'In Progress';
-                const altStyle = isNormal && isEvenCard
-                  ? { backgroundColor: 'var(--work-card-alt-bg)', borderColor: 'var(--work-card-alt-border)' }
-                  : undefined;
 
-                const isGlass = layout === 'glass';
                 const isCompact = layout === 'compact';
-                const isExecutive = layout === 'executive';
+                const cardPadding = isCompact ? 'p-3' : layout === 'modern' ? 'p-5' : 'p-4';
+                const thumbSize = isCompact ? 'w-10 h-10' : layout === 'modern' ? 'w-16 h-16' : layout === 'studio' ? 'w-14 h-14' : 'w-12 h-12';
 
-                const cardPadding = isCompact ? 'p-2.5' : layout === 'modern' ? 'p-5' : 'p-4';
-                const cardGlass = isGlass && !isHighlighted && !item.settled && item.status !== 'In Progress' ? 'ze-glass' : '';
-                const execBorderLeft = isExecutive ? '3px solid var(--accent)' : undefined;
+                // Alternating flat surfaces: white / warm tint (the highlighted card uses the warm tint)
+                const isTintCard = isHighlighted || (!item.settled && isEvenCard);
+                const cardBg = isHighlighted
+                  ? 'bg-pop-soft shadow-lg'
+                  : item.settled
+                    ? 'bg-app-surface opacity-80'
+                    : isTintCard ? 'bg-tint' : 'bg-app-surface';
+                // Chips and panels inside the card use the opposite tone so they stay visible
+                const innerBg = isTintCard ? 'bg-app-surface' : 'bg-tint';
 
                 return (
                 <div
@@ -832,27 +1217,16 @@ export default function WorkSection({
                   style={{
                     scrollMarginTop: 80,
                     borderRadius: 'var(--card-radius)',
-                    boxShadow: isHighlighted ? undefined : 'var(--card-shadow)',
-                    borderLeft: execBorderLeft,
-                    ...altStyle
                   }}
-                  className={`border transition-all duration-300 ${cardPadding} ze-layout-transition ${cardGlass} ${
-                    isHighlighted
-                      ? 'bg-app-surface border-accent ring-2 ring-accent/30 shadow-md shadow-accent/10'
-                      : item.settled
-                        ? 'bg-app-surface/60 border-app-border opacity-85'
-                        : item.status === 'In Progress'
-                          ? 'border-amber-300/80 bg-amber-50/20'
-                          : 'bg-app-surface border-app-border'
-                  }`}
+                  className={`transition-all duration-300 ${cardPadding} ze-layout-transition ${cardBg}`}
                 >
                   {/* Header: Client, Photo Thumbnail & Badges */}
-                  <div className={`flex items-start justify-between gap-2 ${isCompact ? 'mb-1' : 'mb-2'}`}>
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`flex items-start justify-between gap-2 ${isCompact ? 'mb-1.5' : 'mb-3'}`}>
+                    <div className="flex items-center gap-3 min-w-0">
                       <DesignThumbnail
                         src={item.imageUrl}
                         alt="Design"
-                        className={`${layout === 'compact' ? 'w-9 h-9' : layout === 'modern' ? 'w-14 h-14' : 'w-12 h-12'} rounded-xl border-2 border-accent-soft shadow-2xs active:scale-95 transition-transform`}
+                        className={`${thumbSize} rounded-xl active:scale-95 transition-transform`}
                         onClick={item.imageUrl
                           ? () => openPreview(item)
                           : onOpenDesignEdit
@@ -861,22 +1235,27 @@ export default function WorkSection({
                       />
                       <div className="min-w-0">
                         <div>
-                          <span className="text-black font-black text-sm tracking-wide block truncate">
+                          <span className="text-t-primary font-bold text-sm block truncate">
                             {item.clientName}
                           </span>
                         </div>
-                        <div className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <div className="text-xs text-t-muted flex items-center gap-1.5 mt-0.5 flex-wrap">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
                             <span>{item.date}</span>
                           </span>
+                          {item.status === 'Submitted' && item.submittedDate && (
+                            <span className="font-semibold text-emerald-700">
+                              Submitted: {item.submittedDate}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Right side: Status / Complete at top, and Settled / Unsettled / Not Decided right below it */}
                     <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <div 
+                      <div
                         onClick={() => {
                           const curIdx = STATUS_OPTIONS.indexOf(item.status);
                           const nextStatus = STATUS_OPTIONS[(curIdx + 1) % STATUS_OPTIONS.length];
@@ -888,38 +1267,23 @@ export default function WorkSection({
                         <StatusBadge status={item.status} size="sm" />
                       </div>
 
-                      {!canOrderBeSettled(item) ? (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 flex items-center gap-1" title="Price not decided yet. Cannot be settled.">
-                          <Clock className="w-3 h-3 text-amber-500" />
-                          <span>Not Decided</span>
-                        </span>
-                      ) : item.settled ? (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>Settled</span>
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          <span>Unsettled</span>
-                        </span>
-                      )}
+                      <SettlementChip item={item} />
                     </div>
                   </div>
 
                   {/* Stats Grid */}
-                  <div className={`grid grid-cols-3 gap-2 ${layout === 'compact' ? 'py-1.5 my-1' : 'py-2.5 my-2'} border-y border-slate-100 text-xs`}>
+                  <div className={`grid grid-cols-3 gap-2 rounded-xl px-3 ${isCompact ? 'py-1.5 my-1.5' : 'py-2.5 my-3'} text-xs ${innerBg}`}>
                     <div>
-                      <span className="text-t-muted block text-[10px] uppercase font-medium">Pieces</span>
-                      <span className="font-semibold text-t-secondary">{item.pieces} pcs</span>
+                      <span className="text-t-muted block text-t10 uppercase font-medium">Pieces</span>
+                      <span className="font-semibold text-t-primary">{item.pieces} pcs</span>
                     </div>
                     <div>
-                      <span className="text-t-muted block text-[10px] uppercase font-medium">Rate</span>
-                      <span className="font-medium text-t-secondary">₹{item.price}</span>
+                      <span className="text-t-muted block text-t10 uppercase font-medium">Rate</span>
+                      <span className="font-semibold text-t-primary">₹{item.price}</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-accent block text-[10px] uppercase font-semibold">Total Price</span>
-                      <span className="font-bold text-accent text-sm">
+                      <span className="text-pop-dark block text-t10 uppercase font-semibold">Total Price</span>
+                      <span className="font-bold text-t-primary text-base leading-tight">
                         ₹{(item.totalPrice || (item.pieces * item.price) || 0).toLocaleString('en-IN')}
                       </span>
                     </div>
@@ -927,34 +1291,34 @@ export default function WorkSection({
 
                   {/* Design Numbers, Adda Number & Notes */}
                   {(item.addaNumber || item.designNumber || item.compDesignNumber || item.notes) && (
-                    <div className="text-xs space-y-1 mb-3">
-                      <div className="flex items-center gap-2 flex-wrap">
+                    <div className="text-xs space-y-1.5 mb-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         {item.addaNumber && (
-                          <span className="bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] px-2 py-0.5 rounded">
+                          <span className={`${innerBg} text-pop-dark font-semibold text-t11 px-2.5 py-0.5 rounded-full`}>
                             Adda No: {item.addaNumber}
                           </span>
                         )}
                         {item.designNumber && (
-                          <span className="bg-slate-100 text-slate-700 font-mono text-[11px] px-2 py-0.5 rounded font-semibold">
+                          <span className={`${innerBg} text-t-primary font-mono text-t11 px-2.5 py-0.5 rounded-full font-semibold`}>
                             Design: {item.designNumber}
                           </span>
                         )}
                         {item.compDesignNumber && (
-                          <span className="bg-purple-50 text-purple-700 border border-purple-100 font-mono text-[11px] px-2 py-0.5 rounded font-semibold">
+                          <span className={`${innerBg} text-accent font-mono text-t11 px-2.5 py-0.5 rounded-full font-semibold`}>
                             Comp: {item.compDesignNumber}
                           </span>
                         )}
                       </div>
                       {item.notes && (
-                        <p className="text-slate-500 text-[11px] italic">
+                        <p className="text-t-secondary text-t11 italic">
                           "{item.notes}"
                         </p>
                       )}
                     </div>
                   )}
 
-                  {/* Mobile Actions: Checkbox (settlement mode) + Edit + Delete */}
-                  <div className={`flex items-center gap-2 ${layout === 'compact' ? 'pt-0.5' : 'pt-1'} border-t border-slate-100`}>
+                  {/* Mobile Actions: Checkbox (settlement mode) + action tiles */}
+                  <div className="flex items-center gap-2">
                     {/* Checkbox at bottom-left for settlement mode */}
                     {checkboxMode && !item.settled && canOrderBeSettled(item) && (
                       <WorkCheckbox
@@ -968,28 +1332,28 @@ export default function WorkSection({
                         <button
                           onClick={() => onRepeatWork(item)}
                           title="Repeat this order"
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 flex items-center gap-1 transition-colors"
+                          aria-label="Repeat this order"
+                          className={`${TILE_LG} ${innerBg} text-t-secondary`}
                         >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Repeat</span>
+                          <Copy className="w-4 h-4" />
                         </button>
                       )}
                       <button
                         type="button"
                         title="Share to WhatsApp"
+                        aria-label="Share to WhatsApp"
                         onClick={(e) => { e.stopPropagation(); setShareItem(item); }}
-                        className={`p-1.5 rounded-lg text-emerald-600 transition-colors ${layout === 'glass' ? 'hover:bg-white/10' : 'hover:bg-emerald-50'}`}
+                        className={`${TILE_LG} bg-emerald-50 text-emerald-600`}
                       >
-                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
-                          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-                        </svg>
+                        <WhatsAppGlyph />
                       </button>
                       <button
                         onClick={() => onEditWork(item)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-accent bg-accent-soft hover:bg-accent/10 flex items-center gap-1 transition-colors"
+                        title="Edit"
+                        aria-label="Edit"
+                        className={`${TILE_LG} bg-accent text-accent-text`}
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
+                        <Edit2 className="w-4 h-4" />
                       </button>
                       {deleteMode && (
                         <button
@@ -998,10 +1362,11 @@ export default function WorkSection({
                               onDeleteWork(item.id);
                             }
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1 transition-colors"
+                          title="Delete"
+                          aria-label="Delete"
+                          className={`${TILE_LG} bg-rose-50 text-rose-600`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Delete</span>
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -1015,117 +1380,133 @@ export default function WorkSection({
 
       {/* SubTab 2: Payments History Section */}
       {activeSubTab === 'payments' && (
-        <div className="bg-app-surface rounded-2xl p-4 sm:p-5 shadow-sm border border-app-border space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-t-primary flex items-center gap-2">
-                <span>{activeClientTab === 'All' ? 'All Client Payments' : `${activeClientTab} Payments`}</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium border border-emerald-200">
-                  {clientPayments.length} entries · ₹{totalReceivedAmount.toLocaleString('en-IN')}
-                </span>
-              </h2>
-              <p className="text-xs text-t-muted font-normal">
-                Payments received from {activeClientTab}
-              </p>
+        <div className="space-y-4">
+          <div className="bg-app-surface rounded-3xl p-4 space-y-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <Receipt className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-t-primary truncate">
+                  {activeClientTab === 'All' ? 'All Client Payments' : `${activeClientTab} Payments`}
+                </h2>
+                <p className="text-xs text-t-muted font-normal truncate">
+                  Payments received from {activeClientTab}
+                </p>
+              </div>
             </div>
 
-            <button
-              onClick={() => onOpenPaymentModal(activeClientTab)}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-sm transition-all flex items-center justify-center gap-1.5"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>+ Record Payment</span>
-            </button>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                {clientPayments.length} entries · ₹{totalReceivedAmount.toLocaleString('en-IN')}
+              </span>
+              <button
+                onClick={() => onOpenPaymentModal(activeClientTab)}
+                className="px-5 py-2.5 rounded-full text-xs font-semibold bg-accent text-accent-text active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>+ Record Payment</span>
+              </button>
+            </div>
           </div>
 
           {/* Payments Table / List */}
           {clientPayments.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 bg-slate-50/50 rounded-2xl border border-slate-200/60">
-              <Receipt className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-              <p className="font-semibold text-slate-600">No payment records found for {activeClientTab}</p>
+            <div className="py-12 text-center text-t-muted bg-app-surface rounded-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                <Receipt className="w-6 h-6" />
+              </div>
+              <p className="font-semibold text-t-primary">No payment records found for {activeClientTab}</p>
               <p className="text-xs mt-1">Click "+ Record Payment" to log money received</p>
             </div>
           ) : (
             <>
               {/* Desktop Table View */}
-              <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-app-bg border-b border-app-border text-[11px] font-medium text-t-muted uppercase tracking-wider">
-                    <tr>
-                      <th className="py-3 px-4">Client</th>
-                      <th className="py-3 px-3">Date</th>
-                      <th className="py-3 px-3 text-right">Amount Received</th>
-                      <th className="py-3 px-3">Payment Method</th>
-                      <th className="py-3 px-4">Notes / Reference</th>
-                      <th className="py-3 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-app-border">
-                    {clientPayments.map(pay => (
-                      <tr key={pay.id} className="hover:bg-app-bg/50 transition-colors">
-                        <td className="py-3 px-4 font-semibold text-t-primary">
-                          <span className="text-sm font-semibold text-t-primary">
-                            {pay.clientName}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-xs text-t-secondary whitespace-nowrap font-normal">
-                          {pay.date}
-                        </td>
-                        <td className="py-3 px-3 text-right font-bold text-emerald-700 text-base">
-                          ₹{(Number(pay.amount) || 0).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-3 px-3 text-xs text-t-secondary">
-                          <span className="bg-app-bg px-2.5 py-1 rounded-md font-medium text-t-secondary border border-app-border">
-                            {pay.paymentMode || 'Cash'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-t-muted">
-                          {pay.notes || '-'}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <button type="button" title="Edit Payment" className="p-1.5 rounded-lg text-accent hover:bg-accent-soft" onClick={() => onEditPayment(pay)}><Edit2 className="w-4 h-4" /></button>
-                          {deleteMode && (
-                            <button
-                              onClick={() => {
-                                if (window.confirm(`Delete payment of ₹${pay.amount} from ${pay.clientName}?`)) {
-                                  onDeletePayment(pay.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                              title="Delete Payment"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </td>
+              <div className="hidden sm:block bg-app-surface rounded-3xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-tint text-t11 font-semibold text-t-secondary uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4">Client</th>
+                        <th className="py-3 px-3">Date</th>
+                        <th className="py-3 px-3 text-right">Amount Received</th>
+                        <th className="py-3 px-3">Payment Method</th>
+                        <th className="py-3 px-4">Notes / Reference</th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {clientPayments.map((pay, payIdx) => (
+                        <tr key={pay.id} className={`transition-colors ${payIdx % 2 === 1 ? 'bg-tint' : 'bg-app-surface'}`}>
+                          <td className="py-3 px-4 font-semibold text-t-primary">
+                            <span className="text-sm font-semibold text-t-primary">
+                              {pay.clientName}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-xs text-t-secondary whitespace-nowrap font-normal">
+                            {pay.date}
+                          </td>
+                          <td className="py-3 px-3 text-right font-bold text-emerald-700 text-base">
+                            ₹{(Number(pay.amount) || 0).toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-3 px-3 text-xs text-t-secondary">
+                            <span className="bg-field px-2.5 py-1 rounded-full font-semibold text-t-secondary">
+                              {pay.paymentMode || 'Cash'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-t-muted">
+                            {pay.notes || '-'}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button type="button" title="Edit Payment" aria-label="Edit Payment" className={`${TILE} bg-accent text-accent-text`} onClick={() => onEditPayment(pay)}><Edit2 className="w-4 h-4" /></button>
+                              {deleteMode && (
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm(`Delete payment of ₹${pay.amount} from ${pay.clientName}?`)) {
+                                      onDeletePayment(pay.id);
+                                    }
+                                  }}
+                                  className={`${TILE} bg-rose-50 text-rose-600 hover:bg-rose-100`}
+                                  title="Delete Payment"
+                                  aria-label="Delete Payment"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Mobile View: Clean cards, Client name without bg, Payment mode in next row */}
-              <div className="sm:hidden space-y-2.5">
-                {clientPayments.map(pay => (
-                  <div key={pay.id} className="p-3.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3">
+              <div className="sm:hidden space-y-3">
+                {clientPayments.map((pay, payIdx) => {
+                  const tinted = payIdx % 2 === 1;
+                  return (
+                  <div key={pay.id} className={`p-4 rounded-2xl flex items-center justify-between gap-3 ${tinted ? 'bg-tint' : 'bg-app-surface'}`}>
                     <div className="min-w-0">
                       {/* Client Name - Clean text, NO background color */}
-                      <div className="text-sm font-black text-slate-900 tracking-tight">
+                      <div className="text-sm font-bold text-t-primary tracking-tight">
                         {pay.clientName}
                       </div>
 
                       {/* Next Row: Payment Mode + Date (never distorted) */}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="text-[11px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span className={`text-t11 font-semibold text-t-primary px-2.5 py-0.5 rounded-full ${tinted ? 'bg-app-surface' : 'bg-tint'}`}>
                           {pay.paymentMode || 'Cash'}
                         </span>
-                        <span className="text-[11px] text-slate-500 font-medium">
+                        <span className="text-t11 text-t-muted font-medium">
                           {pay.date}
                         </span>
                       </div>
 
                       {pay.notes && (
-                        <p className="text-[11px] text-slate-500 mt-1 truncate">
+                        <p className="text-t11 text-t-secondary mt-1 truncate">
                           {pay.notes}
                         </p>
                       )}
@@ -1133,11 +1514,11 @@ export default function WorkSection({
 
                     {/* Right side: Amount and actions */}
                     <div className="text-right shrink-0">
-                      <div className="text-base font-black text-emerald-700">
+                      <div className="text-base font-bold text-emerald-700">
                         ₹{(Number(pay.amount) || 0).toLocaleString('en-IN')}
                       </div>
-                      <div className="flex items-center justify-end gap-1 mt-1">
-                        <button type="button" title="Edit Payment" className="p-1 rounded-lg text-indigo-600 hover:bg-indigo-50" onClick={() => onEditPayment(pay)}>
+                      <div className="flex items-center justify-end gap-2 mt-2">
+                        <button type="button" title="Edit Payment" aria-label="Edit Payment" className={`${TILE_LG} bg-accent text-accent-text`} onClick={() => onEditPayment(pay)}>
                           <Edit2 className="w-4 h-4" />
                         </button>
                         {deleteMode && (
@@ -1147,8 +1528,9 @@ export default function WorkSection({
                                 onDeletePayment(pay.id);
                               }
                             }}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            className={`${TILE_LG} bg-rose-50 text-rose-600`}
                             title="Delete Payment"
+                            aria-label="Delete Payment"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1156,189 +1538,117 @@ export default function WorkSection({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
         </div>
       )}
 
-      {/* ─── Floating Settlement Summary Box (draggable, max 40vh, internal scroll) ── */}
+      {/* ─── Compact Settlement Bar (replaces the big floating panel) ── */}
       {checkboxMode && selectedIds.size > 0 && (
-        <div
-          className="fixed left-3 right-3 z-[100] sm:left-auto sm:right-4 sm:w-80"
-          style={{ top: panelY }}
-        >
-          {/* The white card — max-height 40vh, flex column so header/footer are fixed */}
-          <div
-            className="bg-app-surface rounded-2xl shadow-2xl border border-accent/30 flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
-            style={{ maxHeight: '40vh', overflow: 'hidden' }}
-          >
-            {/* ── Drag zone: pill handle + client header ── */}
-            <div
-              onPointerDown={handleDragStart}
-              onPointerMove={handleDragMove}
-              onPointerUp={handleDragEnd}
-              onPointerCancel={handleDragEnd}
-              style={{ touchAction: 'none', cursor: 'grab' }}
-              className="shrink-0 select-none"
+        <div className="fixed bottom-0 left-0 right-0 z-[100] px-3 pb-4 pt-2 safe-bottom animate-in slide-in-from-bottom duration-200 pointer-events-none">
+          <div className="pointer-events-auto bg-app-surface rounded-3xl shadow-lg flex items-center gap-2.5 px-3.5 py-3">
+            {/* Client avatar + name */}
+            <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-tint text-accent font-bold text-sm">
+              {activeSettleClient && clientPhotos[activeSettleClient]
+                ? <img src={clientPhotos[activeSettleClient]} alt="" className="w-full h-full object-cover" />
+                : activeSettleClient?.charAt(0) ?? '?'}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-t-primary leading-none truncate">{activeSettleClient}</p>
+              <p className="text-t10 text-t-muted mt-1">{selectedIds.size} work{selectedIds.size !== 1 ? 's' : ''}</p>
+            </div>
+            {/* Total */}
+            <p className="text-base font-bold text-t-primary shrink-0">₹{bulkTotal.toLocaleString('en-IN')}</p>
+            {/* Settle button */}
+            <button
+              type="button"
+              onClick={() => setShowReviewSheet(true)}
+              className="shrink-0 bg-pop text-white text-xs font-bold px-4 py-3 rounded-full active:scale-95 transition-all cursor-pointer"
             >
-              {/* Drag pill */}
-              <div className="flex justify-center pt-2 pb-1 bg-accent rounded-t-2xl">
-                <div className="w-8 h-1 bg-white/30 rounded-full" />
-              </div>
-
-              {/* Client header */}
-              <div className="px-4 py-2.5 bg-accent text-white flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full overflow-hidden bg-white/20 border-2 border-white/30 shrink-0 flex items-center justify-center text-xs font-bold">
-                  {activeSettleClient && clientPhotos[activeSettleClient]
-                    ? <img src={clientPhotos[activeSettleClient]} alt="" className="w-full h-full object-cover" />
-                    : <span>{activeSettleClient?.charAt(0) ?? '?'}</span>}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-semibold leading-none truncate">{activeSettleClient}</p>
-                  <p className="text-[10px] text-white/70 mt-0.5">{selectedIds.size} work{selectedIds.size !== 1 ? 's' : ''} selected</p>
-                </div>
-                {/* Close button stops pointer propagation so it doesn't start drag */}
-                <button
-                  onClick={() => onExitCheckboxMode?.()}
-                  onPointerDown={e => e.stopPropagation()}
-                  className="p-1.5 rounded-lg bg-white/20 hover:bg-white/35 transition-colors"
-                  title="Exit settlement mode"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* ── Scrollable selected-works list (only this section scrolls) ── */}
-            <div
-              ref={listRef}
-              className="flex-1 overflow-y-auto divide-y divide-slate-100 min-h-0"
-              style={{ WebkitOverflowScrolling: 'touch' }}
+              Settle →
+            </button>
+            {/* Exit */}
+            <button
+              type="button"
+              onClick={() => onExitCheckboxMode?.()}
+              className="shrink-0 w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+              title="Exit settlement mode"
+              aria-label="Exit settlement mode"
             >
-              {selectedItems.map((item, idx) => (
-                <div key={item.id} className="px-4 py-2.5 flex items-center gap-2.5">
-                  <span className="text-[10px] font-semibold text-accent w-5 shrink-0 text-center">#{idx + 1}</span>
-                  {item.imageUrl && (
-                    <img src={getThumbUrl(item.imageUrl)} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200" loading="lazy" />
-                  )}
-                  <div className="flex-1 min-w-0 text-xs">
-                    <p className="text-slate-500 text-[10px]">{item.pieces} pcs × ₹{item.price}</p>
-                    <p className="font-bold text-accent text-sm leading-none">₹{billedAmount(item).toLocaleString('en-IN')}</p>
-                  </div>
-                  <button
-                    onClick={() => toggleSelect(item)}
-                    onPointerDown={e => e.stopPropagation()}
-                    className="p-1 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-colors shrink-0"
-                    title="Remove from selection"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {/* ── Fixed footer: total + settle button ── */}
-            <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 shrink-0">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] text-slate-500 font-semibold">{selectedIds.size} works selected</span>
-                <span className="text-base font-bold text-accent">₹{bulkTotal.toLocaleString('en-IN')}</span>
-              </div>
-              <button
-                onClick={() => setShowBulkConfirm(true)}
-                onPointerDown={e => e.stopPropagation()}
-                className="w-full py-2.5 rounded-xl text-xs font-semibold text-white bg-accent hover:bg-accent-dark active:scale-95 transition-all shadow-sm"
-              >
-                Settle Selected Works
-              </button>
-            </div>
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* ─── Bulk Settle Confirmation Modal ──────────────────────────────── */}
-      {showBulkConfirm && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-          onClick={() => setShowBulkConfirm(false)}
-        >
-          <div
-            className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl border border-slate-100 animate-bounce-in"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Client identity */}
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 border-2 border-accent-soft">
-                {activeSettleClient && clientPhotos[activeSettleClient]
-                  ? <img src={clientPhotos[activeSettleClient]} alt="" className="w-full h-full object-cover" />
-                  : <div className="w-full h-full bg-accent-soft flex items-center justify-center text-accent font-bold text-lg">
-                      {activeSettleClient?.charAt(0) ?? '?'}
-                    </div>}
-              </div>
-              <div>
-                <h3 className="font-black text-slate-800 text-base">Confirm Settlement</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{activeSettleClient}</p>
-              </div>
+      {/* ─── Settlement Review Sheet ──────────────────────────────────── */}
+      <SettlementReviewSheet
+        isOpen={showReviewSheet}
+        onClose={() => setShowReviewSheet(false)}
+        clientName={activeSettleClient}
+        selectedItems={selectedItems}
+        clientPhotos={clientPhotos}
+        onWhatsApp={handleSendWhatsApp}
+        isSharing={isSharing}
+        summary={settlePreview && (
+          <div className="rounded-2xl bg-tint px-4 py-3 text-xs space-y-1.5">
+            {settlePreview.existingDue > 0 && (
+              <div className="flex justify-between"><span className="text-t-secondary">Existing Due</span><span className="font-semibold text-rose-600 tabular-nums">{inr(settlePreview.existingDue)}</span></div>
+            )}
+            {settlePreview.availableCredit > 0 && (
+              <div className="flex justify-between"><span className="text-t-secondary">Available Payment/Credit</span><span className="font-semibold text-emerald-700 tabular-nums">{inr(settlePreview.availableCredit)}</span></div>
+            )}
+            {settlePreview.creditApplied > 0 && (
+              <div className="flex justify-between"><span className="text-t-secondary">Amount Covered</span><span className="font-semibold text-t-primary tabular-nums">{inr(settlePreview.creditApplied)}</span></div>
+            )}
+            <div className="flex justify-between items-center bg-app-surface rounded-xl px-3 py-2">
+              <span className="font-semibold text-t-primary">New Payment Due</span>
+              <span className={`font-bold tabular-nums ${settlePreview.newDue > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{inr(settlePreview.newDue)}</span>
             </div>
-
-            {/* Summary */}
-            <div className="bg-accent-soft rounded-2xl p-4 mb-5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-t-secondary">Selected Works</span>
-                <span className="font-semibold text-t-primary">{selectedItems.length}</span>
-              </div>
-              <div className="flex items-center justify-between border-t border-accent/20 pt-2.5">
-                <span className="text-sm font-semibold text-t-secondary">Total Amount</span>
-                <span className="font-bold text-accent text-lg">₹{bulkTotal.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowBulkConfirm(false)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors border border-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={async () => {
-                  const items = [...selectedItems];
-                  setShowBulkConfirm(false);
-                  setSelectedIds(new Set());
-                  onExitCheckboxMode?.();
-                  await onBulkSettle?.(items);
-                }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-accent hover:bg-accent-dark active:scale-95 transition-all"
-              >
-                Confirm Settlement
-              </button>
-            </div>
+            {settlePreview.remainingAdvance > 0 && (
+              <div className="flex justify-between"><span className="text-t-secondary">Advance Left</span><span className="font-semibold text-emerald-700 tabular-nums">{inr(settlePreview.remainingAdvance)}</span></div>
+            )}
+            <p className="text-t10 leading-snug text-t-muted pt-0.5">{settlementExplanation(settlePreview)}</p>
           </div>
-        </div>
-      )}
+        )}
+        onConfirm={async (items) => {
+          if (settlingRef.current) return;
+          settlingRef.current = true;
+          try {
+            setShowReviewSheet(false);
+            setSelectedIds(new Set());
+            onExitCheckboxMode?.();
+            await onBulkSettle?.(items);
+          } finally {
+            settlingRef.current = false;
+          }
+        }}
+      />
 
       {/* Full-Screen Design Photo Lightbox (Slider + Pinch-to-Zoom) */}
       {previewImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/40 animate-in fade-in duration-200"
           onClick={() => { setPreviewImage(null); setImgPan({ s: 1, tx: 0, ty: 0 }); setSlideIdx(0); }}
         >
           <div
-            className="bg-slate-900 text-white rounded-3xl overflow-hidden shadow-2xl max-w-2xl w-full border border-slate-700/80 flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
+            className="bg-hero text-hero-text rounded-3xl overflow-hidden shadow-lg max-w-2xl w-full flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
             onClick={e => e.stopPropagation()}
           >
             {/* Lightbox Header */}
-            <div className="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-hero flex items-center justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 bg-accent/30 text-white/60 rounded-xl">
+                <div className="w-10 h-10 bg-white/10 text-pop rounded-xl flex items-center justify-center shrink-0">
                   <Camera className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-sm font-bold truncate text-white">
+                  <h4 className="text-sm font-bold truncate text-hero-text">
                     {previewImage.clientName} — Design Photo
                   </h4>
-                  <p className="text-[11px] text-slate-400 flex items-center gap-2 flex-wrap">
+                  <p className="text-t11 text-white/70 flex items-center gap-2 flex-wrap">
                     <span>Date: {previewImage.date}</span>
                     {previewImage.addaNumber && <span>• Adda #{previewImage.addaNumber}</span>}
                     {previewImage.designNumber && <span>• Design #{previewImage.designNumber}</span>}
@@ -1350,14 +1660,14 @@ export default function WorkSection({
               <div className="flex items-center gap-1 shrink-0">
                 {/* Slide counter badge */}
                 {previewImgs.length > 1 && (
-                  <span className="text-xs text-slate-300 bg-slate-700 px-2.5 py-1 rounded-full font-bold mr-1">
+                  <span className="text-xs text-hero-text bg-white/10 px-2.5 py-1 rounded-full font-bold mr-1">
                     {slideIdx + 1}/{previewImgs.length}
                   </span>
                 )}
                 <a
                   href={previewImgs[slideIdx] || '#'}
                   download={`design-${previewImage.clientName}-${previewImage.designNumber || (slideIdx + 1)}.jpg`}
-                  className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700 transition-colors"
+                  className="w-10 h-10 rounded-full bg-white/10 text-hero-text hover:bg-white/20 flex items-center justify-center transition-colors"
                   title="Download current image"
                 >
                   <Download className="w-4 h-4" />
@@ -1365,7 +1675,7 @@ export default function WorkSection({
                 <button
                   type="button"
                   onClick={() => { setPreviewImage(null); setImgPan({ s: 1, tx: 0, ty: 0 }); setSlideIdx(0); }}
-                  className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700 transition-colors"
+                  className="w-10 h-10 rounded-full bg-white/10 text-hero-text hover:bg-white/20 flex items-center justify-center transition-colors"
                   title="Close preview"
                 >
                   <X className="w-5 h-5" />
@@ -1376,7 +1686,7 @@ export default function WorkSection({
             {/* Image Slider Viewport — focal-point pinch-zoom + drag-to-pan + swipe-to-slide */}
             <div
               ref={viewportRef}
-              className="relative flex-1 flex items-center justify-center bg-slate-950/70 min-h-[280px] max-h-[65vh] overflow-hidden select-none"
+              className="relative flex-1 flex items-center justify-center bg-black/20 min-h-[280px] max-h-[65vh] overflow-hidden select-none"
               onTouchStart={(e) => {
                 if (e.touches.length === 2) {
                   const rect = viewportRef.current?.getBoundingClientRect();
@@ -1443,7 +1753,7 @@ export default function WorkSection({
               <img
                 src={previewImgs[slideIdx] || ''}
                 alt={`${previewImage.clientName} design ${slideIdx + 1}`}
-                className="max-h-[60vh] max-w-full object-contain rounded-2xl shadow-2xl border border-slate-800 touch-none"
+                className="max-h-[60vh] max-w-full object-contain rounded-2xl touch-none"
                 style={{
                   transform: `translate(${imgPan.tx}px, ${imgPan.ty}px) scale(${imgPan.s})`,
                   transformOrigin: 'center center',
@@ -1458,7 +1768,7 @@ export default function WorkSection({
                   type="button"
                   onClick={() => { setSlideIdx(i => Math.max(0, i - 1)); setImgPan({ s: 1, tx: 0, ty: 0 }); }}
                   disabled={slideIdx === 0}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 flex items-center justify-center text-white disabled:opacity-20 transition-all"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-app-surface text-accent shadow-lg flex items-center justify-center disabled:opacity-20 transition-all"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -1470,7 +1780,7 @@ export default function WorkSection({
                   type="button"
                   onClick={() => { setSlideIdx(i => Math.min(previewImgs.length - 1, i + 1)); setImgPan({ s: 1, tx: 0, ty: 0 }); }}
                   disabled={slideIdx === previewImgs.length - 1}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 flex items-center justify-center text-white disabled:opacity-20 transition-all"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-app-surface text-accent shadow-lg flex items-center justify-center disabled:opacity-20 transition-all"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -1484,7 +1794,7 @@ export default function WorkSection({
                       key={i}
                       type="button"
                       onClick={() => { setSlideIdx(i); setImgPan({ s: 1, tx: 0, ty: 0 }); }}
-                      className={`rounded-full transition-all ${i === slideIdx ? 'w-5 h-1.5 bg-white' : 'w-1.5 h-1.5 bg-white/35 hover:bg-white/60'}`}
+                      className={`rounded-full transition-all ${i === slideIdx ? 'w-5 h-1.5 bg-pop' : 'w-1.5 h-1.5 bg-white/35 hover:bg-white/60'}`}
                     />
                   ))}
                 </div>
@@ -1492,7 +1802,7 @@ export default function WorkSection({
 
               {/* Zoom level badge */}
               {imgPan.s > 1.1 && (
-                <div className="absolute top-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-full font-bold pointer-events-none">
+                <div className="absolute top-2 right-2 bg-hero text-hero-text text-t10 px-2.5 py-1 rounded-full font-bold pointer-events-none">
                   ×{imgPan.s.toFixed(1)}
                 </div>
               )}
@@ -1500,25 +1810,25 @@ export default function WorkSection({
               {/* Hint (only when multiple photos and not zoomed) */}
               {previewImgs.length > 1 && imgPan.s <= 1.05 && (
                 <div className="absolute bottom-6 left-0 right-0 text-center pointer-events-none">
-                  <span className="text-[10px] text-white/25">Pinch to zoom · Swipe to browse</span>
+                  <span className="text-t10 text-white/50">Pinch to zoom · Swipe to browse</span>
                 </div>
               )}
             </div>
 
             {/* Lightbox Footer Details */}
-            <div className="px-5 py-3 bg-slate-800/90 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="px-5 py-3.5 bg-hero flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-3 flex-wrap">
-                <span className="text-slate-300">
-                  <strong className="text-white">{previewImage.pieces}</strong> pcs
+                <span className="text-white/70">
+                  <strong className="text-hero-text">{previewImage.pieces}</strong> pcs
                 </span>
-                <span className="text-slate-500">•</span>
-                <span className="text-slate-300">
-                  ₹<strong className="text-white">{previewImage.price}</strong> / pc
+                <span className="text-white/40">•</span>
+                <span className="text-white/70">
+                  ₹<strong className="text-hero-text">{previewImage.price}</strong> / pc
                 </span>
               </div>
 
               {previewImage.notes && (
-                <p className="text-[11px] text-slate-300 italic w-full border-t border-slate-700/60 pt-2 mt-1">
+                <p className="text-t11 text-white/70 italic w-full pt-1">
                   "{previewImage.notes}"
                 </p>
               )}
@@ -1530,14 +1840,14 @@ export default function WorkSection({
       {/* Client Profile Photo Popup */}
       {previewClientPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 animate-in fade-in duration-200"
           onClick={() => setPreviewClientPhoto(null)}
         >
           <div className="relative max-w-sm w-full animate-in zoom-in-95 duration-150" onClick={e => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => setPreviewClientPhoto(null)}
-              className="absolute -top-3 -right-3 p-2 rounded-full bg-white text-slate-700 shadow-lg hover:bg-slate-100 transition-colors"
+              className="absolute -top-3 -right-3 w-10 h-10 flex items-center justify-center rounded-full bg-app-surface text-t-primary shadow-lg transition-colors"
               title="Close"
             >
               <X className="w-4 h-4" />
@@ -1545,7 +1855,7 @@ export default function WorkSection({
             <img
               src={previewClientPhoto}
               alt="Client profile"
-              className="w-full max-h-[75vh] object-contain rounded-3xl shadow-2xl border-4 border-white"
+              className="w-full max-h-[75vh] object-contain rounded-3xl shadow-lg"
             />
           </div>
         </div>

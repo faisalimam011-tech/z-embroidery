@@ -13,6 +13,21 @@ export const formatDateStr = (d) => {
 };
 
 /**
+ * Stamp the local calendar date when a work order first becomes Submitted.
+ * Later edits to an already-submitted order preserve its original date.
+ */
+export const resolveSubmittedDate = ({
+  status,
+  previousStatus,
+  previousSubmittedDate,
+  now = new Date()
+}) => {
+  if (status !== 'Submitted') return null;
+  if (previousStatus === 'Submitted' && previousSubmittedDate) return previousSubmittedDate;
+  return formatDateStr(now);
+};
+
+/**
  * Returns the exact 1st-to-last day range for a given month & year
  * @param {Date|string} refDate - Reference date (defaults to current date)
  */

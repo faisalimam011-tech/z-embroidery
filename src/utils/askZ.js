@@ -5,6 +5,7 @@
  */
 import { billedAmount } from './dataIntegrity.js';
 import { getMonthRangeFromParts } from './dateHelper.js';
+import { canOrderBeSettled, parseSettled } from './dataIntegrity.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Formatters
@@ -213,7 +214,9 @@ export function detectIntent(normalizedText, hasClient, hasWorker) {
   if (/\bstitch\b|\bstitches\b/.test(t)) return 'labour_stitches';
   if (/\bkharcha\b/.test(t) && hasWorker) return 'labour_kharcha';
   if (/\bexpense\b|\bexpenses\b|\bkharcha\b/.test(t)) return 'general_expense';
+  if (/\bsettle\b|\bsettled\b|\bunsettled\b|\bsettlement\b/.test(t)) return hasClient ? 'client_account' : 'settlement_summary';
   if (/\bdue\b|\baccount\b|\bbalance\b|\bpayment in\b|\badvance\b/.test(t) && hasClient) return 'client_account';
+  if (/\badvance\b/.test(t) && !hasClient) return 'settlement_summary';
   if (/\bpayment\b|\breceived\b|\bpaid\b/.test(t)) return 'payment_received';
   if (/\brunning\b|\bin progress\b/.test(t)) return 'running_orders';
   if (/\bcomplete\b|\bcompleted\b|\bsubmitted\b|\bdone\b/.test(t)) return 'completed_orders';
@@ -265,18 +268,42 @@ export function queryClientWork(workData, clientName, period) {
   };
 }
 
-// B. Client account (ALL-TIME balance — same as ClientLedgerPage)
+// Settled work = priced orders flagged settled (information only; it never changes Due).
+const settledAmount = (orders) => orders
+  .filter(w => parseSettled(w.settled) && canOrderBeSettled(w))
+  .reduce((sum, w) => sum + billedAmount(w), 0);
+
+// B. Client account (ALL-TIME): Due = Work − Received, same as the dashboard
 export function queryClientAccount(workData, paymentData, clientName) {
   const orders = workData.filter(w => w.clientName === clientName);
   const payments = paymentData.filter(p => p.clientName === clientName);
-  const billed = orders.reduce((s, w) => s + billedAmount(w), 0);
-  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-  const balance = billed - paid; // positive = due, negative = advance
-  const lastPayment = payments.sort((a, b) => b.date?.localeCompare(a.date || '') || 0)[0] || null;
   if (orders.length === 0 && payments.length === 0) {
     return { type: 'no_data', entity: clientName, period: null };
   }
-  return { type: 'client_account', clientName, billed, paid, balance, lastPayment };
+  const billed = orders.reduce((s, w) => s + billedAmount(w), 0);
+  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const balance = billed - paid; // positive = due, negative = advance
+  const settled = settledAmount(orders);
+  const lastPayment = [...payments].sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || null;
+  return {
+    type: 'client_account', clientName,
+    billed, paid, balance,
+    due: Math.max(0, balance), advance: Math.max(0, -balance),
+    settled, settleBalance: paid - settled,
+    lastPayment,
+  };
+}
+
+// B2. Overall settlement picture across all clients (information)
+export function queryOverallSettlement(workData, paymentData) {
+  const billed = workData.reduce((s, w) => s + billedAmount(w), 0);
+  const received = paymentData.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const settled = settledAmount(workData);
+  return {
+    type: 'settlement_summary',
+    totalWork: billed, settled, unsettled: billed - settled,
+    received, balance: billed - received,
+  };
 }
 
 // C. Payments received (filterable by period + optional client)
@@ -553,6 +580,10 @@ export function processQuestion(text, data, ctx = {}) {
 
     case 'pending_dues':
       result = queryPendingDues(workData, paymentData);
+      break;
+
+    case 'settlement_summary':
+      result = queryOverallSettlement(workData, paymentData);
       break;
 
     case 'top_client':

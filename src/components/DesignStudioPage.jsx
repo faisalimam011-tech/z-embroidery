@@ -1,229 +1,265 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Check, Eye, Layers2, LayoutDashboard, Rows3, Sparkles, SquareStack } from 'lucide-react';
+import { ChevronLeft, Check, Eye, Layers2, LayoutDashboard, Minus, Palette, Plus, RotateCcw, Rows3, Sparkles, SquareStack, Type } from 'lucide-react';
 
+// Each layout restyles the WHOLE app (corners, spacing, outlines, shadows, card colours, page tone, summary cards).
 const LAYOUTS = [
+  {
+    id: 'studio',
+    name: 'Flat Studio',
+    icon: Sparkles,
+    desc: 'Navy hero cards, warm cream cards and amber highlights',
+    miniDesc: 'Flat, calm, easy to scan',
+    traits: ['Round corners', 'Cream + white cards', 'Soft outlines'],
+    preview: StudioMini,
+  },
   {
     id: 'classic',
     name: 'Classic',
     icon: SquareStack,
-    desc: 'Original balanced Z. Embroidery experience',
+    desc: 'Crisp white cards with clear outlines on a light page',
     miniDesc: 'Familiar, reliable, balanced',
+    traits: ['Small corners', 'Clear outlines', 'Grey + white cards'],
     preview: ClassicMini,
   },
   {
     id: 'modern',
     name: 'Modern Cards',
     icon: Layers2,
-    desc: 'Spacious cards with a clean modern hierarchy',
+    desc: 'Very round, roomy cards that float on soft shadows',
     miniDesc: 'Rounded, airy, premium feel',
+    traits: ['Extra round', 'Roomy spacing', 'Floating shadows'],
     preview: ModernMini,
   },
   {
     id: 'executive',
     name: 'Executive Dashboard',
     icon: LayoutDashboard,
-    desc: 'Business-first dashboard with key totals upfront',
+    desc: 'Sharp corners and hairline borders on a cool business page',
     miniDesc: 'KPIs at a glance, structured',
+    traits: ['Sharp corners', 'Hairline borders', 'Cool background'],
     preview: ExecutiveMini,
   },
   {
     id: 'compact',
     name: 'Compact Pro',
     icon: Rows3,
-    desc: 'More information, less scrolling',
+    desc: 'Tight spacing and small corners for the most rows per screen',
     miniDesc: 'Dense, efficient, fast scanning',
+    traits: ['Tight spacing', 'Small corners', 'More rows'],
     preview: CompactMini,
-  },
-  {
-    id: 'glass',
-    name: 'Glass',
-    icon: Sparkles,
-    desc: 'Layered translucent surfaces with a premium feel',
-    miniDesc: 'Translucent, layered, premium',
-    preview: GlassMini,
   },
 ];
 
-/* ── Miniature layout previews ─────────────────────────────── */
+/* ── Miniature layout previews (88 x 140 phone mock, flat palette) ───────── */
+
+function MiniNav({ fab = false }) {
+  return (
+    <div className="absolute bottom-0 left-0 right-0 h-[18px] bg-app-surface rounded-t-lg flex items-center justify-around px-1.5 shrink-0">
+      <div className="w-2 h-2 rounded-[3px] bg-accent" />
+      <div className="w-2 h-2 rounded-[3px] bg-field" />
+      {fab ? (
+        <div className="w-[15px] h-[15px] -mt-2.5 rounded-full bg-pop flex items-center justify-center relative">
+          <div className="w-[7px] h-[1.5px] rounded-full bg-white" />
+          <div className="absolute w-[1.5px] h-[7px] rounded-full bg-white" />
+        </div>
+      ) : (
+        <div className="w-2 h-2 rounded-[3px] bg-field" />
+      )}
+      <div className="w-2 h-2 rounded-[3px] bg-field" />
+      <div className="w-2 h-2 rounded-[3px] bg-field" />
+    </div>
+  );
+}
+
+function StudioMini() {
+  return (
+    <div className="w-full h-full bg-app-bg relative overflow-hidden">
+      {/* Greeting */}
+      <div className="px-2 pt-2.5 flex items-start justify-between">
+        <div>
+          <div className="h-1.5 w-11 rounded-full bg-accent mb-[3px]" />
+          <div className="h-1.5 w-8 rounded-full bg-pop" />
+        </div>
+        <div className="w-2 h-2 rounded-full bg-pop" />
+      </div>
+      {/* Navy hero card with amber ring + pill */}
+      <div className="mx-1.5 mt-2 h-[34px] rounded-xl bg-hero flex items-center px-2 gap-1.5">
+        <div className="flex-1 min-w-0">
+          <div className="h-[3px] w-9 rounded-full bg-white/80 mb-[3px]" />
+          <div className="h-[3px] w-6 rounded-full bg-white/50 mb-1.5" />
+          <div className="h-2 w-8 rounded-full bg-pop" />
+        </div>
+        <svg viewBox="0 0 24 24" className="w-[22px] h-[22px] shrink-0 -rotate-90" fill="none" strokeWidth="3.5">
+          <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.22)" />
+          <circle cx="12" cy="12" r="9" className="text-pop" stroke="currentColor" strokeLinecap="round" strokeDasharray="45 57" />
+        </svg>
+      </div>
+      {/* Section title */}
+      <div className="px-2 mt-2.5">
+        <div className="h-[3px] w-12 rounded-full bg-accent" />
+      </div>
+      {/* Cream + white + navy cards */}
+      <div className="px-1.5 mt-1.5 grid grid-cols-2 gap-1">
+        <div className="h-[22px] rounded-lg bg-app-surface p-1">
+          <div className="h-[2px] w-5 rounded-full bg-blue-500 mb-[2px]" />
+          <div className="h-[2px] w-3 rounded-full bg-field" />
+        </div>
+        <div className="h-[34px] row-span-2 rounded-lg bg-tint p-1">
+          <div className="h-[2px] w-5 rounded-full bg-blue-500 mb-[2px]" />
+          <div className="h-[2px] w-3 rounded-full bg-amber-300 mb-1.5" />
+          <div className="h-3.5 rounded-md bg-amber-200" />
+        </div>
+        <div className="h-[22px] rounded-lg bg-tint p-1">
+          <div className="h-[2px] w-5 rounded-full bg-blue-500 mb-[2px]" />
+          <div className="h-[2px] w-3 rounded-full bg-amber-300" />
+        </div>
+      </div>
+      <MiniNav fab />
+    </div>
+  );
+}
 
 function ClassicMini() {
   return (
-    <div className="w-full h-full bg-slate-50 flex flex-col overflow-hidden">
+    <div className="w-full h-full bg-app-bg relative overflow-hidden">
       {/* Header */}
-      <div className="h-5 bg-white border-b border-slate-200 flex items-center px-1.5 gap-1 shrink-0">
-        <div className="w-2.5 h-2.5 rounded-md bg-blue-500 opacity-80" />
-        <div className="flex-1 h-1 rounded bg-slate-200" />
-        <div className="w-3 h-1.5 rounded bg-slate-300" />
+      <div className="h-5 bg-app-surface flex items-center px-1.5 gap-1">
+        <div className="w-2.5 h-2.5 rounded-md bg-accent" />
+        <div className="flex-1 h-1 rounded-full bg-field" />
+        <div className="w-3 h-1.5 rounded-full bg-field" />
       </div>
       {/* Summary strip */}
-      <div className="mx-1 mt-1 h-4 bg-white rounded-lg border border-slate-200 flex items-center px-1.5 gap-1.5 shrink-0">
-        <div className="w-7 h-1 rounded bg-emerald-400" />
-        <div className="text-[3px] text-slate-300">|</div>
-        <div className="w-5 h-1 rounded bg-rose-400" />
+      <div className="mx-1 mt-1 h-4 bg-app-surface rounded-lg flex items-center px-1.5 gap-1.5">
+        <div className="w-7 h-1 rounded-full bg-emerald-400" />
+        <div className="w-5 h-1 rounded-full bg-rose-400" />
         <div className="flex-1" />
-        <div className="w-5 h-1.5 rounded bg-blue-200" />
+        <div className="w-5 h-1.5 rounded-full bg-tint" />
       </div>
       {/* Cards */}
       {[1, 2, 3].map(i => (
-        <div key={i} className="mx-1 mt-1 h-7 bg-white rounded-2xl border border-slate-200 flex items-center px-1.5 gap-1.5 shrink-0">
-          <div className="w-3.5 h-3.5 rounded-lg bg-slate-100 shrink-0" />
+        <div key={i} className="mx-1 mt-1 h-7 bg-app-surface rounded-xl flex items-center px-1.5 gap-1.5">
+          <div className="w-3.5 h-3.5 rounded-lg bg-tint shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="h-1.5 w-9 rounded bg-slate-800 mb-0.5" />
-            <div className="h-1 w-6 rounded bg-slate-300" />
+            <div className="h-1.5 w-9 rounded-full bg-accent mb-0.5" />
+            <div className="h-1 w-6 rounded-full bg-field" />
           </div>
-          <div className="h-2 w-5 rounded bg-blue-500/50" />
+          <div className="h-2 w-5 rounded-full bg-amber-300" />
         </div>
       ))}
+      <MiniNav />
     </div>
   );
 }
 
 function ModernMini() {
   return (
-    <div className="w-full h-full bg-slate-50 flex flex-col overflow-hidden">
+    <div className="w-full h-full bg-app-bg relative overflow-hidden">
       {/* Header */}
-      <div className="h-5 bg-white border-b border-slate-200 flex items-center px-1.5 gap-1 shrink-0">
-        <div className="w-2.5 h-2.5 rounded-xl bg-blue-500 opacity-80" />
-        <div className="flex-1 h-1 rounded-full bg-slate-200" />
-        <div className="w-3 h-1.5 rounded-full bg-slate-300" />
+      <div className="h-5 bg-app-surface flex items-center px-1.5 gap-1">
+        <div className="w-2.5 h-2.5 rounded-full bg-accent" />
+        <div className="flex-1 h-1 rounded-full bg-field" />
+        <div className="w-3 h-1.5 rounded-full bg-field" />
       </div>
       {/* Metric pills */}
-      <div className="mx-1 mt-1 flex gap-1 shrink-0">
-        <div className="flex-1 h-4 bg-white rounded-xl border border-slate-200 flex items-center justify-center">
-          <div className="h-1.5 w-6 rounded-full bg-blue-400" />
+      <div className="mx-1 mt-1 flex gap-1">
+        <div className="flex-1 h-4 bg-app-surface rounded-xl flex items-center justify-center">
+          <div className="h-1.5 w-6 rounded-full bg-blue-500" />
         </div>
-        <div className="flex-1 h-4 bg-white rounded-xl border border-emerald-200 flex items-center justify-center">
+        <div className="flex-1 h-4 bg-emerald-50 rounded-xl flex items-center justify-center">
           <div className="h-1.5 w-5 rounded-full bg-emerald-400" />
         </div>
-        <div className="flex-1 h-4 bg-white rounded-xl border border-rose-200 flex items-center justify-center">
+        <div className="flex-1 h-4 bg-rose-50 rounded-xl flex items-center justify-center">
           <div className="h-1.5 w-4 rounded-full bg-rose-400" />
         </div>
       </div>
       {/* Spacious rounded cards */}
       {[1, 2].map(i => (
-        <div key={i} className="mx-1 mt-1.5 bg-white rounded-[14px] border border-slate-200 shadow-sm p-1.5 shrink-0">
+        <div key={i} className={`mx-1 mt-1.5 rounded-2xl p-1.5 ${i === 1 ? 'bg-app-surface' : 'bg-tint'}`}>
           <div className="flex items-start gap-1.5">
-            <div className="w-5 h-5 rounded-xl bg-slate-100 shrink-0" />
+            <div className="w-5 h-5 rounded-xl bg-field shrink-0" />
             <div className="flex-1">
-              <div className="h-1.5 w-10 rounded-full bg-slate-700 mb-1" />
-              <div className="h-1 w-7 rounded-full bg-slate-300" />
+              <div className="h-1.5 w-10 rounded-full bg-accent mb-1" />
+              <div className="h-1 w-7 rounded-full bg-field" />
             </div>
-            <div className="h-2 w-5 rounded-full bg-blue-400/60" />
+            <div className="h-2 w-5 rounded-full bg-amber-400" />
           </div>
-          <div className="mt-1.5 pt-1 border-t border-slate-100 flex gap-1">
-            <div className="flex-1 h-1 rounded-full bg-slate-100" />
-            <div className="flex-1 h-1 rounded-full bg-slate-100" />
-            <div className="flex-1 h-1 rounded-full bg-blue-200" />
+          <div className="mt-1.5 flex gap-1">
+            <div className="flex-1 h-1 rounded-full bg-field" />
+            <div className="flex-1 h-1 rounded-full bg-field" />
+            <div className="flex-1 h-1 rounded-full bg-amber-300" />
           </div>
         </div>
       ))}
+      <MiniNav />
     </div>
   );
 }
 
 function ExecutiveMini() {
   return (
-    <div className="w-full h-full bg-slate-50 flex flex-col overflow-hidden">
+    <div className="w-full h-full bg-app-bg relative overflow-hidden">
       {/* Header */}
-      <div className="h-5 bg-white border-b border-slate-200 flex items-center px-1.5 gap-1 shrink-0">
-        <div className="w-2.5 h-2.5 rounded-md bg-blue-600 opacity-80" />
-        <div className="flex-1 h-1 rounded bg-slate-200" />
+      <div className="h-5 bg-app-surface flex items-center px-1.5 gap-1">
+        <div className="w-2.5 h-2.5 rounded-md bg-accent" />
+        <div className="flex-1 h-1 rounded-full bg-field" />
       </div>
       {/* Hero KPI card */}
-      <div className="mx-1 mt-1 bg-white rounded-lg border border-slate-200 p-1.5 shrink-0">
-        <div className="h-1 w-14 rounded bg-slate-400 mb-1" />
-        <div className="h-3 w-12 rounded bg-slate-800 mb-1" />
+      <div className="mx-1 mt-1 bg-hero rounded-xl p-1.5">
+        <div className="h-1 w-14 rounded-full bg-white/50 mb-1" />
+        <div className="h-3 w-12 rounded-md bg-white mb-1" />
         <div className="flex gap-2">
           <div>
-            <div className="h-1 w-5 rounded bg-emerald-300 mb-0.5" />
-            <div className="h-1.5 w-6 rounded bg-emerald-600" />
+            <div className="h-1 w-5 rounded-full bg-white/40 mb-0.5" />
+            <div className="h-1.5 w-6 rounded-full bg-emerald-300" />
           </div>
           <div>
-            <div className="h-1 w-4 rounded bg-rose-300 mb-0.5" />
-            <div className="h-1.5 w-5 rounded bg-rose-500" />
+            <div className="h-1 w-4 rounded-full bg-white/40 mb-0.5" />
+            <div className="h-1.5 w-5 rounded-full bg-pop" />
           </div>
         </div>
       </div>
       {/* Structured order rows */}
       {[1, 2, 3].map(i => (
-        <div key={i} className="mx-1 mt-1 h-5 bg-white rounded-md border-l-2 border-blue-500 border-y border-r border-slate-200 flex items-center px-1.5 gap-1.5 shrink-0">
-          <div className="w-2.5 h-2.5 rounded bg-slate-100 shrink-0" />
+        <div key={i} className="mx-1 mt-1 h-5 bg-app-surface rounded-lg flex items-center px-1.5 gap-1.5">
+          <div className="w-2.5 h-2.5 rounded bg-tint shrink-0" />
           <div className="flex-1">
-            <div className="h-1 w-8 rounded bg-slate-700" />
+            <div className="h-1 w-8 rounded-full bg-accent" />
           </div>
-          <div className="h-1.5 w-4 rounded bg-blue-400/60" />
+          <div className="h-1.5 w-4 rounded-full bg-amber-300" />
         </div>
       ))}
+      <MiniNav />
     </div>
   );
 }
 
 function CompactMini() {
   return (
-    <div className="w-full h-full bg-slate-50 flex flex-col overflow-hidden">
+    <div className="w-full h-full bg-app-bg relative overflow-hidden">
       {/* Compact header */}
-      <div className="h-4 bg-white border-b border-slate-200 flex items-center px-1 gap-0.5 shrink-0">
-        <div className="w-2 h-2 rounded bg-blue-500 opacity-80" />
-        <div className="flex-1 h-1 rounded bg-slate-200" />
-        <div className="w-2.5 h-1 rounded bg-slate-300" />
+      <div className="h-4 bg-app-surface flex items-center px-1 gap-0.5">
+        <div className="w-2 h-2 rounded bg-accent" />
+        <div className="flex-1 h-1 rounded-full bg-field" />
+        <div className="w-2.5 h-1 rounded-full bg-field" />
       </div>
       {/* Ultra-compact summary */}
-      <div className="mx-1 mt-0.5 h-2.5 bg-white rounded border border-slate-200 flex items-center px-1 gap-1 shrink-0">
-        <div className="w-5 h-0.5 rounded bg-emerald-400" />
-        <div className="w-4 h-0.5 rounded bg-rose-400" />
+      <div className="mx-1 mt-0.5 h-2.5 bg-app-surface rounded flex items-center px-1 gap-1">
+        <div className="w-5 h-0.5 rounded-full bg-emerald-400" />
+        <div className="w-4 h-0.5 rounded-full bg-rose-400" />
         <div className="flex-1" />
-        <div className="w-3 h-0.5 rounded bg-blue-300" />
+        <div className="w-3 h-0.5 rounded-full bg-pop" />
       </div>
       {/* Dense cards — more rows visible */}
       {[1, 2, 3, 4, 5].map(i => (
-        <div key={i} className="mx-1 mt-0.5 h-4 bg-white rounded border border-slate-200 flex items-center px-1 gap-1 shrink-0">
-          <div className="w-2.5 h-2.5 rounded-sm bg-slate-100 shrink-0" />
+        <div key={i} className={`mx-1 mt-0.5 h-4 rounded flex items-center px-1 gap-1 ${i % 2 ? 'bg-app-surface' : 'bg-tint'}`}>
+          <div className="w-2.5 h-2.5 rounded-sm bg-field shrink-0" />
           <div className="flex-1">
-            <div className="h-1 w-7 rounded bg-slate-600" />
+            <div className="h-1 w-7 rounded-full bg-blue-500" />
           </div>
-          <div className="h-1 w-4 rounded bg-blue-400/50" />
+          <div className="h-1 w-4 rounded-full bg-amber-300" />
         </div>
       ))}
-    </div>
-  );
-}
-
-function GlassMini() {
-  return (
-    <div className="w-full h-full overflow-hidden relative"
-      style={{ background: 'linear-gradient(135deg, #e0e8ff 0%, #f0e8ff 50%, #e8f4ff 100%)' }}>
-      {/* Glass header */}
-      <div className="h-5 border-b flex items-center px-1.5 gap-1 shrink-0"
-        style={{ background: 'rgba(255,255,255,0.65)', borderColor: 'rgba(255,255,255,0.4)', backdropFilter: 'blur(6px)' }}>
-        <div className="w-2.5 h-2.5 rounded-xl bg-blue-500 opacity-70" />
-        <div className="flex-1 h-1 rounded-full" style={{ background: 'rgba(100,100,180,0.2)' }} />
-        <div className="w-3 h-1.5 rounded-full" style={{ background: 'rgba(100,100,180,0.2)' }} />
-      </div>
-      {/* Glass summary */}
-      <div className="mx-1 mt-1 h-4 rounded-xl border flex items-center px-1.5 gap-1.5 shrink-0"
-        style={{ background: 'rgba(255,255,255,0.55)', borderColor: 'rgba(255,255,255,0.5)' }}>
-        <div className="w-6 h-1 rounded-full" style={{ background: 'rgba(16,185,129,0.6)' }} />
-        <div className="w-4 h-1 rounded-full" style={{ background: 'rgba(239,68,68,0.5)' }} />
-      </div>
-      {/* Glass cards */}
-      {[1, 2, 3].map(i => (
-        <div key={i} className="mx-1 mt-1.5 h-7 rounded-2xl border flex items-center px-1.5 gap-1.5 shrink-0"
-          style={{ background: 'rgba(255,255,255,0.52)', borderColor: 'rgba(255,255,255,0.55)', boxShadow: '0 4px 12px rgba(100,100,200,0.08)' }}>
-          <div className="w-3.5 h-3.5 rounded-xl shrink-0" style={{ background: 'rgba(200,200,230,0.6)' }} />
-          <div className="flex-1">
-            <div className="h-1.5 w-9 rounded-full mb-0.5" style={{ background: 'rgba(30,30,80,0.6)' }} />
-            <div className="h-1 w-5 rounded-full" style={{ background: 'rgba(100,100,150,0.3)' }} />
-          </div>
-          <div className="h-2 w-5 rounded-full" style={{ background: 'rgba(100,130,220,0.5)' }} />
-        </div>
-      ))}
-      {/* Glass bottom nav */}
-      <div className="absolute bottom-0 left-0 right-0 h-5 border-t flex items-center justify-around px-1"
-        style={{ background: 'rgba(255,255,255,0.6)', borderColor: 'rgba(255,255,255,0.45)', backdropFilter: 'blur(6px)' }}>
-        {[1,2,3].map(i => (
-          <div key={i} className="w-3.5 h-3.5 rounded-lg" style={{ background: i===2 ? 'rgba(100,130,220,0.7)' : 'rgba(180,180,220,0.3)' }} />
-        ))}
-      </div>
+      <MiniNav />
     </div>
   );
 }
@@ -236,6 +272,9 @@ export default function DesignStudioPage({
   onApply,
   onPreview,
   onBack,
+  fontScale = 1,
+  onFontScaleChange,
+  onFontScaleReset,
 }) {
   const [confirmLayout, setConfirmLayout] = useState(null);
   const activePreview = previewLayout || currentLayout;
@@ -251,42 +290,86 @@ export default function DesignStudioPage({
   };
 
   const handleResetToClassic = () => {
-    setConfirmLayout({ id: 'classic', name: 'Classic', isReset: true });
+    setConfirmLayout({ id: 'studio', name: 'Flat Studio', isReset: true });
   };
+
+  const currentMeta = LAYOUTS.find(l => l.id === currentLayout) || LAYOUTS[0];
+  const CurrentIcon = currentMeta.icon;
 
   return (
     <div className="min-h-screen bg-app-bg flex flex-col">
       {/* Page header */}
-      <div className="bg-app-surface border-b border-app-border sticky top-0 z-10"
+      <div className="bg-app-bg sticky top-0 z-10"
         style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 8px)' }}>
-        <div className="flex items-center gap-3 px-4 h-14">
+        <div className="flex items-center gap-3 px-4 h-16">
           <button onClick={onBack}
-            className="w-9 h-9 rounded-xl bg-app-bg border border-app-border flex items-center justify-center text-t-secondary hover:bg-app-border active:scale-95 transition-all">
+            className="w-10 h-10 rounded-full bg-app-surface flex items-center justify-center text-accent active:scale-95 transition-all">
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-[15px] font-bold text-t-primary leading-tight">Design Studio</h1>
-            <p className="text-[11px] text-t-muted">Choose your workspace style</p>
+            <h1 className="text-lg font-bold text-t-primary leading-tight">Design Studio</h1>
+            <p className="text-xs text-t-muted">Choose your workspace style</p>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 px-4 py-4 pb-28 space-y-4">
-        {/* Current design badge */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold text-t-muted uppercase tracking-wider">Current Design</span>
-            <span className="px-2.5 py-1 rounded-full bg-accent text-white text-[11px] font-semibold">
-              {LAYOUTS.find(l => l.id === currentLayout)?.name || 'Classic'}
-            </span>
+      <div className="flex-1 px-4 pt-1 pb-28 space-y-5">
+        {/* Current design hero */}
+        <div className="bg-hero text-hero-text rounded-3xl p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-white/10 text-pop flex items-center justify-center shrink-0">
+              <CurrentIcon className="w-6 h-6" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-t11 font-semibold text-white/70 uppercase tracking-wider">Current Design</p>
+              <p className="text-lg font-bold leading-tight truncate">
+                {LAYOUTS.find(l => l.id === currentLayout)?.name || 'Flat Studio'}
+              </p>
+            </div>
           </div>
-          {currentLayout !== 'classic' && (
+          {currentLayout !== 'studio' && (
             <button onClick={handleResetToClassic}
-              className="text-[11px] font-medium text-t-muted hover:text-t-secondary transition-colors px-2 py-1 rounded-lg hover:bg-app-surface">
-              Reset to Classic
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-pop text-white text-sm font-semibold active:scale-95 transition-all">
+              <RotateCcw className="w-4 h-4" />
+              Reset to Flat Studio
             </button>
           )}
         </div>
+
+        {/* Text size — scales every piece of text in the app */}
+        {onFontScaleChange && (
+          <div className="bg-app-surface rounded-3xl p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <Type className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-t-primary leading-tight">Text Size</p>
+                <p className="text-xs text-t-muted mt-0.5">Makes all text in the app larger or smaller</p>
+              </div>
+              {fontScale !== 1 && onFontScaleReset && (
+                <button type="button" onClick={onFontScaleReset}
+                  className="px-3 py-1.5 rounded-full bg-field text-xs font-semibold text-t-primary active:scale-95 transition-all">
+                  Reset
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-3 bg-field rounded-2xl p-2">
+              <button type="button" onClick={() => onFontScaleChange(-1)} aria-label="Decrease text size"
+                className="w-12 h-12 rounded-full bg-app-surface text-accent flex items-center justify-center active:scale-90 transition-transform">
+                <Minus className="w-5 h-5" strokeWidth={2.5} />
+              </button>
+              <div className="flex-1 text-center">
+                <p className="text-lg font-bold text-t-primary leading-tight">Aa · {Math.round(fontScale * 100)}%</p>
+                <p className="text-xs text-t-muted">Sample text at this size</p>
+              </div>
+              <button type="button" onClick={() => onFontScaleChange(1)} aria-label="Increase text size"
+                className="w-12 h-12 rounded-full bg-accent text-accent-text flex items-center justify-center active:scale-90 transition-transform">
+                <Plus className="w-5 h-5" strokeWidth={2.5} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Layout cards */}
         <div className="space-y-3">
@@ -298,61 +381,59 @@ export default function DesignStudioPage({
 
             return (
               <div key={layout.id}
-                className={`rounded-2xl border overflow-hidden transition-all ${
-                  isSelected
-                    ? 'border-accent bg-accent-soft/30 shadow-md shadow-accent/10'
-                    : 'border-app-border bg-app-surface hover:border-accent/40'
+                className={`rounded-3xl overflow-hidden transition-colors ${
+                  isSelected ? 'bg-tint' : 'bg-app-surface'
                 }`}>
-                <div className="flex gap-3 p-3">
+                <div className="flex gap-4 p-4">
                   {/* Miniature preview */}
-                  <div className="w-[88px] h-[140px] rounded-xl overflow-hidden border border-app-border bg-slate-50 shrink-0">
+                  <div className="w-[88px] h-[140px] rounded-2xl overflow-hidden bg-app-bg shrink-0">
                     <PreviewComponent />
                   </div>
 
                   {/* Info + actions */}
                   <div className="flex-1 flex flex-col justify-between min-w-0">
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <div className="w-6 h-6 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                          <Icon className="w-3.5 h-3.5 text-accent" />
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isSelected ? 'bg-hero text-pop' : 'bg-tint text-accent'
+                        }`}>
+                          <Icon className="w-[18px] h-[18px]" />
                         </div>
-                        <span className="text-[13px] font-bold text-t-primary leading-tight">{layout.name}</span>
-                        {isSelected && (
-                          <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-accent shrink-0">
-                            <Check className="w-3 h-3" />
-                            Selected
-                          </span>
-                        )}
+                        <span className="text-sm font-bold text-t-primary leading-tight">{layout.name}</span>
                       </div>
-                      <p className="text-[11px] text-t-secondary leading-snug mb-0.5">{layout.desc}</p>
-                      <p className="text-[10px] text-t-muted italic">{layout.miniDesc}</p>
+                      <p className="text-xs text-t-secondary leading-snug mb-1.5">{layout.desc}</p>
+                      <div className="flex flex-wrap gap-1">
+                        {layout.traits.map(trait => (
+                          <span key={trait} className="px-2 py-0.5 rounded-full bg-field text-t11 font-semibold text-t-secondary">{trait}</span>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Buttons */}
-                    <div className="flex gap-2 mt-2.5">
+                    <div className="flex gap-2 mt-3">
                       {!isSelected && (
                         <button
                           onClick={() => handlePreview(layout.id)}
-                          className={`flex-1 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all active:scale-95 ${
+                          className={`flex-1 min-h-[40px] px-2 rounded-full text-xs font-semibold flex items-center justify-center gap-1 transition-all active:scale-95 ${
                             isPreviewing
-                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                              : 'bg-app-bg border border-app-border text-t-secondary hover:bg-app-border'
+                              ? 'bg-pop-soft text-pop-dark'
+                              : 'bg-field text-t-primary'
                           }`}>
-                          <Eye className="w-3 h-3" />
+                          <Eye className="w-3.5 h-3.5" />
                           {isPreviewing ? 'Previewing' : 'Preview'}
                         </button>
                       )}
                       {!isSelected && (
                         <button
                           onClick={() => setConfirmLayout(layout)}
-                          className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold bg-accent text-white flex items-center justify-center gap-1 transition-all active:scale-95 hover:opacity-90">
-                          <Check className="w-3 h-3" />
+                          className="flex-1 min-h-[40px] px-2 rounded-full text-xs font-semibold bg-accent text-accent-text flex items-center justify-center gap-1 transition-all active:scale-95">
+                          <Check className="w-3.5 h-3.5" />
                           Apply
                         </button>
                       )}
                       {isSelected && (
-                        <div className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold bg-accent-soft text-accent border border-accent/30 flex items-center justify-center gap-1">
-                          <Check className="w-3 h-3" />
+                        <div className="flex-1 min-h-[40px] px-2 rounded-full text-xs font-semibold bg-app-surface text-accent flex items-center justify-center gap-1">
+                          <Check className="w-3.5 h-3.5" />
                           Active Design
                         </div>
                       )}
@@ -365,9 +446,12 @@ export default function DesignStudioPage({
         </div>
 
         {/* Theme independence note */}
-        <div className="mt-2 p-3 rounded-xl bg-app-surface border border-app-border">
-          <p className="text-[11px] text-t-muted leading-relaxed">
-            <span className="font-semibold text-t-secondary">Design Studio is independent of your theme.</span>
+        <div className="p-4 rounded-2xl bg-tint flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-app-surface text-accent flex items-center justify-center shrink-0">
+            <Palette className="w-5 h-5" />
+          </div>
+          <p className="text-xs text-t-secondary leading-relaxed pt-0.5">
+            <span className="font-semibold text-t-primary">Design Studio is independent of your theme.</span>
             {' '}Mix any layout with any color theme — your data, payments, and labour records are never affected.
           </p>
         </div>
@@ -378,27 +462,32 @@ export default function DesignStudioPage({
         <div className="fixed inset-0 z-50 flex items-end"
           onClick={(e) => { if (e.target === e.currentTarget) setConfirmLayout(null); }}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setConfirmLayout(null)} />
-          <div className="relative w-full bg-app-surface rounded-t-3xl border-t border-app-border px-5 pt-5 pb-8 animate-slide-up"
+          <div className="relative w-full bg-app-surface rounded-t-3xl shadow-lg px-5 pt-3 pb-8 animate-slide-up"
             style={{ paddingBottom: 'max(2rem, env(safe-area-inset-bottom, 2rem))' }}>
-            <div className="w-10 h-1 rounded-full bg-app-border mx-auto mb-5" />
-            <h3 className="text-[16px] font-bold text-t-primary mb-1">
-              {confirmLayout.isReset ? 'Reset to Classic?' : `Apply ${confirmLayout.name}?`}
-            </h3>
-            <p className="text-[12px] text-t-secondary mb-5 leading-relaxed">
+            <div className="w-10 h-1 rounded-full bg-field mx-auto mb-5" />
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                {confirmLayout.isReset ? <RotateCcw className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+              </div>
+              <h3 className="text-base font-bold text-t-primary">
+                {confirmLayout.isReset ? 'Reset to Flat Studio?' : `Apply ${confirmLayout.name}?`}
+              </h3>
+            </div>
+            <p className="text-sm text-t-secondary mb-5 leading-relaxed">
               {confirmLayout.isReset
-                ? 'Layout will be restored to the original Classic design. Your theme and business data will not be affected.'
+                ? 'Layout will be restored to the default Flat Studio design. Your theme and business data will not be affected.'
                 : `This changes the layout of Z. Embroidery to ${confirmLayout.name}. Your business data and current theme will not be affected.`}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setConfirmLayout(null)}
-                className="flex-1 py-3 rounded-2xl bg-app-bg border border-app-border text-t-secondary text-[13px] font-semibold active:scale-95 transition-all">
+                className="flex-1 py-3 rounded-full bg-field text-t-primary text-sm font-semibold active:scale-95 transition-all">
                 Cancel
               </button>
               <button
                 onClick={handleApplyConfirm}
-                className="flex-1 py-3 rounded-2xl bg-accent text-white text-[13px] font-bold active:scale-95 transition-all">
-                {confirmLayout.isReset ? 'Reset to Classic' : `Apply ${confirmLayout.name}`}
+                className="flex-1 py-3 rounded-full bg-accent text-accent-text text-sm font-semibold active:scale-95 transition-all">
+                {confirmLayout.isReset ? 'Reset to Flat Studio' : `Apply ${confirmLayout.name}`}
               </button>
             </div>
           </div>

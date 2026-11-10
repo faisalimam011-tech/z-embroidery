@@ -103,86 +103,88 @@ export default function SettleConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-black/40"
       onClick={onClose}
     >
       <style>{BOUNCE_CSS}</style>
       <div
-        className="settle-bounce bg-white rounded-3xl shadow-2xl w-full max-w-sm border border-slate-100 flex flex-col max-h-[92vh]"
+        className="settle-bounce bg-app-surface rounded-3xl shadow-lg w-full max-w-sm flex flex-col max-h-[92vh]"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-4 rounded-t-3xl flex items-center justify-between text-white shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-white/20 rounded-xl">
-              <CheckCircle className="w-4 h-4" />
+        <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center">
+              <CheckCircle className="w-5 h-5" />
             </div>
-            <h3 className="font-black text-base">Settle Dues</h3>
+            <h3 className="font-bold text-base text-t-primary">Settle Dues</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer">
+          <button onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center active:scale-95 transition-all cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div className="overflow-y-auto flex-1 p-5 space-y-4">
+        <div className="overflow-y-auto flex-1 px-5 pb-5 pt-2 space-y-4">
 
           {/* Worker profile row */}
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-full overflow-hidden border-4 border-emerald-100 shadow-md shrink-0">
+            <div className="w-14 h-14 rounded-full overflow-hidden shrink-0">
               {worker?.profilePicture
                 ? <img src={worker.profilePicture} alt="" className="w-full h-full object-cover" />
-                : <div className="w-full h-full flex items-center justify-center bg-emerald-100 text-emerald-700 font-black text-2xl">
+                : <div className="w-full h-full flex items-center justify-center bg-tint text-accent font-bold text-2xl">
                     {(workerName || '?').charAt(0)}
                   </div>
               }
             </div>
             <div>
-              <p className="font-black text-slate-800 text-lg leading-tight">{workerName}</p>
-              <p className="text-xs text-slate-500 mt-0.5">Monthly Salary: ₹{salary.toLocaleString('en-IN')}</p>
+              <p className="font-bold text-t-primary text-lg leading-tight">{workerName}</p>
+              <p className="text-xs text-t-secondary mt-0.5">Monthly Salary: ₹{salary.toLocaleString('en-IN')}</p>
             </div>
           </div>
 
           {/* Period section */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Settlement Period</span>
-              <span className="text-[10px] text-slate-400">(optional — filters entries)</span>
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <CalendarDays className="w-4 h-4" />
+              </span>
+              <span className="text-xs font-bold text-t-primary uppercase tracking-wider">Settlement Period</span>
+              <span className="text-t10 text-t-muted">(optional — filters entries)</span>
             </div>
             <div className="flex gap-2">
               <div className="flex-1">
-                <label className="text-[10px] font-semibold text-slate-400 mb-1 block">From</label>
+                <label className="text-t10 font-semibold text-t-muted mb-1 block">From</label>
                 <input
                   type="date"
                   value={fromDate}
                   onChange={e => setFromDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                  className="w-full px-4 py-3 rounded-xl bg-field text-sm text-t-primary"
                 />
               </div>
               <div className="flex-1">
-                <label className="text-[10px] font-semibond text-slate-400 mb-1 block">To</label>
+                <label className="text-t10 font-semibold text-t-muted mb-1 block">To</label>
                 <input
                   type="date"
                   value={toDate}
                   onChange={e => setToDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+                  className="w-full px-4 py-3 rounded-xl bg-field text-sm text-t-primary"
                 />
               </div>
             </div>
-            <p className="text-[10px] text-slate-400 text-right">{filteredEntries.length} of {unsettledEntries.length} entries · {periodLabel}</p>
+            <p className="text-t10 text-t-muted text-right">{filteredEntries.length} of {unsettledEntries.length} entries · {periodLabel}</p>
           </div>
 
           {/* Breakdown card */}
-          <div className="bg-slate-50 rounded-2xl p-4 space-y-2.5">
+          <div className="bg-tint rounded-2xl p-4 space-y-2.5">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-semibold text-slate-500">Monthly Salary</span>
-              <span className="text-sm font-black text-slate-800">₹{salary.toLocaleString('en-IN')}</span>
+              <span className="text-xs font-semibold text-t-secondary">Monthly Salary</span>
+              <span className="text-sm font-bold text-t-primary">₹{salary.toLocaleString('en-IN')}</span>
             </div>
             {previousCarryForward > 0 && (
               <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-amber-600">Previous Balance (carry fwd)</span>
-                <span className="text-sm font-bold text-amber-700">+₹{previousCarryForward.toLocaleString('en-IN')}</span>
+                <span className="text-xs font-semibold text-pop-dark">Previous Balance (carry fwd)</span>
+                <span className="text-sm font-bold text-pop-dark">+₹{previousCarryForward.toLocaleString('en-IN')}</span>
               </div>
             )}
             {bonusTotal > 0 && (
@@ -193,38 +195,40 @@ export default function SettleConfirmModal({
             )}
             {totalKharcha > 0 && (
               <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-slate-500">Total Kharcha (advances)</span>
+                <span className="text-xs font-semibold text-t-secondary">Total Kharcha (advances)</span>
                 <span className="text-sm font-bold text-rose-600">−₹{totalKharcha.toLocaleString('en-IN')}</span>
               </div>
             )}
             {Math.round(absentDeduction) > 0 && (
               <div className="flex justify-between items-center">
-                <span className="text-xs font-semibold text-slate-500">Absent Deduction</span>
+                <span className="text-xs font-semibold text-t-secondary">Absent Deduction</span>
                 <span className="text-sm font-bold text-rose-600">−₹{fmt(absentDeduction)}</span>
               </div>
             )}
-            <div className="border-t border-slate-200 pt-2.5 flex justify-between items-center">
-              <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
+            <div className="bg-app-surface rounded-xl px-3 py-2.5 flex justify-between items-center">
+              <span className="text-xs font-bold text-t-primary uppercase tracking-wider">
                 {netDue >= 0 ? 'Net Due to Worker' : 'Advance Overpaid'}
               </span>
-              <span className={`text-xl font-black ${netDue >= 0 ? 'text-emerald-600' : 'text-blue-600'}`}>
+              <span className={`text-xl font-bold ${netDue >= 0 ? 'text-emerald-600' : 'text-blue-600'}`}>
                 ₹{fmt(netDue)}
               </span>
             </div>
           </div>
 
           {!hasEntries && (
-            <p className="text-xs text-center text-amber-600 font-semibold bg-amber-50 rounded-xl py-2">
+            <p className="text-xs text-center text-pop-dark font-semibold bg-pop-soft rounded-xl py-2.5">
               No entries in this period. Adjust the date range.
             </p>
           )}
 
           {/* Description */}
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Notes</span>
-              <span className="text-[10px] text-slate-400">(optional)</span>
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4" />
+              </span>
+              <span className="text-xs font-bold text-t-primary uppercase tracking-wider">Notes</span>
+              <span className="text-t10 text-t-muted">(optional)</span>
             </div>
             <input
               type="text"
@@ -232,25 +236,27 @@ export default function SettleConfirmModal({
               onChange={e => setDescription(e.target.value)}
               placeholder="e.g., October salary, Eid advance included…"
               maxLength={120}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400"
+              className="w-full px-4 py-3 rounded-xl bg-field text-sm text-t-primary"
             />
           </div>
 
           {/* Payment section */}
           {netDue > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center gap-1.5">
-                <Wallet className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Payment</span>
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                  <Wallet className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-bold text-t-primary uppercase tracking-wider">Payment</span>
               </div>
 
               {/* Toggle: Full / Partial */}
-              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-field rounded-full">
                 <button
                   type="button"
                   onClick={() => setIsPartial(false)}
-                  className={`py-2 rounded-lg text-xs font-bold transition-all ${
-                    !isPartial ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  className={`py-2.5 rounded-full text-xs font-semibold transition-all ${
+                    !isPartial ? 'bg-accent text-accent-text' : 'text-t-secondary'
                   }`}
                 >
                   Full ₹{fmt(netDue)}
@@ -258,8 +264,8 @@ export default function SettleConfirmModal({
                 <button
                   type="button"
                   onClick={() => { setIsPartial(true); setPaidInput(''); }}
-                  className={`py-2 rounded-lg text-xs font-bold transition-all ${
-                    isPartial ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  className={`py-2.5 rounded-full text-xs font-semibold transition-all ${
+                    isPartial ? 'bg-accent text-accent-text' : 'text-t-secondary'
                   }`}
                 >
                   Partial Amount
@@ -269,8 +275,8 @@ export default function SettleConfirmModal({
               {/* Partial input */}
               {isPartial && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 focus-within:border-amber-400">
-                    <span className="text-sm font-bold text-slate-500">₹</span>
+                  <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-field">
+                    <span className="text-sm font-bold text-t-secondary">₹</span>
                     <input
                       type="number"
                       min={0}
@@ -279,15 +285,16 @@ export default function SettleConfirmModal({
                       value={paidInput}
                       onChange={e => setPaidInput(e.target.value)}
                       placeholder={`Max ₹${fmt(netDue)}`}
-                      className="flex-1 bg-transparent text-sm font-bold text-slate-800 focus:outline-none"
+                      data-field-free
+                      className="flex-1 bg-transparent text-sm font-bold text-t-primary focus:outline-none"
                       autoFocus
                     />
                   </div>
 
                   {carryForward > 0 && (
-                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
-                      <span className="text-xs font-semibold text-amber-800">Carry forward to next settlement</span>
-                      <span className="text-sm font-black text-amber-700">₹{fmt(carryForward)}</span>
+                    <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-pop-soft">
+                      <span className="text-xs font-semibold text-pop-dark">Carry forward to next settlement</span>
+                      <span className="text-sm font-bold text-pop-dark">₹{fmt(carryForward)}</span>
                     </div>
                   )}
                 </div>
@@ -301,7 +308,7 @@ export default function SettleConfirmModal({
           <button
             onClick={handleConfirm}
             disabled={isConfirming || !hasEntries || (isPartial && (Number(paidInput) || 0) <= 0)}
-            className="w-full py-3.5 rounded-2xl text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 shadow-lg shadow-emerald-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full py-3.5 rounded-full text-sm font-semibold text-accent-text bg-accent active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isConfirming
               ? 'Processing…'
@@ -314,7 +321,7 @@ export default function SettleConfirmModal({
           </button>
           <button
             onClick={onClose}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-full py-3 rounded-full text-sm font-semibold text-t-secondary bg-field active:scale-95 transition-all cursor-pointer"
           >
             Cancel
           </button>

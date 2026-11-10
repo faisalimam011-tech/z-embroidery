@@ -3,7 +3,7 @@
  * Zero paid AI. All answers come from existing app data.
  */
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Send, Sparkles, Trash2, ChevronRight, ArrowRight } from 'lucide-react';
+import { X, Send, Sparkles, Trash2, ChevronRight, ArrowRight, Inbox } from 'lucide-react';
 import { processQuestion, fmtINR, fmtNum } from '../utils/askZ.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,8 +24,8 @@ function fmtDate(iso) {
 function MetaRow({ label, value, accent }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-0.5">
-      <span className="text-[12px] text-t-muted shrink-0">{label}</span>
-      <span className={`text-[13px] font-bold tabular-nums ${accent ? 'text-accent' : 'text-t-primary'}`}>{value}</span>
+      <span className="text-xs text-t-secondary shrink-0">{label}</span>
+      <span className={`text-t13 font-bold tabular-nums ${accent ? 'text-accent' : 'text-t-primary'}`}>{value}</span>
     </div>
   );
 }
@@ -33,7 +33,7 @@ function MetaRow({ label, value, accent }) {
 function ActionBtn({ children, onClick }) {
   return (
     <button type="button" onClick={onClick}
-      className="inline-flex items-center gap-1 text-[11px] font-bold text-accent bg-accent/10 hover:bg-accent/20 px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+      className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text bg-accent px-4 py-2 rounded-full active:scale-95 transition-all cursor-pointer">
       {children} <ChevronRight className="w-3 h-3" />
     </button>
   );
@@ -41,19 +41,19 @@ function ActionBtn({ children, onClick }) {
 
 function CardWrap({ header, subheader, badge, badgeColor, children, actions }) {
   return (
-    <div className="bg-app-surface border border-app-border rounded-2xl overflow-hidden mt-1 max-w-xs">
-      <div className="px-3 pt-3 pb-2">
+    <div className="bg-app-surface rounded-2xl overflow-hidden mt-1 max-w-xs">
+      <div className="px-4 pt-4 pb-3">
         {badge && (
-          <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${badgeColor || 'bg-accent/10 text-accent'}`}>
+          <span className={`text-t11 font-semibold px-2.5 py-0.5 rounded-full ${badgeColor || 'bg-tint text-accent'}`}>
             {badge}
           </span>
         )}
-        <p className="text-[14px] font-extrabold text-t-primary mt-1 leading-tight">{header}</p>
-        {subheader && <p className="text-[11px] text-t-muted leading-tight">{subheader}</p>}
+        <p className="text-base font-bold text-t-primary mt-1.5 leading-tight">{header}</p>
+        {subheader && <p className="text-xs text-t-muted leading-tight mt-0.5">{subheader}</p>}
       </div>
-      {children && <div className="px-3 pb-2 space-y-0.5 border-t border-app-border pt-2">{children}</div>}
+      {children && <div className="mx-3 mb-3 px-3 py-2.5 space-y-0.5 bg-tint rounded-xl">{children}</div>}
       {actions?.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-3 pb-3 pt-1">
+        <div className="flex flex-wrap gap-2 px-4 pb-4">
           {actions}
         </div>
       )}
@@ -65,11 +65,16 @@ function NoDataCard({ result }) {
   const name = result.entity || '';
   const period = result.period;
   return (
-    <div className="bg-app-surface border border-app-border rounded-2xl px-3 py-3 mt-1 max-w-xs">
-      <p className="text-[13px] font-semibold text-t-primary">No records found</p>
-      <p className="text-[11px] text-t-muted mt-0.5">
-        {name && `${name}${period ? ` · ` : ''}`}{period?.label ? period.label : ''}
-      </p>
+    <div className="bg-app-surface rounded-2xl p-4 mt-1 max-w-xs flex items-center gap-3">
+      <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+        <Inbox className="w-5 h-5" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-t-primary">No records found</p>
+        <p className="text-xs text-t-muted mt-0.5">
+          {name && `${name}${period ? ` · ` : ''}`}{period?.label ? period.label : ''}
+        </p>
+      </div>
     </div>
   );
 }
@@ -97,7 +102,7 @@ function ClientAccountCard({ result, onNavigate }) {
   const isAdvance = result.balance < 0;
   const isClear = result.balance === 0;
   const balanceLabel = isAdvance ? 'Advance' : isClear ? 'Clear' : 'Due';
-  const badgeColor = isAdvance ? 'bg-emerald-100 text-emerald-700' : isClear ? 'bg-slate-100 text-slate-600' : 'bg-rose-100 text-rose-700';
+  const badgeColor = isAdvance ? 'bg-emerald-50 text-emerald-700' : isClear ? 'bg-field text-t-secondary' : 'bg-rose-50 text-rose-600';
   return (
     <CardWrap
       header={result.clientName}
@@ -108,12 +113,25 @@ function ClientAccountCard({ result, onNavigate }) {
         <ActionBtn key="khata" onClick={() => onNavigate('client-ledger', { client: result.clientName })}>View Khata</ActionBtn>
       ]}
     >
-      <MetaRow label="Total Billed" value={fmtINR(result.billed)} />
+      <MetaRow label="Total Work" value={fmtINR(result.billed)} />
       <MetaRow label="Received" value={fmtINR(result.paid)} />
       <MetaRow label={balanceLabel} value={fmtINR(Math.abs(result.balance))} accent />
+      <MetaRow label="Work Settled" value={fmtINR(result.settled)} />
       {result.lastPayment && (
-        <p className="text-[10px] text-t-muted pt-0.5">Last payment: {fmtDate(result.lastPayment.date)}</p>
+        <p className="text-t11 text-t-muted pt-0.5">Last payment: {fmtDate(result.lastPayment.date)}</p>
       )}
+    </CardWrap>
+  );
+}
+
+function SettlementSummaryCard({ result }) {
+  return (
+    <CardWrap header="All Clients" subheader="Settlement · All Time" badge="Overview">
+      <MetaRow label="Total Work" value={fmtINR(result.totalWork)} />
+      <MetaRow label="Work Settled" value={fmtINR(result.settled)} accent />
+      <MetaRow label="Unsettled Work" value={fmtINR(result.unsettled)} />
+      <MetaRow label="Payment Received" value={fmtINR(result.received)} />
+      <MetaRow label={result.balance < 0 ? 'Advance' : 'Due'} value={fmtINR(Math.abs(result.balance))} />
     </CardWrap>
   );
 }
@@ -124,7 +142,7 @@ function PaymentCard({ result }) {
       header={result.clientName ? `${result.clientName} · Payments` : 'Payments Received'}
       subheader={result.period?.label}
       badge="Received"
-      badgeColor="bg-emerald-100 text-emerald-700"
+      badgeColor="bg-emerald-50 text-emerald-700"
     >
       <MetaRow label="Total Received" value={fmtINR(result.total)} accent />
       <MetaRow label="Transactions" value={result.count} />
@@ -141,7 +159,7 @@ function StitchCard({ result, onNavigate }) {
       header={result.workerName}
       subheader={result.period?.label}
       badge="Stitches"
-      badgeColor="bg-violet-100 text-violet-700"
+      badgeColor="bg-tint text-accent"
       actions={[
         <ActionBtn key="s" onClick={() => onNavigate('stitch-history', { worker: result.workerName })}>View Stitch</ActionBtn>
       ]}
@@ -163,7 +181,7 @@ function AttendanceCard({ result, onNavigate }) {
       header={result.workerName}
       subheader={result.period?.label}
       badge="Attendance"
-      badgeColor="bg-amber-100 text-amber-700"
+      badgeColor="bg-pop-soft text-pop-dark"
       actions={[
         <ActionBtn key="a" onClick={() => onNavigate('attendance', {})}>View Calendar</ActionBtn>
       ]}
@@ -173,17 +191,17 @@ function AttendanceCard({ result, onNavigate }) {
       {totalAbsent === 0 && holidays === 0 && <MetaRow label="Absent Days" value="0" />}
       {holidays > 0 && (
         <div className="flex items-center justify-between py-0.5">
-          <span className="text-[12px] text-blue-600 font-semibold">Holiday</span>
-          <span className="text-[13px] font-bold text-blue-600">{holidays}</span>
+          <span className="text-xs text-blue-600 font-semibold">Holiday</span>
+          <span className="text-t13 font-bold text-blue-600">{holidays}</span>
         </div>
       )}
       {presentApprox !== null && presentApprox >= 0 && <MetaRow label="Est. Present" value={presentApprox} accent />}
       {result.absentDates?.length > 0 && (
         <div className="pt-1">
-          <p className="text-[10px] text-t-muted font-semibold mb-0.5">Absent dates</p>
-          <div className="flex flex-wrap gap-1">
+          <p className="text-t11 text-t-muted font-semibold mb-1">Absent dates</p>
+          <div className="flex flex-wrap gap-1.5">
             {result.absentDates.map(d => (
-              <span key={d} className="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded-md border border-amber-200">{fmtDate(d)}</span>
+              <span key={d} className="text-t11 font-semibold bg-app-surface text-pop-dark px-2 py-0.5 rounded-full">{fmtDate(d)}</span>
             ))}
           </div>
         </div>
@@ -198,7 +216,7 @@ function LabourKharchaCard({ result }) {
       header={result.workerName || 'All Workers'}
       subheader={result.period?.label}
       badge="Kharcha"
-      badgeColor="bg-orange-100 text-orange-700"
+      badgeColor="bg-pop-soft text-pop-dark"
     >
       <MetaRow label="Total Kharcha" value={fmtINR(result.total)} accent />
       <MetaRow label="Entries" value={result.count} />
@@ -215,7 +233,7 @@ function ExpenseCard({ result, onNavigate }) {
       header="Expenses"
       subheader={result.period?.label}
       badge="Expense"
-      badgeColor="bg-red-100 text-red-700"
+      badgeColor="bg-rose-50 text-rose-600"
       actions={[
         <ActionBtn key="e" onClick={() => onNavigate('expense-report', {})}>View Report</ActionBtn>
       ]}
@@ -235,7 +253,7 @@ function RunningOrdersCard({ result, onNavigate }) {
       header="Running Orders"
       subheader={`${result.count} In Progress`}
       badge="In Progress"
-      badgeColor="bg-blue-100 text-blue-700"
+      badgeColor="bg-tint text-accent"
       actions={[
         <ActionBtn key="w" onClick={() => onNavigate('running', {})}>View Work</ActionBtn>
       ]}
@@ -245,11 +263,11 @@ function RunningOrdersCard({ result, onNavigate }) {
       {result.orders?.slice(0, 5).map(o => (
         <div key={o.id} className="flex items-center justify-between py-0.5">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-t-primary truncate">{o.clientName}</p>
-            <p className="text-[10px] text-t-muted">{o.addaNumber ? `Adaa #${o.addaNumber} · ` : ''}{o.pieces} pcs</p>
+            <p className="text-xs font-semibold text-t-primary truncate">{o.clientName}</p>
+            <p className="text-t11 text-t-muted">{o.addaNumber ? `Adaa #${o.addaNumber} · ` : ''}{o.pieces} pcs</p>
           </div>
           <button type="button" onClick={() => onNavigate('order', { orderId: o.id })}
-            className="ml-2 p-1 rounded-lg hover:bg-accent/10 text-accent cursor-pointer shrink-0">
+            className="ml-2 w-8 h-8 rounded-full bg-app-surface text-accent flex items-center justify-center cursor-pointer shrink-0 active:scale-95 transition-all">
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -264,7 +282,7 @@ function CompletedOrdersCard({ result }) {
       header="Completed Orders"
       subheader={result.period?.label}
       badge="Completed"
-      badgeColor="bg-emerald-100 text-emerald-700"
+      badgeColor="bg-emerald-50 text-emerald-700"
     >
       <MetaRow label="Orders" value={result.count} accent />
       <MetaRow label="Pieces" value={fmtNum(result.totalPieces)} />
@@ -279,22 +297,22 @@ function PendingDuesCard({ result, onNavigate }) {
       header="Pending Client Dues"
       subheader={`${result.dues.length} client${result.dues.length !== 1 ? 's' : ''} with balance`}
       badge="Due"
-      badgeColor="bg-rose-100 text-rose-700"
+      badgeColor="bg-rose-50 text-rose-600"
     >
       {result.dues.slice(0, 8).map(d => (
         <div key={d.clientName} className="flex items-center justify-between py-0.5">
-          <span className="text-[12px] font-semibold text-t-primary truncate">{d.clientName}</span>
+          <span className="text-t12 font-semibold text-t-primary truncate">{d.clientName}</span>
           <div className="flex items-center gap-2 ml-2 shrink-0">
-            <span className="text-[12px] font-bold text-rose-600 tabular-nums">{fmtINR(d.balance)}</span>
+            <span className="text-t12 font-bold text-rose-600 tabular-nums">{fmtINR(d.balance)}</span>
             <button type="button" onClick={() => onNavigate('client-ledger', { client: d.clientName })}
-              className="p-0.5 rounded-md hover:bg-accent/10 text-accent cursor-pointer">
+              className="w-7 h-7 rounded-full bg-app-surface text-accent flex items-center justify-center cursor-pointer active:scale-95 transition-all">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       ))}
       {result.dues.length > 8 && (
-        <p className="text-[10px] text-t-muted pt-1">+{result.dues.length - 8} more clients</p>
+        <p className="text-t11 text-t-muted pt-1">+{result.dues.length - 8} more clients</p>
       )}
     </CardWrap>
   );
@@ -306,15 +324,15 @@ function TopClientCard({ result }) {
       header="Top Clients"
       subheader={result.period?.label}
       badge="By Work Value"
-      badgeColor="bg-yellow-100 text-yellow-700"
+      badgeColor="bg-pop-soft text-pop-dark"
     >
       {result.clients.map((c, i) => (
         <div key={c.clientName} className="flex items-baseline justify-between py-0.5">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[10px] font-bold text-t-muted w-4 shrink-0">{i + 1}.</span>
-            <span className="text-[12px] font-semibold text-t-primary truncate">{c.clientName}</span>
+            <span className="text-t11 font-bold text-pop-dark w-4 shrink-0">{i + 1}.</span>
+            <span className="text-t12 font-semibold text-t-primary truncate">{c.clientName}</span>
           </div>
-          <span className="text-[12px] font-bold text-accent tabular-nums ml-2 shrink-0">{fmtINR(c.billed)}</span>
+          <span className="text-t12 font-bold text-accent tabular-nums ml-2 shrink-0">{fmtINR(c.billed)}</span>
         </div>
       ))}
     </CardWrap>
@@ -351,13 +369,13 @@ function UnknownCard({ onChipClick }) {
   ];
   return (
     <div className="mt-1 max-w-xs">
-      <p className="text-[12px] text-t-secondary leading-relaxed">
+      <p className="text-xs text-t-secondary leading-relaxed">
         I can answer questions about <b>work</b>, <b>clients</b>, <b>payments</b>, <b>labour stitches</b>, <b>attendance</b>, <b>expenses</b>, and <b>orders</b>.
       </p>
-      <div className="flex flex-wrap gap-1.5 mt-2">
+      <div className="flex flex-wrap gap-2 mt-2.5">
         {SUGGESTIONS.map(s => (
           <button key={s} type="button" onClick={() => onChipClick(s)}
-            className="text-[11px] font-semibold bg-app-bg border border-app-border px-2.5 py-1 rounded-lg hover:border-accent/40 hover:text-accent transition-colors cursor-pointer">
+            className="text-xs font-semibold bg-app-surface text-t-primary px-3.5 py-2 rounded-full active:scale-95 transition-all cursor-pointer">
             {s}
           </button>
         ))}
@@ -369,12 +387,12 @@ function UnknownCard({ onChipClick }) {
 function AmbiguousClientCard({ result, onChipClick }) {
   return (
     <div className="mt-1 max-w-xs">
-      <p className="text-[12px] text-t-secondary">Multiple clients found. Which one?</p>
-      <div className="flex flex-wrap gap-1.5 mt-2">
+      <p className="text-xs text-t-secondary">Multiple clients found. Which one?</p>
+      <div className="flex flex-wrap gap-2 mt-2.5">
         {result.matches.map(c => (
           <button key={c} type="button"
             onClick={() => onChipClick(`${c} ka ${result.originalText}`)}
-            className="text-[11px] font-semibold bg-app-bg border border-app-border px-2.5 py-1 rounded-lg hover:border-accent/40 hover:text-accent transition-colors cursor-pointer">
+            className="text-xs font-semibold bg-app-surface text-t-primary px-3.5 py-2 rounded-full active:scale-95 transition-all cursor-pointer">
             {c}
           </button>
         ))}
@@ -386,12 +404,12 @@ function AmbiguousClientCard({ result, onChipClick }) {
 function NeedWorkerCard({ result, onChipClick }) {
   return (
     <div className="mt-1 max-w-xs">
-      <p className="text-[12px] text-t-secondary">{result.message}</p>
+      <p className="text-xs text-t-secondary">{result.message}</p>
       {result.suggestions?.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2.5">
           {result.suggestions.map(s => (
             <button key={s} type="button" onClick={() => onChipClick(s)}
-              className="text-[11px] font-semibold bg-app-bg border border-app-border px-2.5 py-1 rounded-lg hover:border-accent/40 hover:text-accent transition-colors cursor-pointer">
+              className="text-xs font-semibold bg-app-surface text-t-primary px-3.5 py-2 rounded-full active:scale-95 transition-all cursor-pointer">
               {s}
             </button>
           ))}
@@ -407,6 +425,7 @@ function ResultCard({ result, onNavigate, onChipClick }) {
   switch (result.type) {
     case 'client_work':      return <ClientWorkCard result={result} onNavigate={nav} />;
     case 'client_account':   return <ClientAccountCard result={result} onNavigate={nav} />;
+    case 'settlement_summary': return <SettlementSummaryCard result={result} />;
     case 'payment_received': return <PaymentCard result={result} />;
     case 'labour_stitches':  return <StitchCard result={result} onNavigate={nav} />;
     case 'attendance':       return <AttendanceCard result={result} onNavigate={nav} />;
@@ -544,27 +563,27 @@ export default function AskZPanel({
       />
 
       {/* Panel */}
-      <div className="relative z-10 flex flex-col bg-app-bg w-full sm:w-96 sm:max-w-full h-full sm:h-full shadow-2xl">
+      <div className="relative z-10 flex flex-col bg-app-bg w-full sm:w-96 sm:max-w-full h-full sm:h-full sm:rounded-l-3xl overflow-hidden shadow-lg">
 
         {/* Header */}
-        <div className="flex items-center gap-3 px-4 py-3.5 bg-app-surface border-b border-app-border shrink-0">
-          <div className="w-8 h-8 rounded-xl bg-accent/10 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-accent" />
+        <div className="flex items-center gap-3 px-4 py-4 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[14px] font-extrabold text-t-primary leading-tight">Ask Z</p>
-            <p className="text-[10px] text-t-muted leading-tight">Business Assistant · Answers from your data</p>
+            <p className="text-base font-bold text-t-primary leading-tight">Ask Z</p>
+            <p className="text-xs text-t-muted leading-tight">Business Assistant · Answers from your data</p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             {messages.length > 0 && (
               <button type="button" onClick={clearChat}
-                className="p-2 rounded-xl hover:bg-app-bg text-t-muted hover:text-t-primary transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-full bg-app-surface text-t-secondary flex items-center justify-center active:scale-95 transition-all cursor-pointer"
                 aria-label="Clear chat">
                 <Trash2 className="w-4 h-4" />
               </button>
             )}
             <button type="button" onClick={onClose}
-              className="p-2 rounded-xl hover:bg-app-bg text-t-muted hover:text-t-primary transition-colors cursor-pointer"
+              className="w-10 h-10 rounded-full bg-app-surface text-t-secondary flex items-center justify-center active:scale-95 transition-all cursor-pointer"
               aria-label="Close">
               <X className="w-5 h-5" />
             </button>
@@ -572,21 +591,23 @@ export default function AskZPanel({
         </div>
 
         {/* Chat area */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 pt-1 pb-4 space-y-4">
 
           {/* Welcome screen */}
           {messages.length === 0 && (
-            <div>
-              <p className="text-[13px] font-semibold text-t-primary mb-1">
-                Hi! What would you like to know?
-              </p>
-              <p className="text-[11px] text-t-muted mb-4">
-                Ask about work, clients, payments, stitches, attendance or expenses.
-              </p>
+            <div className="space-y-4">
+              <div className="bg-hero text-hero-text rounded-3xl p-5">
+                <p className="text-lg font-bold leading-snug mb-1">
+                  Hi! What would you like to know?
+                </p>
+                <p className="text-xs text-white/70 leading-relaxed">
+                  Ask about work, clients, payments, stitches, attendance or expenses.
+                </p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {QUICK_CHIPS.map(chip => (
                   <button key={chip.label} type="button" onClick={() => handleChipClick(chip.q)}
-                    className="text-[12px] font-semibold bg-app-surface border border-app-border px-3 py-1.5 rounded-xl hover:border-accent/50 hover:text-accent transition-colors cursor-pointer">
+                    className="text-xs font-semibold bg-app-surface text-t-primary px-4 py-2.5 rounded-full active:scale-95 transition-all cursor-pointer">
                     {chip.label}
                   </button>
                 ))}
@@ -598,13 +619,13 @@ export default function AskZPanel({
           {messages.map(msg => (
             <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.role === 'user' ? (
-                <div className="max-w-[80%] bg-accent text-white text-[13px] font-medium px-3.5 py-2.5 rounded-2xl rounded-tr-md shadow-sm">
+                <div className="max-w-[80%] bg-accent text-accent-text text-sm font-medium px-4 py-2.5 rounded-2xl rounded-tr-md">
                   {msg.text}
                 </div>
               ) : (
                 <div className="w-full">
                   {isProcessing && msg === messages[messages.length - 1] ? (
-                    <div className="flex items-center gap-2 text-t-muted text-[12px]">
+                    <div className="flex items-center gap-2 text-t-muted text-xs">
                       <div className="flex gap-1">
                         {[0, 1, 2].map(i => (
                           <div key={i} className="w-1.5 h-1.5 bg-t-muted rounded-full animate-bounce"
@@ -628,10 +649,10 @@ export default function AskZPanel({
           {/* Processing indicator */}
           {isProcessing && (
             <div className="flex justify-start">
-              <div className="flex items-center gap-2 text-t-muted text-[12px]">
+              <div className="flex items-center gap-2 text-t-muted text-xs">
                 <div className="flex gap-1">
                   {[0, 1, 2].map(i => (
-                    <div key={i} className="w-1.5 h-1.5 bg-accent/60 rounded-full animate-bounce"
+                    <div key={i} className="w-1.5 h-1.5 bg-pop rounded-full animate-bounce"
                       style={{ animationDelay: `${i * 0.15}s` }} />
                   ))}
                 </div>
@@ -644,8 +665,8 @@ export default function AskZPanel({
         </div>
 
         {/* Input area */}
-        <div className="shrink-0 border-t border-app-border bg-app-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-2 bg-app-bg border border-app-border rounded-2xl px-3 py-2">
+        <div className="shrink-0 bg-app-surface rounded-t-3xl shadow-lg px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-2 bg-field rounded-full pl-4 pr-1.5 py-1.5">
             <input
               ref={inputRef}
               type="text"
@@ -654,15 +675,15 @@ export default function AskZPanel({
               onKeyDown={handleKeyDown}
               placeholder="Ask about your business…"
               disabled={isProcessing}
-              className="flex-1 bg-transparent text-[13px] text-t-primary placeholder:text-t-muted focus:outline-none disabled:opacity-50 min-w-0"
+              className="flex-1 bg-transparent text-sm text-t-primary placeholder:text-t-muted focus:outline-none disabled:opacity-50 min-w-0"
             />
             <button
               type="button"
               onClick={() => submitQuestion(inputText)}
               disabled={!inputText.trim() || isProcessing}
-              className="p-1.5 rounded-xl bg-accent text-white hover:bg-accent/90 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 active:scale-95"
+              className="w-10 h-10 rounded-full bg-pop text-white flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 active:scale-95"
               aria-label="Send">
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-4 h-4" />
             </button>
           </div>
         </div>

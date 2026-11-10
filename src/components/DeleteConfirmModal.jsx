@@ -34,12 +34,12 @@ function itemTitle(item) {
 }
 
 function ItemIcon({ item }) {
-  if (!item) return <Trash2 className="w-4 h-4 text-rose-600" />;
-  if (item.isIdleSession) return <Clock className="w-4 h-4 text-rose-600" />;
-  if (item.isBonus) return <Gift className="w-4 h-4 text-rose-600" />;
-  if (item.isHoliday) return <Palmtree className="w-4 h-4 text-rose-600" />;
-  if (item.isAbsent) return <Ban className="w-4 h-4 text-rose-600" />;
-  return <IndianRupee className="w-4 h-4 text-rose-600" />;
+  if (!item) return <Trash2 className="w-5 h-5 text-rose-600" />;
+  if (item.isIdleSession) return <Clock className="w-5 h-5 text-rose-600" />;
+  if (item.isBonus) return <Gift className="w-5 h-5 text-rose-600" />;
+  if (item.isHoliday) return <Palmtree className="w-5 h-5 text-rose-600" />;
+  if (item.isAbsent) return <Ban className="w-5 h-5 text-rose-600" />;
+  return <IndianRupee className="w-5 h-5 text-rose-600" />;
 }
 
 export default function DeleteConfirmModal({ isOpen, onClose, onConfirm, item }) {
@@ -47,30 +47,43 @@ export default function DeleteConfirmModal({ isOpen, onClose, onConfirm, item })
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-xs border border-slate-100 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full sm:max-w-sm animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
-        <div className="px-5 pt-5 pb-4 space-y-3">
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
+
+        <div className="px-5 pt-5 pb-4 space-y-4">
           {/* Title row */}
           <div className="flex items-start gap-3">
-            <div className="p-2 bg-rose-100 rounded-xl shrink-0 mt-0.5">
+            <div className="w-10 h-10 bg-rose-50 rounded-xl shrink-0 flex items-center justify-center">
               <ItemIcon item={item} />
             </div>
-            <div>
-              <h3 className="font-bold text-slate-800 text-sm leading-tight">{itemTitle(item)}</h3>
-              <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{itemDescription(item)}</p>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <h3 className="text-base font-bold text-t-primary leading-tight">{itemTitle(item)}</h3>
+              <p className="text-xs text-t-secondary mt-1.5 leading-relaxed">{itemDescription(item)}</p>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
           {/* Settled-period warning */}
           {item.settled && (
-            <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-xl">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-[11px] text-amber-800 font-medium leading-snug">
+            <div className="flex items-start gap-2.5 p-3.5 bg-tint rounded-2xl">
+              <AlertTriangle className="w-4 h-4 text-pop-dark shrink-0 mt-0.5" />
+              <p className="text-xs text-t-secondary font-medium leading-snug">
                 This record is part of a settled period. Deleting it may affect the outstanding balance but will not reverse any payment already made.
               </p>
             </div>
@@ -78,18 +91,18 @@ export default function DeleteConfirmModal({ isOpen, onClose, onConfirm, item })
         </div>
 
         {/* Buttons */}
-        <div className="px-5 pb-5 flex gap-2">
+        <div className="px-5 pt-1 pb-safe-bottom flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="flex-1 py-3 rounded-full bg-field text-t-primary text-sm font-semibold active:scale-95 transition-all cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 py-3 rounded-full bg-rose-50 text-rose-600 text-sm font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
             Delete
           </button>
         </div>

@@ -5,55 +5,32 @@ export const STATUS_OPTIONS = [
   'Pending',
   'Complete',
   'Submitted',
-  'Not Started'
+  'Not Started',
+  'Cutting'
 ];
+
+// Flat pastel pill chips: soft tint + darker text of the same hue, no border, static dot.
+const CHIP_STYLES = {
+  'In Progress': { chip: 'bg-amber-200 text-amber-900', dot: 'bg-amber-600' },
+  Complete: { chip: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  Pending: { chip: 'bg-rose-50 text-rose-700', dot: 'bg-rose-400' },
+  Submitted: { chip: 'bg-blue-100 text-blue-800', dot: 'bg-blue-500' },
+  Cutting: { chip: 'bg-violet-200 text-violet-900', dot: 'bg-violet-600' },
+  'Not Started': { chip: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400' },
+};
 
 export default function StatusBadge({ status, size = 'normal', showText = true }) {
   const normStatus = status || 'Not Started';
+  const known = CHIP_STYLES[normStatus];
+  const style = known || CHIP_STYLES['Not Started'];
+  const label = known ? normStatus : 'Not Started';
+  const weight = label === 'Not Started' ? 'font-medium' : 'font-semibold';
+  const pad = size === 'sm' ? 'px-2 py-0.5' : 'px-2.5 py-0.5';
 
-  switch (normStatus) {
-    case 'In Progress':
-      return (
-        <span className={`inline-flex items-center gap-2 font-semibold rounded-full bg-amber-50 text-amber-900 border border-amber-300 shadow-sm ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs'}`}>
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 shadow-[0_0_8px_#f59e0b]"></span>
-          </span>
-          {showText && <span>In Progress</span>}
-        </span>
-      );
-
-    case 'Complete':
-      return (
-        <span className={`inline-flex items-center gap-1.5 font-semibold rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs'}`}>
-          <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-          {showText && <span>Complete</span>}
-        </span>
-      );
-
-    case 'Pending':
-      return (
-        <span className={`inline-flex items-center gap-1.5 font-semibold rounded-full bg-orange-50 text-orange-800 border border-orange-200 ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs'}`}>
-          <span className="h-2 w-2 rounded-full bg-orange-500"></span>
-          {showText && <span>Pending</span>}
-        </span>
-      );
-
-    case 'Submitted':
-      return (
-        <span className={`inline-flex items-center gap-1.5 font-semibold rounded-full bg-blue-50 text-blue-800 border border-blue-200 ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs'}`}>
-          <span className="h-2 w-2 rounded-full bg-blue-500"></span>
-          {showText && <span>Submitted</span>}
-        </span>
-      );
-
-    case 'Not Started':
-    default:
-      return (
-        <span className={`inline-flex items-center gap-1.5 font-medium rounded-full bg-slate-100 text-slate-700 border border-slate-200 ${size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-xs'}`}>
-          <span className="h-2 w-2 rounded-full bg-slate-400"></span>
-          {showText && <span>Not Started</span>}
-        </span>
-      );
-  }
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full text-xs ${weight} ${pad} ${style.chip}`}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`}></span>
+      {showText && <span>{label}</span>}
+    </span>
+  );
 }

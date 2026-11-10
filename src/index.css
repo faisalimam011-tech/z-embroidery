@@ -3,172 +3,37 @@
 @tailwind utilities;
 
 /* ============================================================
-   DESIGN TOKENS — Global CSS Variables
+   FLAT DESIGN SYSTEM
+   Colours come from src/utils/themes.js (applyTheme writes the full
+   set of variables, including the --p-* / --o-* / --n-* ramps that
+   tailwind.config.js maps onto every colour utility).
+   The values below are only the first-paint fallback (Navy & Amber).
    ============================================================ */
+:root {
+  --accent:       #1A3F58;
+  --accent-light: #6B8EA0;
+  --accent-soft:  #FEF0E4;
+  --accent-dark:  #122D3F;
+  --accent-text:  #FFFFFF;
 
-/* ── Default (Professional Blue) — also matches [data-theme="professional-blue"] ── */
-:root,
-[data-theme="professional-blue"] {
-  --accent:       #2563eb;
-  --accent-light: #60a5fa;
-  --accent-soft:  #eff6ff;
-  --accent-dark:  #1d4ed8;
-  --accent-text:  #ffffff;
+  --hero:         #1A3F58;
+  --hero-text:    #FFFFFF;
+  --tint:         #FEF0E4;
+  --field-bg:     #EBF0F5;
+  --pop:          #F07B35;
+  --pop-soft:     #FEF0E4;
+  --pop-dark:     #B85A1F;
 
-  --app-bg:       #f8fafc;
-  --app-surface:  #ffffff;
-  --app-border:   #e2e8f0;
+  --app-bg:       #D6DFE8;
+  --app-surface:  #FFFFFF;
+  --app-border:   #C0CCd6;
 
-  --t-primary:    #0f172a;
-  --t-secondary:  #475569;
-  --t-muted:      #94a3b8;
+  --t-primary:    #0E2535;
+  --t-secondary:  #3A5F74;
+  --t-muted:      #88A4B2;
 
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
-}
-
-[data-theme="emerald"] {
-  --accent:       #059669;
-  --accent-light: #34d399;
-  --accent-soft:  #ecfdf5;
-  --accent-dark:  #047857;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #f8fafc;
-  --app-surface:  #ffffff;
-  --app-border:   #e2e8f0;
-
-  --t-primary:    #0f172a;
-  --t-secondary:  #475569;
-  --t-muted:      #94a3b8;
-}
-
-[data-theme="indigo"] {
-  --accent:       #4f46e5;
-  --accent-light: #818cf8;
-  --accent-soft:  #eef2ff;
-  --accent-dark:  #4338ca;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #f8fafc;
-  --app-surface:  #ffffff;
-  --app-border:   #e2e8f0;
-
-  --t-primary:    #0f172a;
-  --t-secondary:  #475569;
-  --t-muted:      #94a3b8;
-}
-
-[data-theme="graphite"] {
-  --accent:       #374151;
-  --accent-light: #6b7280;
-  --accent-soft:  #f3f4f6;
-  --accent-dark:  #1f2937;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #f1f5f9;
-  --app-surface:  #ffffff;
-  --app-border:   #d1d5db;
-
-  --t-primary:    #111827;
-  --t-secondary:  #4b5563;
-  --t-muted:      #9ca3af;
-}
-
-[data-theme="warm-sand"] {
-  --accent:       #b45309;
-  --accent-light: #d97706;
-  --accent-soft:  #fef3c7;
-  --accent-dark:  #92400e;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #fafaf9;
-  --app-surface:  #ffffff;
-  --app-border:   #e7e5e4;
-
-  --t-primary:    #1c1917;
-  --t-secondary:  #57534e;
-  --t-muted:      #a8a29e;
-}
-
-[data-theme="amber"] {
-  --accent:       #d97706;
-  --accent-light: #fbbf24;
-  --accent-soft:  #fffbeb;
-  --accent-dark:  #b45309;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #fdfcf5;
-  --app-surface:  #ffffff;
-  --app-border:   #e9e2c8;
-
-  --t-primary:    #1c1917;
-  --t-secondary:  #44403c;
-  --t-muted:      #a8a29e;
-}
-
-[data-theme="diamond"] {
-  --accent:       #0284c7;
-  --accent-light: #38bdf8;
-  --accent-soft:  #e0f2fe;
-  --accent-dark:  #0369a1;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #f0f9ff;
-  --app-surface:  #ffffff;
-  --app-border:   #bae6fd;
-
-  --t-primary:    #0f172a;
-  --t-secondary:  #475569;
-  --t-muted:      #94a3b8;
-}
-
-[data-theme="neon"] {
-  --accent:       #06b6d4;
-  --accent-light: #67e8f9;
-  --accent-soft:  #164e63;
-  --accent-dark:  #0891b2;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #0a0f1e;
-  --app-surface:  #111827;
-  --app-border:   #1f2937;
-
-  --t-primary:    #f1f5f9;
-  --t-secondary:  #94a3b8;
-  --t-muted:      #4b5563;
-}
-
-[data-theme="night"] {
-  --accent:       #60a5fa;
-  --accent-light: #93c5fd;
-  --accent-soft:  #1e3a5f;
-  --accent-dark:  #3b82f6;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #0f1b2d;
-  --app-surface:  #162033;
-  --app-border:   #243654;
-
-  --t-primary:    #e2e8f0;
-  --t-secondary:  #94a3b8;
-  --t-muted:      #4a6180;
-}
-
-[data-theme="dark"] {
-  --accent:       #818cf8;
-  --accent-light: #a5b4fc;
-  --accent-soft:  #1e1b4b;
-  --accent-dark:  #6366f1;
-  --accent-text:  #ffffff;
-
-  --app-bg:       #0f0f0f;
-  --app-surface:  #1c1c1c;
-  --app-border:   #2e2e2e;
-
-  --t-primary:    #f5f5f5;
-  --t-secondary:  #a3a3a3;
-  --t-muted:      #525252;
 }
 
 /* ============================================================
@@ -179,14 +44,20 @@
 }
 
 body {
-  background-color: var(--app-bg);
+  background-color: var(--page-bg, var(--app-bg));
   color: var(--t-primary);
+  /* Text without an explicit size class follows the A- / A+ text size control too */
+  font-size: calc(1rem * var(--fs, 1));
 }
 
-/* ── Theme-aware text selection ── */
 ::selection {
   background-color: var(--accent-soft);
   color: var(--accent-dark);
+}
+
+::placeholder {
+  color: var(--t-muted);
+  opacity: 1;
 }
 
 /* iOS Safe Area Padding Utilities */
@@ -198,76 +69,72 @@ body {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
 }
 
-/* Custom scrollbars */
+.pt-safe-area { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe-area { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Scrollbars — slim and quiet */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: var(--app-border);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--t-muted);
 }
 
-/* Blinking pulse glow for in-progress items */
-@keyframes yellowPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
-    opacity: 1;
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(234, 179, 8, 0);
-    opacity: 0.8;
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0);
-    opacity: 1;
-  }
-}
-
+/* ============================================================
+   STATUS INDICATORS — static, no glow
+   ============================================================ */
 .blink-dot-yellow {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: #eab308;
-  animation: yellowPulse 1.8s infinite cubic-bezier(0.4, 0, 0.6, 1);
+  background-color: var(--pop);
 }
 
 .blink-card-yellow {
-  animation: yellowGlowBorder 2s infinite ease-in-out;
+  background-color: var(--tint);
 }
 
-@keyframes yellowGlowBorder {
-  0%, 100% {
-    border-color: rgba(234, 179, 8, 0.4);
-    box-shadow: 0 0 12px rgba(234, 179, 8, 0.15);
-  }
-  50% {
-    border-color: rgba(234, 179, 8, 0.9);
-    box-shadow: 0 0 20px rgba(234, 179, 8, 0.35);
-  }
+/* Halo rings that used to pulse around dots are not part of the flat look */
+.animate-ping {
+  display: none !important;
 }
 
-/* Bounce-in entrance animation for modals */
+/* Bounce-in entrance animation for modals (kept short and gentle) */
 @keyframes bounceIn {
-  0%   { transform: scale(0.3); opacity: 0; }
-  50%  { transform: scale(1.08); opacity: 0.95; }
-  72%  { transform: scale(0.96); }
-  88%  { transform: scale(1.03); }
+  0%   { transform: scale(0.92); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
 
 .animate-bounce-in {
-  animation: bounceIn 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: bounceIn 0.2s ease-out both;
+}
+
+@keyframes slideUp {
+  0%   { transform: translateY(20px); opacity: 0; }
+  100% { transform: translateY(0);    opacity: 1; }
+}
+.animate-slide-up {
+  animation: slideUp 0.22s ease-out both;
+}
+
+@keyframes slideDownToast {
+  0%   { transform: translateY(-20px); opacity: 0; }
+  100% { transform: translateY(0);     opacity: 1; }
+}
+.ze-toast-enter {
+  animation: slideDownToast 0.22s ease-out both;
 }
 
 /* Completely suppress Netlify floating badge & drawer */
@@ -296,26 +163,24 @@ div[style*="z-index: 9999999"] {
 
 /* ============================================================
    iOS Safari & Mobile Date Input Normalized Styling
-   Fixes iOS Safari gray button background, width overflow & centered text
    ============================================================ */
 input[type="date"],
 input[type="datetime-local"] {
   -webkit-appearance: none !important;
   -moz-appearance: none !important;
   appearance: none !important;
-  background-color: #ffffff !important;
+  background-color: var(--field-bg) !important;
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: 100% !important;
   min-height: 44px !important;
   line-height: 1.25 !important;
-  color: #0f172a !important;
+  color: var(--t-primary) !important;
   font-family: inherit !important;
   display: block !important;
   margin: 0 !important;
 }
 
-/* Fix iOS Safari text alignment & height inside date input */
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left !important;
   display: flex !important;
@@ -324,10 +189,9 @@ input[type="date"]::-webkit-date-and-time-value {
   margin: 0 !important;
   padding: 0 !important;
   min-height: 1.5em !important;
-  color: #0f172a !important;
+  color: var(--t-primary) !important;
 }
 
-/* Calendar picker icon styling */
 input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.65;
@@ -342,136 +206,199 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 
 /* ============================================================
    DESIGN LAYOUT TOKENS
-   Independent of theme — controls structure, spacing, radius, density.
-   Applied via [data-layout] on <html> alongside [data-theme].
+   Independent of theme — structure, spacing, radius, density.
+   Applied via [data-layout] on <html>.
    ============================================================ */
-
+/* Every layout changes the WHOLE app: corner radii (--r-*), padding/margin/gap density (--density),
+   card edges, card lift, whether cream tint cards are used, and the page background.
+   tailwind.config.js reads --r-* and --density, so all existing utilities follow automatically. */
 :root {
-  /* Classic defaults — current production look */
-  --card-radius:    1rem;         /* 16px  rounded-2xl */
-  --card-shadow:    0 2px 8px rgba(15,23,42,0.05);
-  --section-gap:    0.75rem;      /* 12px  space-y-3 */
-  --thumb-size:     3rem;         /* 48px  w-12 */
+  --r-sm: 0.375rem;
+  --r-md: 0.625rem;
+  --r-lg: 0.875rem;
+  --r-xl: 1.125rem;
+  --r-2xl: 1.5rem;
+  --r-3xl: 2rem;
+  --density: 1;
+  --fs: 1;
+
+  --edge-w: 1px;
+  --edge-c: var(--edge);
+  --edge-cw: var(--edge-warm);
+  --card-lift: 0 0 #0000;
+
+  --card-radius:    1.5rem;
+  --card-shadow:    none;
+  --section-gap:    1rem;
+  --thumb-size:     3.5rem;
   --nav-blur:       0px;
   --surface-blur:   0px;
 }
 
+/* Flat Studio — navy hero cards, cream cards, clear edges, round and roomy */
+[data-layout="studio"] {
+  --section-gap:    1rem;
+  --thumb-size:     3.5rem;
+  --edge-w:         1.5px;
+  --card-lift:      0 2px 10px -3px rgba(0, 0, 0, 0.10);
+}
+
+/* Classic — crisp white cards with clear outlines, small corners, light page */
 [data-layout="classic"] {
-  --card-radius:    1rem;
-  --card-shadow:    0 2px 8px rgba(15,23,42,0.05);
+  --r-sm: 0.25rem; --r-md: 0.375rem; --r-lg: 0.5rem; --r-xl: 0.625rem; --r-2xl: 0.875rem; --r-3xl: 1.125rem;
+  --density: 0.92;
+  --edge-w: 1.5px;
+  --edge-c: var(--edge-strong);
+  --edge-cw: var(--edge-warm-strong);
+  --page-bg: color-mix(in srgb, rgb(var(--app-bg-rgb)) 40%, white);
+  --card-radius:    0.875rem;
   --section-gap:    0.75rem;
   --thumb-size:     3rem;
-  --nav-blur:       0px;
-  --surface-blur:   0px;
 }
 
+/* Modern Cards — very round, extra spacing, edge-free cards that float on soft shadows */
 [data-layout="modern"] {
-  --card-radius:    1.25rem;      /* 20px — more rounded */
-  --card-shadow:    0 4px 20px rgba(15,23,42,0.08);
-  --section-gap:    1rem;         /* more breathing room */
-  --thumb-size:     3.5rem;       /* 56px — larger thumbnails */
-  --nav-blur:       0px;
-  --surface-blur:   0px;
+  --r-sm: 0.5rem; --r-md: 0.875rem; --r-lg: 1.125rem; --r-xl: 1.5rem; --r-2xl: 2rem; --r-3xl: 2.5rem;
+  --density: 1.15;
+  --edge-w: 0px;
+  --card-lift: 0 14px 30px -16px rgb(var(--p-900) / 0.32);
+  --card-radius:    2rem;
+  --section-gap:    1.25rem;
+  --thumb-size:     3.75rem;
 }
 
+/* Executive — sharp corners, hairline dark outlines, cool tinted page, business-like */
 [data-layout="executive"] {
-  --card-radius:    0.625rem;     /* 10px — structured, business-like */
-  --card-shadow:    0 1px 3px rgba(15,23,42,0.06);
-  --section-gap:    0.5rem;
-  --thumb-size:     2.75rem;      /* 44px */
-  --nav-blur:       0px;
-  --surface-blur:   0px;
+  --r-sm: 0.125rem; --r-md: 0.1875rem; --r-lg: 0.25rem; --r-xl: 0.3125rem; --r-2xl: 0.375rem; --r-3xl: 0.5rem;
+  --density: 0.88;
+  --edge-w: 1px;
+  --edge-c: var(--edge-strong);
+  --edge-cw: var(--edge-warm-strong);
+  --page-bg: color-mix(in srgb, rgb(var(--app-bg-rgb)) 78%, rgb(var(--p-300)));
+  --card-radius:    0.375rem;
+  --section-gap:    0.625rem;
+  --thumb-size:     2.75rem;
 }
 
+/* Compact Pro — tight spacing and small corners for maximum rows per screen */
 [data-layout="compact"] {
-  --card-radius:    0.5rem;       /* 8px — tight, dense */
-  --card-shadow:    none;
-  --section-gap:    0.25rem;      /* 4px — max density */
-  --thumb-size:     2.25rem;      /* 36px — small thumbnails */
-  --nav-blur:       0px;
-  --surface-blur:   0px;
+  --r-sm: 0.25rem; --r-md: 0.375rem; --r-lg: 0.5rem; --r-xl: 0.625rem; --r-2xl: 0.75rem; --r-3xl: 1rem;
+  --density: 0.76;
+  --edge-w: 1px;
+  --card-radius:    0.75rem;
+  --section-gap:    0.375rem;
+  --thumb-size:     2.25rem;
 }
 
-[data-layout="glass"] {
-  --card-radius:    1.25rem;
-  --card-shadow:    0 8px 32px rgba(15,23,42,0.12);
-  --section-gap:    0.875rem;
-  --thumb-size:     3rem;
-  --nav-blur:       16px;
-  --surface-blur:   10px;
+/* Page background follows the layout */
+.bg-app-bg {
+  background-color: var(--page-bg, rgb(var(--app-bg-rgb)));
 }
 
-/* ── Glass surface helper — add class ze-glass to elements ── */
-.ze-glass {
-  background: color-mix(in srgb, var(--app-surface) 78%, transparent) !important;
-  backdrop-filter: blur(var(--surface-blur));
-  -webkit-backdrop-filter: blur(var(--surface-blur));
-  border-color: color-mix(in srgb, var(--app-border) 70%, transparent) !important;
+/* Layouts other than Flat Studio / Modern use cool grey cards instead of cream ones */
+[data-layout="classic"] .bg-tint,
+[data-layout="executive"] .bg-tint,
+[data-layout="compact"] .bg-tint {
+  background-color: rgb(var(--n-100));
 }
 
-/* Glass nav — applied to bottom nav bar */
-.ze-glass-nav {
-  background: color-mix(in srgb, var(--app-surface) 82%, transparent) !important;
-  backdrop-filter: blur(var(--nav-blur));
-  -webkit-backdrop-filter: blur(var(--nav-blur));
-}
-
-/* Glass header */
+/* Legacy glass helpers are kept as plain flat surfaces so nothing breaks */
+.ze-glass,
+.ze-glass-nav,
 .ze-glass-header {
-  background: color-mix(in srgb, var(--app-surface) 85%, transparent) !important;
-  backdrop-filter: blur(var(--nav-blur));
-  -webkit-backdrop-filter: blur(var(--nav-blur));
+  background: var(--app-surface) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ============================================================
+   WORK LIST — alternate card tint (warm cream, as in the design)
+   ============================================================ */
+:root {
+  --work-card-alt-bg:     var(--tint);
+  --work-card-alt-border: transparent;
+}
+[data-layout="classic"],
+[data-layout="executive"],
+[data-layout="compact"] {
+  --work-card-alt-bg: rgb(var(--n-100));
+}
+
+/* ============================================================
+   CARD EDGES
+   Boxes get a faint outline in their own colour family (a notch
+   darker than the fill) so neighbouring cards never merge.
+   Drawn as an inset shadow so it follows rounded corners everywhere
+   and keeps any floating shadow (--tw-shadow) intact.
+   ============================================================ */
+:is([class*="rounded-2xl"], [class*="rounded-3xl"]):is(.bg-app-surface, .bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100, .bg-field),
+:is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([data-field-free]) {
+  box-shadow: inset 0 0 0 var(--edge-w) var(--edge-c), var(--card-lift), var(--tw-shadow);
+}
+
+:is([class*="rounded-2xl"], [class*="rounded-3xl"]):is(.bg-tint, .bg-accent-soft, .bg-pop-soft, .bg-amber-50, .bg-amber-100, .bg-orange-50, .bg-orange-100, .bg-yellow-50, .bg-yellow-100) {
+  box-shadow: inset 0 0 0 var(--edge-w) var(--edge-cw), var(--card-lift), var(--tw-shadow);
+}
+
+:is([class*="rounded-2xl"], [class*="rounded-3xl"]):is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-violet-50, .bg-sky-50, .bg-teal-50, .bg-cyan-50) {
+  box-shadow: inset 0 0 0 var(--edge-w) rgb(var(--p-200)), var(--card-lift), var(--tw-shadow);
+}
+
+:is([class*="rounded-2xl"], [class*="rounded-3xl"]):is(.bg-emerald-50, .bg-emerald-100, .bg-green-50) {
+  box-shadow: inset 0 0 0 var(--edge-w) #BDE8D0, var(--card-lift), var(--tw-shadow);
+}
+
+:is([class*="rounded-2xl"], [class*="rounded-3xl"]):is(.bg-rose-50, .bg-rose-100, .bg-red-50) {
+  box-shadow: inset 0 0 0 var(--edge-w) #F6C7CE, var(--card-lift), var(--tw-shadow);
+}
+
+/* ============================================================
+   FLAT OVERRIDES
+   Tone separates surfaces instead of outlines or glows.
+   Opt out with data-keep-border where a border IS the control
+   (custom checkboxes, toggles, swatches).
+   ============================================================ */
+
+/* 1. Outlines are removed (dashed upload zones and spinners keep theirs) */
+[class*="border-"]:not([data-keep-border]):not(.animate-spin):not([class*="border-dashed"]):not([class*="border-t-transparent"]) {
+  border-color: transparent !important;
+}
+
+/* 2. Ring "outlines" are removed; focus rings (focus:ring-*) are untouched */
+:is([class^="ring-"], [class*=" ring-"]):not([data-keep-border]) {
+  --tw-ring-color: transparent !important;
+}
+
+/* 3. Row dividers stay, but barely there */
+[class*="divide-"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--app-border) !important;
+}
+
+/* 4. Form fields are filled shapes, not boxes with outlines */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([data-field-free]),
+select:not([data-field-free]),
+textarea:not([data-field-free]) {
+  background-color: var(--field-bg) !important;
+  border-color: transparent !important;
+  color: var(--t-primary);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: none !important;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }
 
 /* Layout-aware smooth transition (respects prefers-reduced-motion) */
 @media (prefers-reduced-motion: no-preference) {
   .ze-layout-transition {
-    transition: border-radius 0.2s ease, box-shadow 0.2s ease;
+    transition: border-radius 0.2s ease;
   }
-}
-
-/* ============================================================
-   WORK LIST — ALTERNATE CARD TINT
-   Derived dynamically from current theme --accent + --app-surface.
-   color-mix() resolves var() at the element's own computed values,
-   so these tokens automatically track whichever theme is active.
-   ============================================================ */
-:root {
-  --work-card-alt-bg:     color-mix(in srgb, var(--accent) 5%, var(--app-surface) 95%);
-  --work-card-alt-border: color-mix(in srgb, var(--accent) 12%, var(--app-border) 88%);
-}
-
-/* ============================================================
-   THEME-AWARE GLOBAL OVERRIDES
-   ============================================================ */
-
-/* Input focus ring follows selected theme accent */
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px var(--accent-soft) !important;
-}
-
-/* Safe-area shortcuts */
-.pt-safe-area { padding-top: env(safe-area-inset-top, 0px); }
-.pb-safe-area { padding-bottom: env(safe-area-inset-bottom, 0px); }
-
-/* Flat modal entrance — snappier, less bounce */
-@keyframes slideUp {
-  0%   { transform: translateY(20px); opacity: 0; }
-  100% { transform: translateY(0);    opacity: 1; }
-}
-.animate-slide-up {
-  animation: slideUp 0.22s ease-out both;
-}
-
-/* Shift notification toast entrance */
-@keyframes slideDownToast {
-  0%   { transform: translateY(-20px); opacity: 0; }
-  100% { transform: translateY(0);     opacity: 1; }
-}
-.ze-toast-enter {
-  animation: slideDownToast 0.22s ease-out both;
 }

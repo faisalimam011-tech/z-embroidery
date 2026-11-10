@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ChevronLeft, Trash2, RotateCcw, ShoppingBag, Wallet,
-  Users, RefreshCw, AlertTriangle,
+  Users, RefreshCw, AlertTriangle, X,
 } from 'lucide-react';
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -27,10 +27,10 @@ function formatCurrency(val) {
 }
 
 const KIND_META = {
-  work:    { label: 'Work Orders',     Icon: ShoppingBag, color: 'text-accent',     bg: 'bg-accent-soft',    border: 'border-accent/20'    },
-  labour:  { label: 'Labour Entries',  Icon: Users,       color: 'text-amber-700',  bg: 'bg-amber-50',       border: 'border-amber-200'    },
-  expense: { label: 'Expenses',        Icon: ShoppingBag, color: 'text-rose-700',   bg: 'bg-rose-50',        border: 'border-rose-200'     },
-  payment: { label: 'Payments',        Icon: Wallet,      color: 'text-emerald-700',bg: 'bg-emerald-50',     border: 'border-emerald-200'  },
+  work:    { label: 'Work Orders',     Icon: ShoppingBag, color: 'text-accent',      bg: 'bg-tint'        },
+  labour:  { label: 'Labour Entries',  Icon: Users,       color: 'text-pop-dark',    bg: 'bg-pop-soft'    },
+  expense: { label: 'Expenses',        Icon: ShoppingBag, color: 'text-rose-600',    bg: 'bg-rose-50'     },
+  payment: { label: 'Payments',        Icon: Wallet,      color: 'text-emerald-600', bg: 'bg-emerald-50'  },
 };
 
 function itemSummary(kind, item) {
@@ -115,15 +115,20 @@ export default function TrashPage({ onBack, onRestore, onPermanentDelete, onFetc
   return (
     <div className="min-h-screen bg-app-bg pb-28">
       {/* Header */}
-      <div className="bg-app-surface border-b border-app-border sticky top-0 z-20 px-4 py-3">
-        <div className="max-w-2xl mx-auto">
+      <div className="bg-app-bg sticky top-0 z-20 px-4 pt-3 pb-2">
+        <div className="max-w-2xl mx-auto bg-app-surface rounded-2xl p-3">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onBack} className="p-2 rounded-xl hover:bg-app-bg transition-colors cursor-pointer">
-              <ChevronLeft className="w-5 h-5 text-t-secondary" />
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back"
+              className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h2 className="text-[15px] font-bold text-t-primary">Recently Deleted</h2>
-              <p className="text-[11px] text-t-muted">
+              <h2 className="text-base font-bold text-t-primary leading-tight">Recently Deleted</h2>
+              <p className="text-xs text-t-muted">
                 {trashed === null ? 'Loading…' : `${totalCount} item${totalCount !== 1 ? 's' : ''} in trash`}
               </p>
             </div>
@@ -131,27 +136,30 @@ export default function TrashPage({ onBack, onRestore, onPermanentDelete, onFetc
               type="button"
               onClick={load}
               disabled={trashed === null}
-              className="p-2 rounded-xl hover:bg-app-bg border border-app-border transition-colors cursor-pointer disabled:opacity-40"
+              className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer disabled:opacity-40"
               title="Refresh trash"
+              aria-label="Refresh trash"
             >
-              <RefreshCw className="w-4 h-4 text-t-muted" />
+              <RefreshCw className="w-4 h-4" />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+      <div className="max-w-2xl mx-auto px-4 pt-4 space-y-5">
         {/* Info banner */}
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-[11px] text-amber-800 leading-relaxed">
-            Deleted items are kept here. Tap <strong>Restore</strong> to bring them back, or <strong>Delete Forever</strong> to permanently remove. Permanent deletion cannot be undone.
+        <div className="bg-tint rounded-2xl p-4 flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-app-surface text-pop-dark flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <p className="text-xs text-t-secondary leading-relaxed pt-0.5">
+            Deleted items are kept here. Tap <strong className="text-t-primary">Restore</strong> to bring them back, or <strong className="text-t-primary">Delete Forever</strong> to permanently remove. Permanent deletion cannot be undone.
           </p>
         </div>
 
         {/* Error */}
         {error && (
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 text-[12px] text-rose-700 font-medium">
+          <div className="bg-rose-50 rounded-2xl px-4 py-3 text-xs text-rose-600 font-medium">
             {error}
           </div>
         )}
@@ -159,17 +167,21 @@ export default function TrashPage({ onBack, onRestore, onPermanentDelete, onFetc
         {/* Loading */}
         {trashed === null && !error && (
           <div className="py-16 text-center">
-            <RefreshCw className="w-6 h-6 text-t-muted mx-auto mb-3 animate-spin" />
-            <p className="text-[12px] text-t-muted">Loading deleted items…</p>
+            <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+              <RefreshCw className="w-6 h-6 animate-spin" />
+            </div>
+            <p className="text-xs text-t-muted">Loading deleted items…</p>
           </div>
         )}
 
         {/* Empty */}
         {trashed !== null && totalCount === 0 && (
           <div className="py-16 text-center">
-            <Trash2 className="w-8 h-8 text-t-muted mx-auto mb-2 opacity-30" />
-            <p className="text-sm font-medium text-t-muted">Trash is empty</p>
-            <p className="text-[11px] text-t-muted mt-1">Deleted items will appear here.</p>
+            <div className="w-14 h-14 rounded-2xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-t-primary">Trash is empty</p>
+            <p className="text-xs text-t-muted mt-1">Deleted items will appear here.</p>
           </div>
         )}
 
@@ -177,55 +189,59 @@ export default function TrashPage({ onBack, onRestore, onPermanentDelete, onFetc
         {trashed && Object.entries(KIND_META).map(([kind, meta]) => {
           const items = trashed[kind] || [];
           if (!items.length) return null;
-          const { label, Icon, color, bg, border } = meta;
+          const { label, Icon, color, bg } = meta;
           return (
-            <div key={kind} className="bg-app-surface border border-app-border rounded-2xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-app-border bg-app-bg flex items-center gap-2">
-                <Icon className={`w-4 h-4 ${color}`} />
-                <p className="text-[12px] font-semibold text-t-muted uppercase tracking-wider flex-1">{label}</p>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${bg} ${color} ${border}`}>{items.length}</span>
+            <section key={kind}>
+              <div className="flex items-center justify-between mb-3 px-1">
+                <p className="text-base font-bold text-t-primary">{label}</p>
+                <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${bg} ${color}`}>{items.length}</span>
               </div>
-              <div className="divide-y divide-app-border">
-                {items.map(item => {
+              <div className="space-y-3">
+                {items.map((item, idx) => {
                   const { title, sub } = itemSummary(kind, item);
                   const isBusy = busyId === item.id;
                   return (
-                    <div key={item.id} className={`flex items-start gap-3 px-4 py-3 ${isBusy ? 'opacity-50' : ''}`}>
-                      <div className={`w-8 h-8 rounded-xl ${bg} border ${border} flex items-center justify-center shrink-0 mt-0.5`}>
-                        <Icon className={`w-4 h-4 ${color}`} />
+                    <div
+                      key={item.id}
+                      className={`flex items-center gap-3 p-4 rounded-2xl ${idx % 2 === 0 ? 'bg-app-surface' : 'bg-tint'} ${isBusy ? 'opacity-50' : ''}`}
+                    >
+                      <div className={`w-10 h-10 rounded-xl ${idx % 2 === 0 ? bg : 'bg-app-surface'} flex items-center justify-center shrink-0`}>
+                        <Icon className={`w-5 h-5 ${color}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12px] font-semibold text-t-primary truncate">{title}</p>
-                        <p className="text-[11px] text-t-muted truncate">{sub}</p>
-                        <p className="text-[10px] text-t-muted mt-0.5 opacity-60">
+                        <p className="text-sm font-bold text-t-primary truncate">{title}</p>
+                        <p className="text-xs text-t-secondary truncate">{sub}</p>
+                        <p className="text-t10 text-t-muted mt-0.5">
                           Deleted {formatDeletedAt(item.deletedAt)}
                         </p>
-                        <div className="flex gap-2 mt-2">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleRestore(kind, item)}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100 active:scale-95 transition-all cursor-pointer disabled:opacity-40"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            Restore
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setConfirmPerm({ kind, item })}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold hover:bg-rose-100 active:scale-95 transition-all cursor-pointer disabled:opacity-40"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            Delete Forever
-                          </button>
-                        </div>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRestore(kind, item)}
+                          title="Restore"
+                          aria-label="Restore"
+                          className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center active:scale-95 transition-all cursor-pointer disabled:opacity-40"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmPerm({ kind, item })}
+                          title="Delete Forever"
+                          aria-label="Delete Forever"
+                          className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center active:scale-95 transition-all cursor-pointer disabled:opacity-40"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
@@ -235,30 +251,48 @@ export default function TrashPage({ onBack, onRestore, onPermanentDelete, onFetc
         const { kind, item } = confirmPerm;
         const { title } = itemSummary(kind, item);
         return (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="bg-app-surface border border-app-border rounded-2xl p-5 max-w-sm w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto mb-3">
-                <Trash2 className="w-5 h-5 text-rose-600" />
+          <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+            <div className="bg-app-surface rounded-t-3xl sm:rounded-3xl sm:max-w-sm w-full shadow-lg animate-slide-up">
+              {/* Drag handle (mobile bottom sheet) */}
+              <div className="sm:hidden flex justify-center pt-3">
+                <span className="w-10 h-1 rounded-full bg-field" />
               </div>
-              <h3 className="text-[15px] font-bold text-t-primary text-center">Delete Forever?</h3>
-              <p className="text-[12px] text-t-muted text-center mt-1.5 leading-relaxed">
-                <strong className="text-t-primary">{title}</strong> will be permanently removed from the database. This cannot be undone.
-              </p>
-              <div className="flex gap-3 mt-4">
-                <button
-                  type="button"
-                  onClick={() => setConfirmPerm(null)}
-                  className="flex-1 py-2 rounded-xl border border-app-border text-sm font-semibold text-t-secondary hover:bg-app-bg transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePermanentDelete}
-                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors cursor-pointer active:scale-95"
-                >
-                  Delete Forever
-                </button>
+              <div className="px-5 pt-4 sm:pt-5 pb-safe-bottom">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0 pt-0.5">
+                    <h3 className="text-base font-bold text-t-primary leading-tight">Delete Forever?</h3>
+                    <p className="text-xs text-t-secondary mt-1.5 leading-relaxed">
+                      <strong className="text-t-primary">{title}</strong> will be permanently removed from the database. This cannot be undone.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPerm(null)}
+                    aria-label="Close"
+                    className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="flex gap-3 mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPerm(null)}
+                    className="flex-1 py-3 rounded-full bg-field text-t-primary text-sm font-semibold active:scale-95 transition-all cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePermanentDelete}
+                    className="flex-1 py-3 rounded-full bg-rose-50 text-rose-600 text-sm font-bold active:scale-95 transition-all cursor-pointer"
+                  >
+                    Delete Forever
+                  </button>
+                </div>
               </div>
             </div>
           </div>

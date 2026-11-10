@@ -4,6 +4,12 @@ import App from './App.jsx'
 import './index.css'
 import { ProcessingProvider } from './contexts/ProcessingContext.jsx'
 import { registerServiceWorker } from './utils/pushNotifications.js'
+import { applyTheme, readStoredTheme, applyFontScale, readStoredFontScale } from './utils/themes.js'
+import { Shirt, RefreshCw } from 'lucide-react'
+
+// Write the colour variables and text size before the first paint so there is no flash of the wrong look.
+applyTheme(readStoredTheme())
+applyFontScale(readStoredFontScale())
 
 // Register service worker for push notifications
 if ('serviceWorker' in navigator) {
@@ -64,20 +70,23 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-3xl mb-4 shadow-lg shadow-indigo-500/30">
-            🧵
+        <div className="min-h-screen bg-app-bg text-t-primary flex flex-col items-center justify-center p-4 text-center">
+          <div className="w-full max-w-sm bg-app-surface rounded-3xl p-6 flex flex-col items-center shadow-lg">
+            <div className="w-16 h-16 rounded-2xl bg-hero text-pop flex items-center justify-center mb-4">
+              <Shirt className="w-8 h-8" />
+            </div>
+            <h2 className="text-xl font-bold mb-2 text-t-primary">Z. Embroidery</h2>
+            <p className="text-sm text-t-secondary max-w-sm mb-6">
+              Ek chota technical issue aaya hai. Kripya niche diye gaye button se page refresh karein, aapka sara data surakshit hai.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-6 py-3 bg-accent text-accent-text font-semibold rounded-full transition-all active:scale-95 text-sm flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh App
+            </button>
           </div>
-          <h2 className="text-xl font-bold mb-2">Z. Embroidery</h2>
-          <p className="text-sm text-slate-300 max-w-sm mb-6">
-            Ek chota technical issue aaya hai. Kripya niche diye gaye button se page refresh karein, aapka sara data surakshit hai.
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-md transition-all active:scale-95 text-sm"
-          >
-            🔄 Refresh App
-          </button>
         </div>
       );
     }

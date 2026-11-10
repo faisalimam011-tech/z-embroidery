@@ -32,6 +32,7 @@ coverage/
 
 # Local tooling artifacts
 .repair-backup/
+photo-backup/
 .agents/
 
 # Scratch / test files

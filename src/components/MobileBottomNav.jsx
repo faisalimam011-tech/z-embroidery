@@ -1,13 +1,6 @@
 import React from 'react';
 import { Layers, User, Plus, ShoppingBag } from 'lucide-react';
 
-const WORKER_COLORS = [
-  { active: 'text-amber-600' },
-  { active: 'text-sky-600'   },
-  { active: 'text-violet-600' },
-  { active: 'text-emerald-600' },
-];
-
 export default function MobileBottomNav({
   activeMainTab,
   setActiveMainTab,
@@ -16,117 +9,100 @@ export default function MobileBottomNav({
   onOpenSupabaseModal,
   inProgressCount,
   activeWorkers = [],
-  layout = 'classic',
+  layout = 'studio',
 }) {
-  const isGlass = layout === 'glass';
   const isCompact = layout === 'compact';
   const isModern = layout === 'modern';
+  const isExecutive = layout === 'executive';
 
-  const navPy = isCompact ? 'py-1' : 'py-1.5';
-  const btnPy = isCompact ? 'py-0.5' : 'py-1';
-  const iconSize = isCompact ? 'w-4 h-4' : 'w-5 h-5';
-  const labelSize = isCompact ? 'text-[9px]' : 'text-[10px]';
-  const fabSize = isCompact ? 'w-9 h-9 -mt-3' : 'w-11 h-11 -mt-4';
+  const iconSize = isCompact ? 'w-[18px] h-[18px]' : 'w-5 h-5';
+  const labelSize = isCompact ? 'text-t9' : 'text-t10';
+  const slotPy = isCompact ? 'py-1' : 'py-1.5';
+  const fabSize = isCompact ? 'w-12 h-12 -mt-5' : isExecutive ? 'w-[52px] h-[52px] -mt-5' : 'w-14 h-14 -mt-6';
 
-  // Modern layout: pill-style active background instead of underline bar
-  const modernActiveClass = 'bg-accent/10 rounded-full px-2';
+  // Modern layout: soft pill behind the active slot instead of the dot
+  const modernActiveClass = 'bg-accent-soft';
 
-  const navContainerClass = `md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-app-border px-2 ${navPy} pb-safe shadow-sm ${isGlass ? 'ze-glass-nav' : 'bg-app-surface'}`;
+  const slotClass = (isActive) =>
+    `flex flex-col items-center justify-center ${slotPy} px-1 rounded-2xl transition-colors relative ${
+      isActive
+        ? `text-accent font-semibold${isModern ? ` ${modernActiveClass}` : ''}`
+        : 'text-t-muted'
+    }`;
+
+  // Small amber dot under the active slot (kept in the layout when inactive so slots do not jump)
+  const activeDot = (active) => (
+    <span className={`mt-1 w-1.5 h-1.5 rounded-full ${active && !isModern ? 'bg-pop' : 'bg-transparent'}`} />
+  );
+
+  const renderWorkerSlot = (index) => {
+    const worker = activeWorkers[index];
+    if (!worker) return <div aria-hidden="true" />;
+    const tabKey = worker.name.toLowerCase();
+    const isActive = activeMainTab === tabKey;
+    return (
+      <button
+        key={worker.id}
+        onClick={() => setActiveMainTab(tabKey)}
+        className={slotClass(isActive)}
+      >
+        <User className={iconSize} />
+        <span className={`${labelSize} mt-0.5 max-w-[56px] truncate`}>{worker.name}</span>
+        {activeDot(isActive)}
+      </button>
+    );
+  };
 
   return (
-    <div className={navContainerClass}>
-      <div className="flex items-center justify-around">
+    <div
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-app-surface rounded-t-3xl shadow-lg px-3 pt-2"
+      style={{
+        paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)',
+        boxShadow: '0 -10px 28px -14px rgb(var(--p-900) / 0.30)',
+      }}
+    >
+      <div className="grid grid-cols-5 items-end">
 
         {/* Work Tab */}
         <button
           onClick={() => setActiveMainTab('work')}
-          className={`flex flex-col items-center ${btnPy} px-3 rounded-xl transition-colors relative ${
-            activeMainTab === 'work'
-              ? `text-accent font-semibold${isModern ? ` ${modernActiveClass}` : ''}`
-              : 'text-t-muted'
-          }`}
+          className={slotClass(activeMainTab === 'work')}
         >
           <div className="relative">
             <Layers className={iconSize} />
             {inProgressCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500" />
-              </span>
+              <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-pop" />
             )}
           </div>
           <span className={`${labelSize} mt-0.5`}>Work</span>
-          {activeMainTab === 'work' && !isModern && (
-            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-accent" />
-          )}
+          {activeDot(activeMainTab === 'work')}
         </button>
 
         {/* First worker tab */}
-        {activeWorkers[0] && (() => {
-          const worker = activeWorkers[0];
-          const tabKey = worker.name.toLowerCase();
-          const isActive = activeMainTab === tabKey;
-          return (
-            <button
-              key={worker.id}
-              onClick={() => setActiveMainTab(tabKey)}
-              className={`flex flex-col items-center ${btnPy} px-3 rounded-xl transition-colors relative ${
-                isActive
-                  ? `${WORKER_COLORS[0].active} font-semibold${isModern ? ` ${modernActiveClass}` : ''}`
-                  : 'text-t-muted'
-              }`}
-            >
-              <User className={iconSize} />
-              <span className={`${labelSize} mt-0.5 max-w-[52px] truncate`}>{worker.name}</span>
-              {isActive && !isModern && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-amber-500" />}
-            </button>
-          );
-        })()}
+        {renderWorkerSlot(0)}
 
         {/* Center + Add Work Button */}
-        <button
-          onClick={onOpenWorkModal}
-          className={`${fabSize} rounded-full bg-accent text-white flex items-center justify-center shadow-md active:scale-95 transition-transform`}
-        >
-          <Plus className={iconSize} />
-        </button>
+        <div className="flex justify-center">
+          <button
+            onClick={() => onOpenWorkModal()}
+            aria-label="Add Work"
+            className={`${fabSize} rounded-full bg-pop text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform`}
+          >
+            <Plus className="w-6 h-6" strokeWidth={2.5} />
+          </button>
+        </div>
 
         {/* Second worker tab */}
-        {activeWorkers[1] && (() => {
-          const worker = activeWorkers[1];
-          const tabKey = worker.name.toLowerCase();
-          const isActive = activeMainTab === tabKey;
-          return (
-            <button
-              key={worker.id}
-              onClick={() => setActiveMainTab(tabKey)}
-              className={`flex flex-col items-center ${btnPy} px-3 rounded-xl transition-colors relative ${
-                isActive
-                  ? `${WORKER_COLORS[1].active} font-semibold${isModern ? ` ${modernActiveClass}` : ''}`
-                  : 'text-t-muted'
-              }`}
-            >
-              <User className={iconSize} />
-              <span className={`${labelSize} mt-0.5 max-w-[52px] truncate`}>{worker.name}</span>
-              {isActive && !isModern && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-sky-500" />}
-            </button>
-          );
-        })()}
+        {renderWorkerSlot(1)}
 
         {/* Expense Tab */}
         <button
           onClick={() => setActiveMainTab('expense')}
-          className={`flex flex-col items-center ${btnPy} px-3 rounded-xl transition-colors relative ${
-            activeMainTab === 'expense'
-              ? `text-rose-600 font-semibold${isModern ? ` ${modernActiveClass}` : ''}`
-              : 'text-t-muted'
-          }`}
+          className={slotClass(activeMainTab === 'expense')}
         >
           <ShoppingBag className={iconSize} />
           <span className={`${labelSize} mt-0.5`}>Expense</span>
-          {activeMainTab === 'expense' && !isModern && (
-            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-rose-500" />
-          )}
+          {activeDot(activeMainTab === 'expense')}
         </button>
 
       </div>

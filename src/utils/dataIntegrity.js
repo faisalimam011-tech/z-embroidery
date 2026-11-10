@@ -13,8 +13,8 @@ export const canOrderBeSettled = item => {
   if (!item) return false;
   const pieces = Number(item.pieces) || 0;
   const price = item.price !== '' && item.price !== null && item.price !== undefined ? Number(item.price) : 0;
-  const totalPrice = item.totalPrice !== '' && item.totalPrice !== null && item.totalPrice !== undefined 
-    ? Number(item.totalPrice) 
+  const totalPrice = item.totalPrice !== '' && item.totalPrice !== null && item.totalPrice !== undefined
+    ? Number(item.totalPrice)
     : (pieces * price);
   return price > 0 && totalPrice > 0;
 };

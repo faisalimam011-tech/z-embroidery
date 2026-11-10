@@ -701,6 +701,17 @@ export default function App() {
   };
 
   const applySnapshot = result => {
+    const cloudTotal = (result.workData?.length || 0) + (result.labourData?.length || 0) + (result.paymentData?.length || 0);
+    const localTotal = getStoredWorkData().length + getStoredLabourData().length + getStoredPaymentData().length;
+    // Never wipe local data with an empty cloud — protects against fresh-DB overwriting device cache
+    if (cloudTotal === 0 && localTotal > 0) {
+      loaded.current = true;
+      setHasLoaded(true);
+      setIsSupabaseConnected(true);
+      setSyncError('');
+      setLastSyncTime(new Date().toLocaleTimeString());
+      return;
+    }
     setWorkData(result.workData);
     setLabourData(result.labourData);
     setExpenseData(result.expenseData);
@@ -764,7 +775,7 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public' }, pull)
       .subscribe(status => { if (status === 'SUBSCRIBED') pull(); });
     pull();
-    const timer = setInterval(pull, 15000); // WebSocket failure must not leave devices stale forever.
+    const timer = setInterval(pull, 120000); // Poll every 2 min — realtime WebSocket handles live updates.
     document.addEventListener('visibilitychange', pull);
     window.addEventListener('focus', pull);
     window.addEventListener('online', pull);
@@ -1008,7 +1019,7 @@ export default function App() {
   };
   const handleSavePayment = item => runMutation(db => db.save('payment', item, editingPaymentItem), 'Payment saved.', editingPaymentItem ? 'Updating Payment' : 'Recording Payment');
   const handleDeletePayment = id => runMutation(db => db.remove('payment', paymentData.find(p => p.id === id)), 'Payment deleted.', 'Deleting Payment');
-  const handleOpenAddLabour = (name = 'Dilshad') => { setEditingLabourItem(null); setDefaultLabourForModal(name); setIsLabourModalOpen(true); };
+  const handleOpenAddLabour = (name) => { setEditingLabourItem(null); setDefaultLabourForModal(name || activeWorkers[0]?.name || ''); setIsLabourModalOpen(true); };
   const handleOpenEditLabour = item => { setEditingLabourItem(item); setDefaultLabourForModal(item.labourName); setIsLabourModalOpen(true); };
   const handleSaveLabour = item => runMutation(db => db.save('labour', item, editingLabourItem), 'Labour entry saved.', editingLabourItem ? 'Updating Labour' : 'Adding Kharcha');
   const handleDeleteLabour = id => runMutation(db => db.remove('labour', labourData.find(w => w.id === id)), 'Labour entry deleted.', 'Deleting Labour');
@@ -1827,6 +1838,7 @@ export default function App() {
         onSave={handleSaveLabour}
         editingItem={editingLabourItem}
         defaultLabour={defaultLabourForModal}
+        workers={activeWorkers}
       />
 
       <ExpenseModal

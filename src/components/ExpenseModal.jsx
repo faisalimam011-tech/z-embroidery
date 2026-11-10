@@ -86,40 +86,40 @@ export default function ExpenseModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-      <div 
-        className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 overflow-y-auto">
+      <div
+        className="bg-app-surface rounded-3xl shadow-lg w-full max-w-lg overflow-hidden animate-bounce-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-rose-600 via-pink-600 to-rose-700 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-white/20 rounded-xl backdrop-blur-sm">
-              <ShoppingBag className="w-5 h-5 text-rose-100" />
+        <div className="px-5 pt-5 pb-1 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-lg">
+            <div className="min-w-0">
+              <h3 className="font-bold text-base text-t-primary leading-tight">
                 {editingItem ? 'Edit Material Expense' : 'Add Material Expense'}
               </h3>
-              <p className="text-xs text-rose-100/90">
+              <p className="text-xs text-t-muted">
                 Record fabric, zari, thread, needles or raw material costs
               </p>
             </div>
           </div>
-          <button 
+          <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/20 text-white/90 hover:text-white transition-colors"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {/* Date */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-t-muted mb-1.5">
               Date
             </label>
             <div className="relative">
@@ -127,14 +127,14 @@ export default function ExpenseModal({
                 type="date"
                 value={formData.date}
                 onChange={e => setFormData({ ...formData, date: e.target.value })}
-                className="w-full bg-white text-slate-800 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100 box-border appearance-none"
+                className="w-full bg-field text-t-primary px-4 py-3 rounded-xl text-sm focus:outline-none box-border appearance-none"
               />
             </div>
           </div>
 
           {/* Product Name */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-t-muted mb-1.5">
               Product Name / Material
             </label>
             <input
@@ -142,25 +142,26 @@ export default function ExpenseModal({
               placeholder="e.g. Zari Thread Reel, Velvet Cloth, Needles, Lace..."
               value={formData.productName}
               onChange={e => setFormData({ ...formData, productName: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+              className="w-full px-4 py-3 rounded-xl bg-field text-sm focus:outline-none"
             />
           </div>
 
           {/* Category */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-              Category <span className="text-slate-400 font-normal normal-case">(optional)</span>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-t-muted mb-2">
+              <Tag className="w-3.5 h-3.5" />
+              <span>Category <span className="text-t-muted font-normal">(optional)</span></span>
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {EXPENSE_CATEGORIES.map(cat => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCategory(prev => prev === cat ? null : cat)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
                     category === cat
-                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                      : 'bg-white text-slate-600 border-slate-300 hover:border-rose-400 hover:text-rose-700'
+                      ? 'bg-accent text-accent-text'
+                      : 'bg-field text-t-secondary'
                   }`}
                 >
                   {cat}
@@ -172,7 +173,7 @@ export default function ExpenseModal({
           {/* Quantity & Price */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-t-muted mb-1.5">
                 Quantity
               </label>
               <input
@@ -182,16 +183,16 @@ export default function ExpenseModal({
                 placeholder="e.g. 5 (meters, reels, box)"
                 value={formData.quantity}
                 onChange={e => handleQtyPriceChange('quantity', e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+                className="w-full px-4 py-3 rounded-xl bg-field text-sm focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-t-muted mb-1.5">
                 Price (₹)
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-t-muted font-bold">₹</span>
                 <input
                   type="number"
                   min="0"
@@ -199,45 +200,45 @@ export default function ExpenseModal({
                   placeholder="e.g. 450"
                   value={formData.price}
                   onChange={e => handleQtyPriceChange('price', e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100 font-semibold"
+                  className="w-full pl-9 pr-4 py-3 rounded-xl bg-field text-sm focus:outline-none font-semibold"
                 />
               </div>
             </div>
           </div>
 
           {/* Auto Calculated Total */}
-          <div className="bg-rose-50/70 border border-rose-200 rounded-2xl p-3.5 flex items-center justify-between">
-            <div className="text-xs text-rose-900">
-              <span className="font-bold block uppercase tracking-wider text-[10px]">Total Expense (₹):</span>
-              <span className="text-[11px] text-rose-700">
-                {formData.quantity && formData.price 
-                  ? `${formData.quantity} × ₹${formData.price}` 
+          <div className="bg-tint rounded-2xl p-4 flex items-center justify-between">
+            <div className="text-xs text-t-secondary">
+              <span className="font-semibold block text-xs">Total Expense (₹):</span>
+              <span className="text-xs text-t-muted">
+                {formData.quantity && formData.price
+                  ? `${formData.quantity} × ₹${formData.price}`
                   : (formData.price ? `₹${formData.price}` : '₹0')}
               </span>
             </div>
-            <div className="text-xl font-black text-rose-700">
+            <div className="text-2xl font-bold text-t-primary">
               ₹{(formData.total || 0).toLocaleString('en-IN')}
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-400 italic">
+          <p className="text-xs text-t-muted">
             * All fields are optional. You can submit a blank or partially filled form.
           </p>
 
           {/* Modal Actions */}
-          <div className="pt-3 pb-4 sm:pb-1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-2.5">
+          <div className="pt-1 pb-2 sm:pb-1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto px-5 py-3 sm:py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors text-center"
+              className="w-full sm:w-auto px-6 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all text-center"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`w-full sm:w-auto px-7 py-3 sm:py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${
-                isSubmitting ? 'bg-rose-400 cursor-not-allowed opacity-75' : 'bg-rose-600 hover:bg-rose-700 active:scale-95 shadow-rose-200'
+              className={`w-full sm:w-auto px-7 py-3 rounded-full text-sm font-semibold bg-accent text-accent-text transition-all flex items-center justify-center gap-2 ${
+                isSubmitting ? 'cursor-not-allowed opacity-60' : 'active:scale-95'
               }`}
             >
               <Check className="w-4 h-4" />

@@ -30,29 +30,39 @@ export default function DuplicateDesignModal({ matches = [], onContinue, onCance
     : `${matches.length > 1 ? `${matches.length} similar designs were` : 'A similar design was'} found. Check before saving.`;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/70 backdrop-blur-xs">
-      <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-sm border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full sm:max-w-sm max-h-[94dvh] flex flex-col overflow-hidden animate-slide-up">
+
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center pt-3 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-field" />
+        </div>
 
         {/* Header */}
-        <div className={`px-5 py-3.5 flex items-center justify-between text-white ${
-          isDuplicate ? 'bg-gradient-to-r from-rose-600 to-orange-500' : 'bg-gradient-to-r from-amber-500 to-orange-400'
-        }`}>
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-white/20 rounded-lg">
-              {isDuplicate ? <AlertCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+        <div className="px-5 pt-4 pb-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              isDuplicate ? 'bg-rose-50 text-rose-600' : 'bg-pop-soft text-pop-dark'
+            }`}>
+              {isDuplicate ? <AlertCircle className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
             </div>
-            <div>
-              <h3 className="font-bold text-sm leading-tight">{title}</h3>
-              <p className="text-xs text-white/80 leading-tight mt-0.5">{subtitle}</p>
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-t-primary leading-tight">{title}</h3>
+              <p className="text-xs text-t-muted leading-snug mt-0.5">{subtitle}</p>
             </div>
           </div>
-          <button onClick={onCancel} className="p-1.5 rounded-full hover:bg-white/20 transition-colors cursor-pointer shrink-0">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-field text-t-secondary flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Match list */}
-        <div className="max-h-[52vh] overflow-y-auto px-4 py-3 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-2 space-y-3">
           {matches.map((match, idx) => {
             const w = match.work;
             const label = w.designNumber || w.compDesignNumber || null;
@@ -61,14 +71,14 @@ export default function DuplicateDesignModal({ matches = [], onContinue, onCance
             return (
               <div
                 key={`${w.id}-${match.slotIndex}`}
-                className={`flex gap-3 p-3 rounded-2xl border ${
-                  pct >= 92 ? 'border-rose-200 bg-rose-50/50' :
-                  pct >= 84 ? 'border-amber-200 bg-amber-50/50' :
-                  'border-slate-200 bg-slate-50/50'
+                className={`flex gap-3 p-3 rounded-2xl ${
+                  pct >= 92 ? 'bg-rose-50' :
+                  pct >= 84 ? 'bg-tint' :
+                  'bg-field'
                 }`}
               >
                 {/* Thumbnail */}
-                <div className="w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                <div className="w-16 h-16 shrink-0 rounded-2xl overflow-hidden bg-app-surface">
                   {match.thumbUrl ? (
                     <img
                       src={match.thumbUrl}
@@ -77,7 +87,7 @@ export default function DuplicateDesignModal({ matches = [], onContinue, onCance
                       onError={e => { e.currentTarget.style.display = 'none'; }}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-300 text-[10px]">No img</div>
+                    <div className="w-full h-full flex items-center justify-center text-t-muted text-t10">No img</div>
                   )}
                 </div>
 
@@ -85,28 +95,28 @@ export default function DuplicateDesignModal({ matches = [], onContinue, onCance
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <span className={`text-xs font-extrabold tabular-nums ${
-                      pct >= 92 ? 'text-rose-600' : pct >= 84 ? 'text-amber-600' : 'text-slate-600'
+                      pct >= 92 ? 'text-rose-600' : pct >= 84 ? 'text-pop-dark' : 'text-t-secondary'
                     }`}>
                       {pct}% similar
                     </span>
                     {idx === 0 && matches.length > 1 && (
-                      <span className="text-[9px] font-semibold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md">Top match</span>
+                      <span className="text-t10 font-semibold bg-app-surface text-t-secondary px-2 py-0.5 rounded-full">Top match</span>
                     )}
                   </div>
-                  <p className="text-sm font-bold text-slate-800 truncate mt-0.5">{w.clientName || '—'}</p>
-                  {w.date && <p className="text-[11px] text-slate-500">{fmtDate(w.date)}</p>}
+                  <p className="text-sm font-bold text-t-primary truncate mt-0.5">{w.clientName || '—'}</p>
+                  {w.date && <p className="text-xs text-t-secondary">{fmtDate(w.date)}</p>}
                   {w.addaNumber && (
-                    <p className="text-[11px] text-slate-500">Adaa #{w.addaNumber}</p>
+                    <p className="text-xs text-t-secondary">Adaa #{w.addaNumber}</p>
                   )}
                   {label && (
-                    <p className="text-[10px] text-slate-400 font-mono truncate">{label}</p>
+                    <p className="text-t10 text-t-muted font-mono truncate">{label}</p>
                   )}
 
                   {onViewExisting && (
                     <button
                       type="button"
                       onClick={() => onViewExisting(w)}
-                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:text-sky-700 cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-app-surface text-accent text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
                     >
                       <ExternalLink className="w-3 h-3" />
                       View Existing
@@ -119,18 +129,18 @@ export default function DuplicateDesignModal({ matches = [], onContinue, onCance
         </div>
 
         {/* Footer */}
-        <div className="px-4 pb-5 pt-2 flex gap-2 border-t border-slate-100">
+        <div className="px-5 pt-4 pb-safe-bottom flex gap-3 shrink-0">
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer border border-slate-200"
+            className="flex-1 py-3 rounded-full bg-field text-t-primary text-sm font-semibold active:scale-95 transition-all cursor-pointer"
           >
             Cancel Upload
           </button>
           <button
             type="button"
             onClick={onContinue}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-sky-600 hover:bg-sky-700 shadow-md shadow-sky-200 transition-colors cursor-pointer active:scale-95"
+            className="flex-1 py-3 rounded-full bg-accent text-accent-text text-sm font-semibold active:scale-95 transition-all cursor-pointer"
           >
             Continue Anyway
           </button>

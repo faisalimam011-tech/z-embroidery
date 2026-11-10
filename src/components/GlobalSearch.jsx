@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X, User, ShoppingBag, Scissors, Users } from 'lucide-react';
+import { Search, SearchX, X, User, ShoppingBag, Scissors, Users } from 'lucide-react';
 
 function highlight(text, query) {
   if (!query || !text) return text;
@@ -8,7 +8,7 @@ function highlight(text, query) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-accent/20 text-accent font-semibold rounded-sm px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="bg-amber-200 text-t-primary font-semibold rounded-sm px-0.5">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
@@ -100,51 +100,57 @@ export default function GlobalSearch({
   return (
     <div className="fixed inset-0 z-[60] flex flex-col" onClick={onClose}>
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" />
+      <div className="absolute inset-0 bg-black/40" />
 
       {/* Search panel - slides down from top */}
       <div
-        className="relative mx-auto w-full max-w-lg mt-16 sm:mt-20 mx-4 sm:mx-auto animate-in slide-in-from-top-4 duration-200"
+        className="relative mx-auto w-full max-w-lg mt-16 sm:mt-20 mx-4 sm:mx-auto animate-slide-up"
         onClick={e => e.stopPropagation()}
         style={{ maxWidth: 'min(calc(100vw - 2rem), 520px)', margin: '4rem auto 0' }}
       >
         {/* Search input */}
-        <div className="flex items-center gap-3 px-4 py-3.5 bg-app-surface rounded-2xl shadow-2xl border border-app-border">
-          <Search className="w-5 h-5 text-t-muted shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search clients, orders, designs, workers..."
-            className="flex-1 bg-transparent text-sm text-t-primary placeholder:text-t-muted focus:outline-none"
-          />
-          {query && (
-            <button type="button" onClick={() => setQuery('')} className="p-1 rounded-lg hover:bg-app-bg transition-colors cursor-pointer">
-              <X className="w-4 h-4 text-t-muted" />
-            </button>
-          )}
-          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-app-bg transition-colors cursor-pointer ml-1">
-            <span className="text-xs text-t-muted font-semibold">ESC</span>
+        <div className="flex items-center gap-2 p-3 bg-app-surface rounded-3xl shadow-lg">
+          <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3 bg-field rounded-2xl">
+            <Search className="w-5 h-5 text-accent shrink-0" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search clients, orders, designs, workers..."
+              data-field-free
+              className="flex-1 min-w-0 bg-transparent text-sm text-t-primary placeholder:text-t-muted focus:outline-none"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} className="w-6 h-6 flex items-center justify-center rounded-full bg-app-surface transition-colors cursor-pointer shrink-0">
+                <X className="w-3.5 h-3.5 text-t-muted" />
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={onClose} className="min-h-[44px] px-3.5 rounded-full bg-tint text-accent transition-colors cursor-pointer shrink-0 active:scale-95">
+            <span className="text-xs font-semibold">ESC</span>
           </button>
         </div>
 
         {/* Results */}
         {query.length >= 2 && (
-          <div className="mt-2 bg-app-surface rounded-2xl shadow-2xl border border-app-border overflow-hidden max-h-[60vh] overflow-y-auto">
+          <div className="mt-3 bg-app-surface rounded-3xl shadow-lg overflow-hidden max-h-[60vh] overflow-y-auto p-2">
             {!hasResults ? (
               <div className="px-4 py-8 text-center text-t-muted text-sm">
+                <div className="w-12 h-12 rounded-xl bg-tint text-accent flex items-center justify-center mx-auto mb-3">
+                  <SearchX className="w-6 h-6" />
+                </div>
                 No results for <strong className="text-t-primary">"{query}"</strong>
               </div>
             ) : (
-              <div className="divide-y divide-app-border">
+              <div className="space-y-2">
                 {results.clients.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-t-muted bg-app-bg">Clients</div>
+                    <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-t-muted">Clients</div>
                     {results.clients.map((r, i) => (
-                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-app-bg text-left transition-colors cursor-pointer">
-                        <div className="w-7 h-7 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                          <Users className="w-3.5 h-3.5 text-accent" />
+                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3 hover:bg-app-bg active:bg-app-bg text-left transition-colors cursor-pointer">
+                        <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                          <Users className="w-[18px] h-[18px]" />
                         </div>
                         <span className="text-sm font-semibold text-t-primary">{highlight(r.label, query)}</span>
                       </button>
@@ -153,15 +159,15 @@ export default function GlobalSearch({
                 )}
                 {results.orders.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-t-muted bg-app-bg">Orders</div>
+                    <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-t-muted">Orders</div>
                     {results.orders.map((r, i) => (
-                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-app-bg text-left transition-colors cursor-pointer">
-                        <div className="w-7 h-7 rounded-lg bg-accent-soft flex items-center justify-center shrink-0">
-                          <ShoppingBag className="w-3.5 h-3.5 text-accent" />
+                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3 hover:bg-app-bg active:bg-app-bg text-left transition-colors cursor-pointer">
+                        <div className="w-10 h-10 rounded-xl bg-pop-soft text-pop-dark flex items-center justify-center shrink-0">
+                          <ShoppingBag className="w-[18px] h-[18px]" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-t-primary truncate">{highlight(r.label, query)}</p>
-                          <p className="text-[11px] text-t-muted">{highlight(r.sub, query)}</p>
+                          <p className="text-xs text-t-muted">{highlight(r.sub, query)}</p>
                         </div>
                       </button>
                     ))}
@@ -169,15 +175,15 @@ export default function GlobalSearch({
                 )}
                 {results.designs.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-t-muted bg-app-bg">Designs</div>
+                    <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-t-muted">Designs</div>
                     {results.designs.map((r, i) => (
-                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-app-bg text-left transition-colors cursor-pointer">
-                        <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center shrink-0">
-                          <Scissors className="w-3.5 h-3.5 text-purple-600" />
+                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3 hover:bg-app-bg active:bg-app-bg text-left transition-colors cursor-pointer">
+                        <div className="w-10 h-10 rounded-xl bg-field text-accent flex items-center justify-center shrink-0">
+                          <Scissors className="w-[18px] h-[18px]" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-t-primary font-mono">{highlight(r.label, query)}</p>
-                          <p className="text-[11px] text-t-muted">{r.sub}</p>
+                          <p className="text-xs text-t-muted">{r.sub}</p>
                         </div>
                       </button>
                     ))}
@@ -185,15 +191,15 @@ export default function GlobalSearch({
                 )}
                 {results.labour.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-t-muted bg-app-bg">Labour</div>
+                    <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-t-muted">Labour</div>
                     {results.labour.map((r, i) => (
-                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-app-bg text-left transition-colors cursor-pointer">
-                        <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
-                          <User className="w-3.5 h-3.5 text-amber-700" />
+                      <button key={i} type="button" onClick={() => handleSelect(r)} className="w-full px-3 py-2.5 rounded-2xl flex items-center gap-3 hover:bg-app-bg active:bg-app-bg text-left transition-colors cursor-pointer">
+                        <div className="w-10 h-10 rounded-xl bg-hero text-pop flex items-center justify-center shrink-0">
+                          <User className="w-[18px] h-[18px]" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-t-primary">{highlight(r.label, query)}</p>
-                          <p className="text-[11px] text-t-muted">{r.sub}</p>
+                          <p className="text-xs text-t-muted">{r.sub}</p>
                         </div>
                       </button>
                     ))}
@@ -205,7 +211,8 @@ export default function GlobalSearch({
         )}
 
         {query.length > 0 && query.length < 2 && (
-          <div className="mt-2 bg-app-surface rounded-2xl border border-app-border px-4 py-3 text-xs text-t-muted text-center">
+          <div className="mt-3 bg-app-surface rounded-3xl px-4 py-3.5 text-xs text-t-muted text-center flex items-center justify-center gap-2 shadow-lg">
+            <Search className="w-4 h-4 text-accent shrink-0" />
             Type at least 2 characters to search
           </div>
         )}
