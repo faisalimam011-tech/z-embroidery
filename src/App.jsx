@@ -36,7 +36,7 @@ import NotificationPermissionPrompt from './components/NotificationPermissionPro
 import ShiftNotificationToast from './components/ShiftNotificationToast';
 import { getNotificationPermission, requestNotificationPermission, subscribeToPush, triggerShiftPush, syncShiftConfig } from './utils/pushNotifications';
 import { getSupabaseClient } from './utils/supabaseClient';
-import { fetchAllFromSupabase, repository, toDbLabourSettlement, fromDbLabourSettlement } from './utils/supabaseHelper';
+import { fetchAllFromSupabase, fetchWorkOrderFull, repository, toDbLabourSettlement, fromDbLabourSettlement } from './utils/supabaseHelper';
 import SettlementHistoryPage from './components/SettlementHistoryPage';
 import ClientLedgerPage from './components/ClientLedgerPage';
 import AttendanceCalendarPage from './components/AttendanceCalendarPage';
@@ -925,8 +925,36 @@ export default function App() {
     setDefaultClientForModal(clientName && clientName !== 'All' ? clientName : activeClientTab !== 'All' ? activeClientTab : clientList[0] || '');
     setIsWorkModalOpen(true);
   };
-  const handleOpenEditWork = item => { setEditingWorkItem(item); setIsWorkModalOpen(true); };
-  const handleOpenEditWorkDesign = item => { setEditingWorkItem(item); setWorkModalScrollToDesign(true); setIsWorkModalOpen(true); };
+  const handleOpenEditWork = async item => {
+    setEditingWorkItem(item);
+    setIsWorkModalOpen(true);
+    // Lazy-load full notes + images (skipped in initial sync to avoid 6+ MB payload)
+    if (!item.notes && !item.imageUrl) {
+      try {
+        const full = await fetchWorkOrderFull(item.id);
+        if (full) {
+          const { fromDbWorkOrder } = await import('./utils/supabaseHelper');
+          setEditingWorkItem(fromDbWorkOrder(full));
+          setWorkData(prev => prev.map(w => w.id === item.id ? fromDbWorkOrder(full) : w));
+        }
+      } catch (_) {}
+    }
+  };
+  const handleOpenEditWorkDesign = async item => {
+    setEditingWorkItem(item);
+    setWorkModalScrollToDesign(true);
+    setIsWorkModalOpen(true);
+    if (!item.notes && !item.imageUrl) {
+      try {
+        const full = await fetchWorkOrderFull(item.id);
+        if (full) {
+          const { fromDbWorkOrder } = await import('./utils/supabaseHelper');
+          setEditingWorkItem(fromDbWorkOrder(full));
+          setWorkData(prev => prev.map(w => w.id === item.id ? fromDbWorkOrder(full) : w));
+        }
+      } catch (_) {}
+    }
+  };
   const handleSaveWork = item => {
     // Use the freshest copy from workData as `previous` — intermediate saves (thumbnail, status)
     // update the DB's updated_at, making editingWorkItem stale and causing false conflict errors.

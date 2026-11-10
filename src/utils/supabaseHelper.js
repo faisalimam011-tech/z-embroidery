@@ -230,6 +230,7 @@ export const tableSpecs = {
 };
 export const repository = () => createRepository(getSupabaseClient(), tableSpecs);
 export const fetchAllFromSupabase = () => repository().fetchAll();
+export const fetchWorkOrderFull = (id) => repository().fetchWorkOrderFull(id);
 export const testSupabaseConnection = async () => {
   try { await fetchAllFromSupabase(); return { success: true, message: 'All database tables are reachable.' }; }
   catch (error) { return { success: false, error: error.message }; }

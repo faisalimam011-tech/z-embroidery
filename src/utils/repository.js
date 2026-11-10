@@ -4,11 +4,11 @@ const check = result => { if (result.error) throw new Error(result.error.message
 export function createRepository(client, specs) {
   if (!client) throw new Error('Database is not configured.');
   // specs[kind] = [table, encode, decode, softDelete?]
-  async function readTable(table, key = 'id', softDelete = false) {
+  async function readTable(table, key = 'id', softDelete = false, select = '*') {
     const rows = [];
     // Use small pages even when the server has a lower-than-default row limit.
     for (let offset = 0; ; ) {
-      let q = client.from(table).select('*');
+      let q = client.from(table).select(select);
       if (softDelete) q = q.is('deleted_at', null);
       const page = check(await q.order(key).range(offset, offset + 199));
       if (!page.length) return rows;
@@ -88,10 +88,19 @@ export function createRepository(client, specs) {
     if (rows.length !== orders.length) throw new Error(`${rows.length} of ${orders.length} orders updated; other orders changed on another device. Refresh and review the selection.`);
     return rows.map(specs.work[2]);
   }
+  // work_orders.notes stores base64 images (can be 6+ MB total).
+  // Skip it on initial sync — load full details lazily when a specific order is opened.
+  const WORK_META = 'id,client_name,date,adda_number,pieces,price,total_price,status,' +
+    'settled,settled_date,settlement_batch_id,design_number,comp_design_number,' +
+    'completed_pieces,is_cleared,deleted_at,updated_at,submitted_date,image_hashes';
+
   async function fetchAll() {
     const entries = Object.entries(specs);
     const fetched = await Promise.all([
-      ...entries.map(([, [table,, decode, softDelete]]) => readTable(table, 'id', softDelete).then(rows => rows.map(decode))),
+      ...entries.map(([kind, [table,, decode, softDelete]]) => {
+        const sel = kind === 'work' ? WORK_META : '*';
+        return readTable(table, 'id', softDelete, sel).then(rows => rows.map(decode));
+      }),
       readTable('clients', 'name')
     ]);
     const result = { success: true };
@@ -122,5 +131,10 @@ export function createRepository(client, specs) {
     result.clientCount = (data.clientList || []).length;
     return result;
   }
-  return { fetchAll, save, remove, restore, permanentDelete, fetchTrashed, setSettlement, addClient, deleteClient, importMissing };
+  async function fetchWorkOrderFull(id) {
+    const rows = check(await client.from('work_orders').select('*').eq('id', id).limit(1));
+    return rows.length ? rows[0] : null;
+  }
+
+  return { fetchAll, fetchWorkOrderFull, save, remove, restore, permanentDelete, fetchTrashed, setSettlement, addClient, deleteClient, importMissing };
 }
