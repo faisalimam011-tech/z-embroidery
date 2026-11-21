@@ -36,7 +36,8 @@ import NotificationPermissionPrompt from './components/NotificationPermissionPro
 import ShiftNotificationToast from './components/ShiftNotificationToast';
 import { getNotificationPermission, requestNotificationPermission, subscribeToPush, triggerShiftPush, syncShiftConfig } from './utils/pushNotifications';
 import { getSupabaseClient } from './utils/supabaseClient';
-import { fetchAllFromSupabase, fetchWorkOrderFull, repository, toDbLabourSettlement, fromDbLabourSettlement } from './utils/supabaseHelper';
+import { fetchAllFromSupabase, fetchWorkOrderFull, repository, toDbLabourSettlement, fromDbLabourSettlement, fromDbWorkOrder } from './utils/supabaseHelper';
+import { unpackNotesWithImage } from './utils/imageHelper';
 import SettlementHistoryPage from './components/SettlementHistoryPage';
 import ClientLedgerPage from './components/ClientLedgerPage';
 import AttendanceCalendarPage from './components/AttendanceCalendarPage';
@@ -712,14 +713,24 @@ export default function App() {
       setLastSyncTime(new Date().toLocaleTimeString());
       return;
     }
-    setWorkData(result.workData);
+    // Preserve lazy-loaded notes/images in memory — cloud skips notes column for perf.
+    // Without this, every 2-min poll wipes any images the user already loaded.
+    setWorkData(prev => {
+      const notesCache = {};
+      for (const w of prev) {
+        if (w.notes || w.imageUrl || w.imageUrls?.length) {
+          notesCache[w.id] = { notes: w.notes, imageUrl: w.imageUrl, imageUrls: w.imageUrls, thumbnailIndex: w.thumbnailIndex };
+        }
+      }
+      return result.workData.map(w => notesCache[w.id] ? { ...w, ...notesCache[w.id] } : w);
+    });
     setLabourData(result.labourData);
     setExpenseData(result.expenseData);
     setPaymentData(result.paymentData);
     setStitchData(result.stitchData || []);
     setClientList(result.clientList);
     setClientPhotos(result.clientPhotos || {});
-    saveWorkData(result.workData);
+    saveWorkData(result.workData); // save without notes (notes fetched lazily)
     saveLabourData(result.labourData);
     saveExpenseData(result.expenseData);
     savePaymentData(result.paymentData);
@@ -753,6 +764,40 @@ export default function App() {
     }
   };
   refreshRef.current = refresh;
+
+  // After first sync, batch-load notes in background (3 orders at a time) so images appear in
+  // the Design Library and work-order thumbnails without the user having to open each order.
+  useEffect(() => {
+    if (!hasLoaded) return;
+    const ids = workData.filter(w => !w.imageUrl && !w.notes).map(w => w.id);
+    if (!ids.length) return;
+    let cancelled = false;
+    const run = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      for (let i = 0; i < ids.length; i += 3) {
+        if (cancelled) break;
+        const batchIds = ids.slice(i, i + 3);
+        try {
+          const { data, error } = await supabase.from('work_orders').select('id,notes').in('id', batchIds);
+          if (!error && data?.length && !cancelled) {
+            const map = Object.fromEntries(data.map(r => [r.id, r.notes || '']));
+            setWorkData(prev => prev.map(w => {
+              if (!Object.hasOwn(map, w.id) || w.notes || w.imageUrl) return w;
+              const rawNotes = map[w.id];
+              if (!rawNotes) return w;
+              const { notes, imageUrl, imageUrls, thumbnailIndex } = unpackNotesWithImage(rawNotes, '');
+              return { ...w, notes, imageUrl, imageUrls, thumbnailIndex };
+            }));
+          }
+        } catch (_) {}
+        if (i + 3 < ids.length) await new Promise(r => setTimeout(r, 300));
+      }
+    };
+    // Small delay so the UI renders before we start the heavy batch fetch
+    const timer = setTimeout(run, 1000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [hasLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // Preserve each device's old cache for recovery before the first cloud read.
@@ -933,9 +978,9 @@ export default function App() {
       try {
         const full = await fetchWorkOrderFull(item.id);
         if (full) {
-          const { fromDbWorkOrder } = await import('./utils/supabaseHelper');
-          setEditingWorkItem(fromDbWorkOrder(full));
-          setWorkData(prev => prev.map(w => w.id === item.id ? fromDbWorkOrder(full) : w));
+          const decoded = fromDbWorkOrder(full);
+          setEditingWorkItem(decoded);
+          setWorkData(prev => prev.map(w => w.id === item.id ? decoded : w));
         }
       } catch (_) {}
     }
@@ -948,9 +993,9 @@ export default function App() {
       try {
         const full = await fetchWorkOrderFull(item.id);
         if (full) {
-          const { fromDbWorkOrder } = await import('./utils/supabaseHelper');
-          setEditingWorkItem(fromDbWorkOrder(full));
-          setWorkData(prev => prev.map(w => w.id === item.id ? fromDbWorkOrder(full) : w));
+          const decoded = fromDbWorkOrder(full);
+          setEditingWorkItem(decoded);
+          setWorkData(prev => prev.map(w => w.id === item.id ? decoded : w));
         }
       } catch (_) {}
     }
@@ -1761,6 +1806,7 @@ export default function App() {
             labourData={labourData}
             workers={activeWorkers}
             onBack={() => setActiveMainTab('labour-all')}
+            onDeleteAbsent={handleDeleteLabour}
           /></div>
         )}
 

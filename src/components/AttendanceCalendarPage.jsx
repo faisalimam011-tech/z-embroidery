@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, PowerOff, UserCheck, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, PowerOff, UserCheck, Clock, Trash2 } from 'lucide-react';
 import { getDayStatuses } from '../utils/dayStatus';
 
 const MONTH_NAMES = [
@@ -42,6 +42,7 @@ export default function AttendanceCalendarPage({
   labourData = [],
   workers = [],
   onBack,
+  onDeleteAbsent,
 }) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -65,27 +66,36 @@ export default function AttendanceCalendarPage({
   const pad = (n) => String(n).padStart(2, '0');
   const yyyymmdd = (d) => `${year}-${pad(month + 1)}-${pad(d)}`;
 
-  // build lookup: date → {absent, halfDay, reason}
+  // build lookup: date → {id, halfDay, reason}
   const absentMap = useMemo(() => {
     const map = {};
     labourData
       .filter(l => l.labourName === selectedWorker && l.isAbsent)
       .forEach(l => {
-        map[l.date] = { halfDay: l.isHalfDay, reason: l.absenceReason };
+        map[l.date] = { id: l.id, halfDay: l.isHalfDay, reason: l.absenceReason };
       });
     return map;
   }, [labourData, selectedWorker]);
 
-  // holiday lookup: date → {reason}
+  // holiday lookup: date → {id, reason}
   const holidayMap = useMemo(() => {
     const map = {};
     labourData
       .filter(l => l.labourName === selectedWorker && l.isHoliday)
       .forEach(l => {
-        map[l.date] = { reason: l.holidayReason || '' };
+        map[l.date] = { id: l.id, reason: l.holidayReason || '' };
       });
     return map;
   }, [labourData, selectedWorker]);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  const handleDeleteConfirm = () => {
+    if (confirmDeleteId && onDeleteAbsent) {
+      onDeleteAbsent(confirmDeleteId);
+    }
+    setConfirmDeleteId(null);
+  };
 
   // Machine Closed — business-level day status from localStorage
   const [allDayStatuses] = useState(() => getDayStatuses());
@@ -338,6 +348,15 @@ export default function AttendanceCalendarPage({
                         <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">
                           Holiday · ₹0
                         </span>
+                        {onDeleteAbsent && info.id && (
+                          <button
+                            onClick={() => setConfirmDeleteId(info.id)}
+                            className="w-9 h-9 flex items-center justify-center rounded-full bg-rose-50 text-rose-500 active:scale-95 transition-all shrink-0"
+                            title="Remove holiday"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     );
                   }
@@ -369,6 +388,15 @@ export default function AttendanceCalendarPage({
                       <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${info.halfDay ? 'bg-amber-200 text-amber-900' : 'bg-rose-100 text-rose-700'}`}>
                         {info.halfDay ? 'Half Day' : 'Full Absent'}
                       </span>
+                      {onDeleteAbsent && info.id && (
+                        <button
+                          onClick={() => setConfirmDeleteId(info.id)}
+                          className="w-9 h-9 flex items-center justify-center rounded-full bg-rose-50 text-rose-500 active:scale-95 transition-all shrink-0"
+                          title="Remove absent"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -377,6 +405,33 @@ export default function AttendanceCalendarPage({
           );
         })()}
       </div>
+
+      {/* Confirm delete modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+          <div className="bg-app-surface rounded-t-3xl sm:rounded-3xl shadow-lg w-full sm:max-w-xs p-6 animate-slide-up">
+            <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-t-primary text-center">Remove Entry?</h3>
+            <p className="text-sm text-t-muted text-center mt-1.5">Yeh absent/holiday entry hamesha ke liye delete ho jayegi.</p>
+            <div className="flex gap-2.5 mt-5">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="flex-1 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                className="flex-1 py-3 rounded-full text-sm font-semibold bg-rose-500 text-white active:scale-95 transition-all"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
