@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, PowerOff, UserCheck, Clock, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, UserX, Sun, PowerOff, UserCheck, Clock, Trash2, Ban, Check, Plus, X, AlertCircle } from 'lucide-react';
 import { getDayStatuses } from '../utils/dayStatus';
 
 const MONTH_NAMES = [
@@ -43,6 +43,7 @@ export default function AttendanceCalendarPage({
   workers = [],
   onBack,
   onDeleteAbsent,
+  onAddAbsent,
 }) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
@@ -97,6 +98,34 @@ export default function AttendanceCalendarPage({
     setConfirmDeleteId(null);
   };
 
+  // ── Multi-select / mark-absent mode ──────────────────────
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedDates, setSelectedDates] = useState(new Set());
+  const [markType, setMarkType] = useState('FULL');  // FULL | HALF | HOLIDAY
+  const [markReason, setMarkReason] = useState('');
+  const [isSavingMark, setIsSavingMark] = useState(false);
+
+  const enterSelectMode = () => { setSelectMode(true); setSelectedDates(new Set()); setMarkType('FULL'); setMarkReason(''); };
+  const exitSelectMode  = () => { setSelectMode(false); setSelectedDates(new Set()); };
+
+  const toggleDate = (dateStr) => {
+    setSelectedDates(prev => {
+      const next = new Set(prev);
+      if (next.has(dateStr)) next.delete(dateStr); else next.add(dateStr);
+      return next;
+    });
+  };
+
+  const handleMarkSelected = async () => {
+    if (!onAddAbsent || selectedDates.size === 0) return;
+    setIsSavingMark(true);
+    for (const date of [...selectedDates].sort()) {
+      await onAddAbsent({ labourName: selectedWorker, date, reason: markReason.trim(), dayType: markType });
+    }
+    setIsSavingMark(false);
+    exitSelectMode();
+  };
+
   // Machine Closed — business-level day status from localStorage
   const [allDayStatuses] = useState(() => getDayStatuses());
   const machineClosedMap = useMemo(() => {
@@ -129,16 +158,27 @@ export default function AttendanceCalendarPage({
       <div className="bg-app-bg sticky top-0 z-20 px-4 py-3">
         <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-app-surface text-accent active:scale-90 transition-all cursor-pointer shrink-0">
+            <button type="button" onClick={selectMode ? exitSelectMode : onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-app-surface text-accent active:scale-90 transition-all cursor-pointer shrink-0">
               <ChevronLeft className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-t-primary leading-tight">Attendance</h2>
-              <p className="text-xs text-t-muted">Worker Calendar</p>
+              <h2 className="text-xl font-bold text-t-primary leading-tight">{selectMode ? 'Select Dates' : 'Attendance'}</h2>
+              <p className="text-xs text-t-muted">{selectMode ? `${selectedDates.size} selected · tap dates on calendar` : 'Worker Calendar'}</p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
-              <CalendarDays className="w-5 h-5" />
-            </div>
+            {onAddAbsent && !selectMode && (
+              <button
+                type="button"
+                onClick={enterSelectMode}
+                className="flex items-center gap-1.5 px-3 h-10 rounded-full bg-rose-100 text-rose-600 text-xs font-semibold active:scale-95 transition-all cursor-pointer shrink-0"
+              >
+                <Ban className="w-4 h-4" /> Mark Absent
+              </button>
+            )}
+            {!selectMode && (
+              <div className="w-10 h-10 rounded-xl bg-tint text-accent flex items-center justify-center shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -229,19 +269,35 @@ export default function AttendanceCalendarPage({
                     ? absentInfo.reason
                     : isToday ? 'Today' : '';
 
+              const isSelected = selectedDates.has(dateStr);
+              const isFutureDay = dateStr > todayStr;
+
               return (
                 <div
                   key={`d-${day}`}
                   title={titleText}
                   className="aspect-square flex items-center justify-center"
                 >
-                  <div className={`w-10 h-10 rounded-full flex flex-col items-center justify-center ${cellBg}`}>
-                    <span className={`text-sm leading-none ${numColor}`}>{day}</span>
-                    {isAbsent && <span className="text-t8 text-rose-200 font-semibold mt-0.5 leading-none">ABS</span>}
-                    {isHalf && <span className="text-t8 text-amber-200 font-semibold mt-0.5 leading-none">½</span>}
-                    {isHoliday && <span className="text-t8 text-white font-semibold mt-0.5 leading-none">HOL</span>}
-                    {isMC && <span className="text-t8 text-white/50 font-semibold mt-0.5 leading-none">MC</span>}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={selectMode && !isFutureDay ? () => toggleDate(dateStr) : undefined}
+                    disabled={selectMode && isFutureDay}
+                    className={`w-10 h-10 rounded-full flex flex-col items-center justify-center transition-all ${
+                      selectMode && !isFutureDay ? 'active:scale-90 cursor-pointer' : 'cursor-default'
+                    } ${isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-transparent scale-110' : ''} ${cellBg}`}
+                  >
+                    {selectMode && isSelected ? (
+                      <Check className="w-5 h-5 text-white" />
+                    ) : (
+                      <>
+                        <span className={`text-sm leading-none ${numColor}`}>{day}</span>
+                        {isAbsent && <span className="text-t8 text-rose-200 font-semibold mt-0.5 leading-none">ABS</span>}
+                        {isHalf && <span className="text-t8 text-amber-200 font-semibold mt-0.5 leading-none">½</span>}
+                        {isHoliday && <span className="text-t8 text-white font-semibold mt-0.5 leading-none">HOL</span>}
+                        {isMC && <span className="text-t8 text-white/50 font-semibold mt-0.5 leading-none">MC</span>}
+                      </>
+                    )}
+                  </button>
                 </div>
               );
             })}
@@ -405,6 +461,79 @@ export default function AttendanceCalendarPage({
           );
         })()}
       </div>
+
+      {/* ── Mark Absent bottom action sheet ── */}
+      {selectMode && (
+        <div className="fixed bottom-0 inset-x-0 z-40 pb-safe">
+          <div className="bg-app-surface border-t border-field shadow-2xl rounded-t-3xl p-5 space-y-4 max-w-lg mx-auto">
+
+            {/* Worker + count */}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-t-muted uppercase tracking-wider">Marking for</p>
+                <p className="text-sm font-bold text-t-primary mt-0.5">{selectedWorker}</p>
+              </div>
+              <span className={`text-sm font-bold px-3 py-1 rounded-full ${selectedDates.size > 0 ? 'bg-rose-100 text-rose-700' : 'bg-field text-t-muted'}`}>
+                {selectedDates.size} date{selectedDates.size !== 1 ? 's' : ''} selected
+              </span>
+            </div>
+
+            {/* Type picker */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: 'FULL',    label: 'Full Day',  cls: 'bg-rose-100 text-rose-700',   active: 'bg-rose-500 text-white' },
+                { key: 'HALF',    label: 'Half Day',  cls: 'bg-amber-100 text-amber-800', active: 'bg-amber-500 text-white' },
+                { key: 'HOLIDAY', label: 'Holiday',   cls: 'bg-blue-100 text-blue-700',   active: 'bg-blue-500 text-white' },
+              ].map(({ key, label, cls, active }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setMarkType(key)}
+                  className={`py-2.5 rounded-2xl text-xs font-bold transition-all active:scale-95 ${markType === key ? active : cls}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Reason */}
+            <input
+              type="text"
+              value={markReason}
+              onChange={e => setMarkReason(e.target.value)}
+              placeholder={markType === 'HOLIDAY' ? 'Holiday name (optional)…' : 'Reason (optional)…'}
+              className="w-full px-4 py-3 rounded-2xl text-sm bg-field text-t-primary focus:outline-none"
+            />
+
+            {selectedDates.size === 0 && (
+              <p className="flex items-center gap-1.5 text-xs text-t-muted font-medium">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                Calendar me dates tap karo select karne ke liye
+              </p>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={exitSelectMode}
+                className="flex-1 py-3 rounded-full text-sm font-semibold bg-field text-t-primary active:scale-95 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleMarkSelected}
+                disabled={selectedDates.size === 0 || isSavingMark}
+                className="flex-1 py-3 rounded-full text-sm font-semibold bg-rose-500 text-white active:scale-95 transition-all disabled:opacity-40 flex items-center justify-center gap-1.5"
+              >
+                <Ban className="w-4 h-4" />
+                {isSavingMark ? 'Saving…' : `Mark ${selectedDates.size > 0 ? selectedDates.size : ''} Absent`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirm delete modal */}
       {confirmDeleteId && (

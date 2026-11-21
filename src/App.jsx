@@ -1807,6 +1807,7 @@ export default function App() {
             workers={activeWorkers}
             onBack={() => setActiveMainTab('labour-all')}
             onDeleteAbsent={handleDeleteLabour}
+            onAddAbsent={handleAddAbsent}
           /></div>
         )}
 
