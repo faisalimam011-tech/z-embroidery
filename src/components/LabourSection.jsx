@@ -679,7 +679,15 @@ export default function LabourSection({
                               >
                                 <Edit2 className="w-4 h-4" />
                               </button>
-                              {deleteMode && (
+                              {(item.isAbsent || item.isHoliday) ? (
+                                <button
+                                  onClick={() => setPendingDeleteItem(item)}
+                                  title="Remove absent"
+                                  className="w-9 h-9 flex items-center justify-center rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              ) : deleteMode && (
                                 <button
                                   onClick={() => setPendingDeleteItem(item)}
                                   title="Delete"
@@ -784,7 +792,15 @@ export default function LabourSection({
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          {deleteMode && (
+                          {(item.isAbsent || item.isHoliday) ? (
+                            <button
+                              onClick={() => setPendingDeleteItem(item)}
+                              title="Remove absent"
+                              className="w-10 h-10 flex items-center justify-center rounded-full bg-rose-50 text-rose-600 active:scale-95 transition-all"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : deleteMode && (
                             <button
                               onClick={() => setPendingDeleteItem(item)}
                               className="w-10 h-10 flex items-center justify-center rounded-full bg-rose-50 text-rose-600 active:scale-95 transition-all"
