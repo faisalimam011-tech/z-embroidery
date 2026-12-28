@@ -53,6 +53,65 @@ export default function MobileBottomNav({
     );
   };
 
+  const workerCount = activeWorkers.length;
+
+  // 3-worker layout: Work | W0 | W1 | + | W2 | Expense  (6 cols)
+  if (workerCount >= 3) {
+    return (
+      <div
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-app-surface rounded-t-3xl shadow-lg px-2 pt-2"
+        style={{
+          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)',
+          boxShadow: '0 -10px 28px -14px rgb(var(--p-900) / 0.30)',
+        }}
+      >
+        <div className="grid grid-cols-6 items-end">
+          {/* Work Tab */}
+          <button
+            onClick={() => setActiveMainTab('work')}
+            className={slotClass(activeMainTab === 'work')}
+          >
+            <div className="relative">
+              <Layers className={iconSize} />
+              {inProgressCount > 0 && (
+                <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-pop" />
+              )}
+            </div>
+            <span className={`${labelSize} mt-0.5`}>Work</span>
+            {activeDot(activeMainTab === 'work')}
+          </button>
+
+          {renderWorkerSlot(0)}
+          {renderWorkerSlot(1)}
+
+          {/* Center + Add Work Button */}
+          <div className="flex justify-center">
+            <button
+              onClick={() => onOpenWorkModal()}
+              aria-label="Add Work"
+              className={`${fabSize} rounded-full bg-pop text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform`}
+            >
+              <Plus className="w-6 h-6" strokeWidth={2.5} />
+            </button>
+          </div>
+
+          {renderWorkerSlot(2)}
+
+          {/* Expense Tab */}
+          <button
+            onClick={() => setActiveMainTab('expense')}
+            className={slotClass(activeMainTab === 'expense')}
+          >
+            <ShoppingBag className={iconSize} />
+            <span className={`${labelSize} mt-0.5`}>Expense</span>
+            {activeDot(activeMainTab === 'expense')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Default 2-worker layout (5 cols)
   return (
     <div
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-app-surface rounded-t-3xl shadow-lg px-3 pt-2"

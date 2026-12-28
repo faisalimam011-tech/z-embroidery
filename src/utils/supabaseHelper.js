@@ -309,12 +309,27 @@ create table if not exists public.clients (
 -- If clients already exists, run this in Supabase SQL editor:
 -- ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS photo_url text;
 
+-- 6. Labour Workers Table (Dilshad, Sahil, Ram Kishor, etc.)
+create table if not exists public.workers (
+  id text primary key,
+  name text not null,
+  phone text default '',
+  city text default '',
+  salary numeric default 0,
+  joining_date text,
+  profile_picture text,
+  is_active boolean default true,
+  shift text default 'day',
+  updated_at timestamptz default now()
+);
+
 -- Enable Row Level Security (RLS)
 alter table public.work_orders enable row level security;
 alter table public.labour_entries enable row level security;
 alter table public.expenses enable row level security;
 alter table public.payments enable row level security;
 alter table public.clients enable row level security;
+alter table public.workers enable row level security;
 
 -- Drop existing policies if any
 drop policy if exists "Allow all operations for anon" on public.work_orders;
@@ -322,6 +337,7 @@ drop policy if exists "Allow all operations for anon" on public.labour_entries;
 drop policy if exists "Allow all operations for anon" on public.expenses;
 drop policy if exists "Allow all operations for anon" on public.payments;
 drop policy if exists "Allow all operations for anon" on public.clients;
+drop policy if exists "Allow all operations for anon" on public.workers;
 
 -- Allow full read/write access via Supabase anon key
 create policy "Allow all operations for anon" on public.work_orders for all using (true) with check (true);
@@ -329,7 +345,8 @@ create policy "Allow all operations for anon" on public.labour_entries for all u
 create policy "Allow all operations for anon" on public.expenses for all using (true) with check (true);
 create policy "Allow all operations for anon" on public.payments for all using (true) with check (true);
 create policy "Allow all operations for anon" on public.clients for all using (true) with check (true);
+create policy "Allow all operations for anon" on public.workers for all using (true) with check (true);
 
 -- Enable Realtime for all tables
-alter publication supabase_realtime add table public.work_orders, public.labour_entries, public.expenses, public.payments, public.clients;
+alter publication supabase_realtime add table public.work_orders, public.labour_entries, public.expenses, public.payments, public.clients, public.workers;
 `;

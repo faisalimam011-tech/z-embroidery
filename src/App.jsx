@@ -1364,6 +1364,7 @@ export default function App() {
     return runMutation(async db => {
       await db.addClient(trimmed, data.photo || '');
       if (renaming) {
+        await db.renameClientInRecords(oldName, trimmed);
         await db.deleteClient(oldName);
         setWorkData(prev => prev.map(w => w.clientName === oldName ? { ...w, clientName: trimmed } : w));
         setPaymentData(prev => prev.map(p => p.clientName === oldName ? { ...p, clientName: trimmed } : p));

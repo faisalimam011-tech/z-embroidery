@@ -135,6 +135,11 @@ export function createRepository(client, specs) {
     const rows = check(await client.from('work_orders').select('*').eq('id', id).limit(1));
     return rows.length ? rows[0] : null;
   }
+  async function renameClientInRecords(oldName, newName) {
+    const now = new Date().toISOString();
+    check(await client.from('work_orders').update({ client_name: newName, updated_at: now }).eq('client_name', oldName).select('id'));
+    check(await client.from('payments').update({ client_name: newName, updated_at: now }).eq('client_name', oldName).select('id'));
+  }
 
-  return { fetchAll, fetchWorkOrderFull, save, remove, restore, permanentDelete, fetchTrashed, setSettlement, addClient, deleteClient, importMissing };
+  return { fetchAll, fetchWorkOrderFull, save, remove, restore, permanentDelete, fetchTrashed, setSettlement, addClient, deleteClient, importMissing, renameClientInRecords };
 }
