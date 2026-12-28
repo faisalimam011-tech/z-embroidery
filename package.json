@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "deploy": "vite build && node scripts/deploy.js",
+    "start": "node server/index.js",
     "backup:photos": "node scripts/backup-photos.js",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js"
@@ -14,20 +14,22 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
     "clsx": "^2.1.1",
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
     "lucide-react": "^0.475.0",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^2.6.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "pg": "^8.23.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
-    "vite": "^6.1.0",
-    "web-push": "^3.6.7"
+    "vite": "^6.1.0"
   }
 }

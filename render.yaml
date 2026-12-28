@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: z-embroidery
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEON_DATABASE_URL
+        sync: false          # set in Render dashboard
+      - key: API_KEY
+        sync: false          # any secret string, same as VITE_API_KEY in build
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false          # paste the full JSON (single line)
+      - key: GOOGLE_SHEETS_SPREADSHEET_ID
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: APP_ORIGIN
+        sync: false          # e.g. https://z-embroidery.onrender.com

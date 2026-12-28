@@ -2,25 +2,17 @@ import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_CONFIG_KEY = 'embroidery_supabase_config_v1';
 
-// 🌟 Permanent Project Credentials (Always connected on any mobile, tablet, or laptop!)
-export const DEFAULT_SUPABASE_URL = 'https://qvnmptonkybuncugtbjp.supabase.co';
-export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_wIjjXIx16t__CgA4t_Bbqw_gIl37xS-';
+// Server URL — set VITE_API_URL in your .env to point to the Express backend.
+// Falls back to same-origin so the built app served by Express works automatically.
+export const DEFAULT_SUPABASE_URL = import.meta.env?.VITE_API_URL || '';
+export const DEFAULT_SUPABASE_ANON_KEY = import.meta.env?.VITE_API_KEY || 'z-embroidery-key';
 
 export const getSupabaseConfig = () => {
-  // All devices on this build use one database. Legacy browser overrides are
-  // retained in storage for recovery, but cannot route devices to different ledgers.
-  // Fallback to Vite env variables if available
-  const envUrl = import.meta.env?.VITE_SUPABASE_URL;
-  const envKey = import.meta.env?.VITE_SUPABASE_ANON_KEY;
-  if (envUrl && envKey) {
-    return { url: envUrl, anonKey: envKey };
-  }
-
-  // 🛡️ Guaranteed Fallback: Never disconnects on any device!
-  return { 
-    url: DEFAULT_SUPABASE_URL, 
-    anonKey: DEFAULT_SUPABASE_ANON_KEY 
-  };
+  const envUrl = import.meta.env?.VITE_API_URL || import.meta.env?.VITE_SUPABASE_URL;
+  const envKey = import.meta.env?.VITE_API_KEY  || import.meta.env?.VITE_SUPABASE_ANON_KEY;
+  if (envUrl && envKey) return { url: envUrl, anonKey: envKey };
+  // Same-origin fallback: works when React build is served by our Express server
+  return { url: '', anonKey: DEFAULT_SUPABASE_ANON_KEY };
 };
 
 export const saveSupabaseConfig = ({ url, anonKey }) => {
