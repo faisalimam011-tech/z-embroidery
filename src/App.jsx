@@ -485,7 +485,7 @@ export default function App() {
   // 'studio' is the flat default; stored values from retired layouts (e.g. glass) fall back to it.
   const [designLayout, setDesignLayout] = useState(() => {
     const stored = localStorage.getItem('zemb-layout-v2');
-    return ['studio', 'classic', 'modern', 'executive', 'compact'].includes(stored) ? stored : 'studio';
+    return ['studio', 'classic', 'modern', 'newsprint', 'bubble'].includes(stored) ? stored : 'studio';
   });
   const [previewLayout, setPreviewLayout] = useState(null);
   const activeLayout = previewLayout ?? designLayout;
@@ -1459,7 +1459,7 @@ export default function App() {
             <div className="flex flex-col min-w-0 flex-1">
               <span className="text-t11 font-semibold text-white/70 leading-none mb-1">Previewing</span>
               <span className="text-sm font-bold leading-tight truncate">
-                {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[previewLayout] || previewLayout}
+                {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', newsprint: 'Newsprint', bubble: 'Bubble Cards' })[previewLayout] || previewLayout}
               </span>
             </div>
             <div className="flex gap-2 ml-auto shrink-0">
@@ -1470,7 +1470,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => {
-                  const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[previewLayout] || previewLayout;
+                  const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', newsprint: 'Newsprint', bubble: 'Bubble Cards' })[previewLayout] || previewLayout;
                   setDesignLayout(previewLayout);
                   setPreviewLayout(null);
                   showToast(`Design updated: ${layoutName} is now applied to the whole app`);
@@ -1873,7 +1873,7 @@ export default function App() {
               setDesignLayout(layoutId);
               setPreviewLayout(null);
               setActiveMainTab('work');
-              const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[layoutId] || layoutId;
+              const layoutName = ({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', newsprint: 'Newsprint', bubble: 'Bubble Cards' })[layoutId] || layoutId;
               showToast(`Design updated: ${layoutName} is now applied to the whole app`);
             }}
             onPreview={(layoutId) => setPreviewLayout(layoutId)}
@@ -2426,7 +2426,7 @@ export default function App() {
                     <div className="flex-1 min-w-0">
                       <span className="text-sm font-semibold text-t-primary block leading-tight">Design Studio</span>
                       <span className="text-xs text-t-muted block mt-0.5">
-                        {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', executive: 'Executive Dashboard', compact: 'Compact Pro' })[designLayout] || 'Flat Studio'} layout
+                        {({ studio: 'Flat Studio', classic: 'Classic', modern: 'Modern Cards', newsprint: 'Newsprint', bubble: 'Bubble Cards' })[designLayout] || 'Flat Studio'} layout
                       </span>
                     </div>
                     <div className="flex gap-1 shrink-0">

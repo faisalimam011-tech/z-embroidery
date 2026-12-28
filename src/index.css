@@ -267,27 +267,29 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --thumb-size:     3.75rem;
 }
 
-/* Executive — sharp corners, hairline dark outlines, cool tinted page, business-like */
-[data-layout="executive"] {
-  --r-sm: 0.125rem; --r-md: 0.1875rem; --r-lg: 0.25rem; --r-xl: 0.3125rem; --r-2xl: 0.375rem; --r-3xl: 0.5rem;
-  --density: 0.88;
+/* Newsprint — razor-sharp corners, hairline grid, editorial newspaper feel */
+[data-layout="newsprint"] {
+  --r-sm: 0.0625rem; --r-md: 0.125rem; --r-lg: 0.1875rem; --r-xl: 0.25rem; --r-2xl: 0.3125rem; --r-3xl: 0.5rem;
+  --density: 0.9;
   --edge-w: 1px;
   --edge-c: var(--edge-strong);
   --edge-cw: var(--edge-warm-strong);
-  --page-bg: color-mix(in srgb, rgb(var(--app-bg-rgb)) 78%, rgb(var(--p-300)));
-  --card-radius:    0.375rem;
-  --section-gap:    0.625rem;
+  --page-bg: color-mix(in srgb, rgb(var(--app-bg-rgb)) 45%, white);
+  --card-radius:    0.1875rem;
+  --section-gap:    0.5rem;
   --thumb-size:     2.75rem;
+  --card-lift:      0 0 #0000;
 }
 
-/* Compact Pro — tight spacing and small corners for maximum rows per screen */
-[data-layout="compact"] {
-  --r-sm: 0.25rem; --r-md: 0.375rem; --r-lg: 0.5rem; --r-xl: 0.625rem; --r-2xl: 0.75rem; --r-3xl: 1rem;
-  --density: 0.76;
-  --edge-w: 1px;
-  --card-radius:    0.75rem;
-  --section-gap:    0.375rem;
-  --thumb-size:     2.25rem;
+/* Bubble Cards — pill-shaped cards, zero borders, deep floating shadows, very airy */
+[data-layout="bubble"] {
+  --r-sm: 2rem; --r-md: 2.5rem; --r-lg: 3rem; --r-xl: 3.5rem; --r-2xl: 4rem; --r-3xl: 999px;
+  --density: 1.1;
+  --edge-w: 0px;
+  --card-radius:    999px;
+  --section-gap:    1.25rem;
+  --thumb-size:     4rem;
+  --card-lift:      0 20px 40px -14px rgb(var(--p-900) / 0.38);
 }
 
 /* Page background follows the layout */
@@ -295,11 +297,10 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   background-color: var(--page-bg, rgb(var(--app-bg-rgb)));
 }
 
-/* Layouts other than Flat Studio / Modern use cool grey cards instead of cream ones */
+/* Layouts other than Flat Studio / Modern / Bubble use cool grey cards instead of cream ones */
 [data-layout="classic"] .bg-tint,
-[data-layout="executive"] .bg-tint,
-[data-layout="compact"] .bg-tint {
-  background-color: rgb(var(--n-100));
+[data-layout="newsprint"] .bg-tint {
+  background-color: rgb(var(--n-50));
 }
 
 /* Legacy glass helpers are kept as plain flat surfaces so nothing breaks */
@@ -319,8 +320,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   --work-card-alt-border: transparent;
 }
 [data-layout="classic"],
-[data-layout="executive"],
-[data-layout="compact"] {
+[data-layout="newsprint"] {
   --work-card-alt-bg: rgb(var(--n-100));
 }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Check, Eye, Layers2, LayoutDashboard, Minus, Palette, Plus, RotateCcw, Rows3, Sparkles, SquareStack, Type } from 'lucide-react';
+import { ChevronLeft, Check, Eye, Hexagon, Layers2, Minus, Newspaper, Palette, Plus, RotateCcw, Sparkles, SquareStack, Type } from 'lucide-react';
 
 // Each layout restyles the WHOLE app (corners, spacing, outlines, shadows, card colours, page tone, summary cards).
 const LAYOUTS = [
@@ -31,22 +31,22 @@ const LAYOUTS = [
     preview: ModernMini,
   },
   {
-    id: 'executive',
-    name: 'Executive Dashboard',
-    icon: LayoutDashboard,
-    desc: 'Sharp corners and hairline borders on a cool business page',
-    miniDesc: 'KPIs at a glance, structured',
-    traits: ['Sharp corners', 'Hairline borders', 'Cool background'],
-    preview: ExecutiveMini,
+    id: 'newsprint',
+    name: 'Newsprint',
+    icon: Newspaper,
+    desc: 'Razor-sharp edges and hairline grid — clean editorial newspaper look',
+    miniDesc: 'Structured, editorial, precise',
+    traits: ['Zero rounding', 'Hairline grid', 'Bright white page'],
+    preview: NewsprintMini,
   },
   {
-    id: 'compact',
-    name: 'Compact Pro',
-    icon: Rows3,
-    desc: 'Tight spacing and small corners for the most rows per screen',
-    miniDesc: 'Dense, efficient, fast scanning',
-    traits: ['Tight spacing', 'Small corners', 'More rows'],
-    preview: CompactMini,
+    id: 'bubble',
+    name: 'Bubble Cards',
+    icon: Hexagon,
+    desc: 'Fully pill-shaped cards that float on deep shadows — soft and playful',
+    miniDesc: 'Pill shapes, airy, floating',
+    traits: ['Pill shape', 'No borders', 'Deep shadows'],
+    preview: BubbleMini,
   },
 ];
 
@@ -195,37 +195,30 @@ function ModernMini() {
   );
 }
 
-function ExecutiveMini() {
+function NewsprintMini() {
   return (
-    <div className="w-full h-full bg-app-bg relative overflow-hidden">
-      {/* Header */}
-      <div className="h-5 bg-app-surface flex items-center px-1.5 gap-1">
-        <div className="w-2.5 h-2.5 rounded-md bg-accent" />
-        <div className="flex-1 h-1 rounded-full bg-field" />
+    <div className="w-full h-full relative overflow-hidden" style={{ background: '#fff' }}>
+      {/* Thin header with hard lines */}
+      <div className="h-[14px] bg-app-surface flex items-center px-1.5 gap-1" style={{ borderBottom: '1.5px solid rgba(0,0,0,0.18)' }}>
+        <div className="w-[14px] h-[6px] bg-accent shrink-0" style={{ borderRadius: '1px' }} />
+        <div className="flex-1 h-[1px] bg-field" />
+        <div className="w-3 h-[1px] bg-field" />
       </div>
-      {/* Hero KPI card */}
-      <div className="mx-1 mt-1 bg-hero rounded-xl p-1.5">
-        <div className="h-1 w-14 rounded-full bg-white/50 mb-1" />
-        <div className="h-3 w-12 rounded-md bg-white mb-1" />
-        <div className="flex gap-2">
-          <div>
-            <div className="h-1 w-5 rounded-full bg-white/40 mb-0.5" />
-            <div className="h-1.5 w-6 rounded-full bg-emerald-300" />
-          </div>
-          <div>
-            <div className="h-1 w-4 rounded-full bg-white/40 mb-0.5" />
-            <div className="h-1.5 w-5 rounded-full bg-pop" />
-          </div>
-        </div>
+      {/* KPI summary bar — hairline bordered */}
+      <div className="mx-1 mt-0.5 h-[12px] bg-app-surface flex items-center px-1 gap-1" style={{ border: '1px solid rgba(0,0,0,0.14)', borderRadius: '2px' }}>
+        <div className="h-[1.5px] w-6 rounded-full bg-emerald-500" />
+        <div className="h-[1.5px] w-4 rounded-full bg-rose-400" />
+        <div className="flex-1" />
+        <div className="h-[1.5px] w-3 bg-accent/60 rounded-full" />
       </div>
-      {/* Structured order rows */}
-      {[1, 2, 3].map(i => (
-        <div key={i} className="mx-1 mt-1 h-5 bg-app-surface rounded-lg flex items-center px-1.5 gap-1.5">
-          <div className="w-2.5 h-2.5 rounded bg-tint shrink-0" />
+      {/* Dense ruled rows */}
+      {[1, 2, 3, 4, 5].map(i => (
+        <div key={i} className="mx-1 mt-0.5 h-[16px] flex items-center px-1 gap-1" style={{ background: i % 2 ? '#fff' : 'rgb(var(--n-50, 248 248 248))', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '1px' }}>
+          <div className="w-2 h-2 bg-field shrink-0" style={{ borderRadius: '1px' }} />
           <div className="flex-1">
-            <div className="h-1 w-8 rounded-full bg-accent" />
+            <div className="h-[1.5px] w-7 rounded-full bg-accent" />
           </div>
-          <div className="h-1.5 w-4 rounded-full bg-amber-300" />
+          <div className="h-[3px] w-3 rounded-full bg-pop" />
         </div>
       ))}
       <MiniNav />
@@ -233,30 +226,36 @@ function ExecutiveMini() {
   );
 }
 
-function CompactMini() {
+function BubbleMini() {
   return (
     <div className="w-full h-full bg-app-bg relative overflow-hidden">
-      {/* Compact header */}
-      <div className="h-4 bg-app-surface flex items-center px-1 gap-0.5">
-        <div className="w-2 h-2 rounded bg-accent" />
-        <div className="flex-1 h-1 rounded-full bg-field" />
-        <div className="w-2.5 h-1 rounded-full bg-field" />
+      {/* Pill header */}
+      <div className="h-5 bg-app-surface flex items-center px-2 gap-1" style={{ borderRadius: '0' }}>
+        <div className="w-3 h-3 rounded-full bg-accent shrink-0" />
+        <div className="flex-1 h-1.5 rounded-full bg-field" />
+        <div className="w-4 h-3 rounded-full bg-field" />
       </div>
-      {/* Ultra-compact summary */}
-      <div className="mx-1 mt-0.5 h-2.5 bg-app-surface rounded flex items-center px-1 gap-1">
-        <div className="w-5 h-0.5 rounded-full bg-emerald-400" />
-        <div className="w-4 h-0.5 rounded-full bg-rose-400" />
-        <div className="flex-1" />
-        <div className="w-3 h-0.5 rounded-full bg-pop" />
+      {/* Pill metric row */}
+      <div className="px-1.5 mt-1.5 flex gap-1">
+        <div className="flex-1 h-5 rounded-full bg-app-surface flex items-center justify-center">
+          <div className="h-1.5 w-5 rounded-full bg-blue-500" />
+        </div>
+        <div className="flex-1 h-5 rounded-full bg-tint flex items-center justify-center">
+          <div className="h-1.5 w-4 rounded-full bg-pop" />
+        </div>
       </div>
-      {/* Dense cards — more rows visible */}
-      {[1, 2, 3, 4, 5].map(i => (
-        <div key={i} className={`mx-1 mt-0.5 h-4 rounded flex items-center px-1 gap-1 ${i % 2 ? 'bg-app-surface' : 'bg-tint'}`}>
-          <div className="w-2.5 h-2.5 rounded-sm bg-field shrink-0" />
-          <div className="flex-1">
-            <div className="h-1 w-7 rounded-full bg-blue-500" />
+      {/* Pill-shaped floating cards */}
+      {[1, 2].map(i => (
+        <div key={i} className={`mx-1.5 mt-2 rounded-full flex items-center px-2 gap-1.5 ${i === 1 ? 'h-[28px] bg-app-surface' : 'h-[28px] bg-tint'}`}
+          style={{ boxShadow: '0 6px 16px -4px rgba(0,0,0,0.22)' }}>
+          <div className="w-4 h-4 rounded-full bg-accent/20 shrink-0 flex items-center justify-center">
+            <div className="w-1.5 h-1.5 rounded-full bg-accent" />
           </div>
-          <div className="h-1 w-4 rounded-full bg-amber-300" />
+          <div className="flex-1">
+            <div className="h-1.5 w-9 rounded-full bg-accent mb-[2px]" />
+            <div className="h-1 w-5 rounded-full bg-field" />
+          </div>
+          <div className="h-2 w-5 rounded-full bg-pop" />
         </div>
       ))}
       <MiniNav />
