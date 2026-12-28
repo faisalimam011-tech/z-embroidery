@@ -42,22 +42,25 @@ let cachedKey = null;
 
 export const getSupabaseClient = () => {
   const config = getSupabaseConfig();
-  if (!config.url || !config.anonKey) {
+  // Same-origin mode: when no explicit URL is set, use the current page origin
+  // so supabase-js makes requests to our own Express server on Render.
+  const url = config.url || (typeof window !== 'undefined' ? window.location.origin : '');
+  if (!url || !config.anonKey) {
     return null;
   }
 
-  if (cachedClient && cachedUrl === config.url && cachedKey === config.anonKey) {
+  if (cachedClient && cachedUrl === url && cachedKey === config.anonKey) {
     return cachedClient;
   }
 
   try {
-    cachedClient = createClient(config.url, config.anonKey, {
+    cachedClient = createClient(url, config.anonKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false
       }
     });
-    cachedUrl = config.url;
+    cachedUrl = url;
     cachedKey = config.anonKey;
     return cachedClient;
   } catch (e) {
