@@ -151,7 +151,8 @@ export function buildSelect(table, query) {
 }
 
 // Build INSERT (or UPSERT) from body + Prefer header.
-export function buildInsert(table, body, prefer) {
+// onConflictOverride: column name from ?on_conflict= query param (supabase-js upserts).
+export function buildInsert(table, body, prefer, onConflictOverride = null) {
   assertTable(table);
   const rows = Array.isArray(body) ? body : [body];
   if (!rows.length) return null;
@@ -172,8 +173,9 @@ export function buildInsert(table, body, prefer) {
   const colList = cols.map(c => `"${c}"`).join(', ');
   let sql = `INSERT INTO "${table}" (${colList}) VALUES ${valueSets.join(', ')}`;
 
-  // Upsert handling via Prefer header
-  const onConflictCol = prefer.match(/resolution=(?:merge|ignore)-duplicates.*?on-conflict=(\S+)/)?.[1]
+  // Upsert: on_conflict column comes from query param (supabase-js) or Prefer header fallback
+  const onConflictCol = onConflictOverride
+    ?? prefer.match(/resolution=(?:merge|ignore)-duplicates.*?on-conflict=(\S+)/)?.[1]
     ?? (prefer.includes('resolution=ignore-duplicates') ? 'id' : null)
     ?? (prefer.includes('resolution=merge-duplicates')  ? 'id' : null);
 
@@ -194,6 +196,9 @@ export function buildInsert(table, body, prefer) {
   return { sql, params };
 }
 
+// Non-filter query params that supabase-js adds to PATCH/DELETE requests — must be skipped.
+const NON_FILTER_KEYS = new Set(['select', 'order', 'limit', 'offset', 'count', 'columns']);
+
 // Build UPDATE from table, WHERE conditions (query), and SET payload (body).
 export function buildUpdate(table, query, body) {
   assertTable(table);
@@ -211,6 +216,7 @@ export function buildUpdate(table, query, body) {
 
   const conditions = [];
   for (const [key, val] of Object.entries(query)) {
+    if (NON_FILTER_KEYS.has(key)) continue;
     if (key === 'or') { conditions.push(parseOrClause(val, params)); continue; }
     conditions.push(parseExpr(key, val, params));
   }
@@ -227,6 +233,8 @@ export function buildDelete(table, query) {
   const params = [];
   const conditions = [];
   for (const [key, val] of Object.entries(query)) {
+    if (NON_FILTER_KEYS.has(key)) continue;
+    if (key === 'or') { conditions.push(parseOrClause(val, params)); continue; }
     conditions.push(parseExpr(key, val, params));
   }
   let sql = `DELETE FROM "${table}"`;

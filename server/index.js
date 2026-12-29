@@ -59,7 +59,7 @@ app.get('/rest/v1/:table', async (req, res) => {
     const { sql, params } = buildSelect(req.params.table, q);
     const result = await pool.query(sql, params);
 
-    if (from != null) {
+    if (from != null && result.rows.length > 0) {
       res.set('Content-Range', `${from}-${from + result.rows.length - 1}/*`);
       return res.status(206).json(result.rows);
     }
@@ -74,7 +74,9 @@ app.get('/rest/v1/:table', async (req, res) => {
 app.post('/rest/v1/:table', async (req, res) => {
   try {
     const prefer = req.headers.prefer || '';
-    const built = buildInsert(req.params.table, req.body, prefer);
+    // supabase-js sends on_conflict as a query param (not in Prefer header)
+    const onConflictOverride = req.query.on_conflict || null;
+    const built = buildInsert(req.params.table, req.body, prefer, onConflictOverride);
     if (!built) return res.status(201).json([]);
     const result = await pool.query(built.sql, built.params);
     const rows = result.rows;
